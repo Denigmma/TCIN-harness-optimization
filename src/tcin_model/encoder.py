@@ -12,6 +12,8 @@ from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 from .data import describe_tools
 from .network import TCINHeads
 
+QUERY = "Instruct: Evaluate the observed agent step and retrieve useful tools.\nQuery: "
+
 
 class EncoderModel:
     """Share one backbone across text roles and adapt only the history path."""
@@ -100,8 +102,11 @@ class EncoderModel:
         encoded = self.tokenizer.pad(clipped, padding=True, return_tensors="pt").to(
             self.device
         )
-        hidden = self.backbone(**encoded, use_cache=False).last_hidden_state
         mask = encoded.attention_mask
+        token_positions = (mask.long().cumsum(dim=1) - 1).clamp_min(0)
+        hidden = self.backbone(
+            **encoded, position_ids=token_positions, use_cache=False
+        ).last_hidden_state
         positions = torch.arange(mask.shape[1], device=self.device).expand_as(mask)
         last = positions.masked_fill(mask == 0, -1).max(dim=1).values
         pooled = hidden[torch.arange(len(rows), device=self.device), last].float()
@@ -113,16 +118,17 @@ class EncoderModel:
             width = self.heads.tool.in_features
             return torch.empty(0, width, device=self.device)
         missing = list(dict.fromkeys(x for x in texts if x not in self.tool_cache))
-        training = self.backbone.training
-        try:
-            self.backbone.eval()
-            with self.backbone.disable_adapter(), torch.no_grad():
-                for start in range(0, len(missing), 4):
-                    batch = missing[start : start + 4]
-                    vectors = self.embed(batch, self.spec["tool_tokens"]).cpu()
-                    self.tool_cache.update(zip(batch, vectors.unbind()))
-        finally:
-            self.backbone.train(training)
+        if missing:
+            training = self.backbone.training
+            try:
+                self.backbone.eval()
+                with self.backbone.disable_adapter(), torch.no_grad():
+                    for start in range(0, len(missing), 4):
+                        batch = missing[start : start + 4]
+                        vectors = self.embed(batch, self.spec["tool_tokens"]).cpu()
+                        self.tool_cache.update(zip(batch, vectors.unbind()))
+            finally:
+                self.backbone.train(training)
         result = torch.stack([self.tool_cache[x] for x in texts]).to(self.device)
         for key in texts:
             self.tool_cache.move_to_end(key)
@@ -134,6 +140,24 @@ class EncoderModel:
         """Encode the observed state and scores for all current strategies and tools."""
         names, texts = describe_tools(record)
         tools = self.tool_vectors(texts)
-        query = "Instruct: Evaluate the observed agent step and retrieve useful tools.\nQuery: "
-        context = self.embed([query + record["context"]], self.spec["context_tokens"])
+        context = self.embed([QUERY + record["context"]], self.spec["context_tokens"])
         return self.heads(context, tools), names
+
+    def forward_batch(self, records):
+        """Encode contexts together and score each state's original dynamic catalogue."""
+        if not records:
+            return []
+        if len(records) == 1:
+            return [self.forward(records[0])]
+        catalogues = [describe_tools(row) for row in records]
+        unique = list(dict.fromkeys(text for _, texts in catalogues for text in texts))
+        vectors = self.tool_vectors(unique)
+        positions = {text: i for i, text in enumerate(unique)}
+        contexts = self.embed(
+            [QUERY + row["context"] for row in records], self.spec["context_tokens"]
+        )
+        result = []
+        for context, (names, texts) in zip(contexts, catalogues, strict=True):
+            tools = vectors[[positions[t] for t in texts]] if texts else vectors[:0]
+            result.append((self.heads(context, tools), names))
+        return result

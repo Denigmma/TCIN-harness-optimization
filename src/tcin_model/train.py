@@ -8,6 +8,7 @@ import os
 import platform
 import random
 import time
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 
@@ -47,6 +48,80 @@ def save_checkpoint(model, directory, temperatures):
     )
 
 
+def backward_group(model, rows, microbatch, scaler, cf_weight):
+    """Accumulate each example's loss divided by this optimizer group's actual size."""
+    running = 0.0
+    for start in range(0, len(rows), microbatch):
+        chunk = rows[start : start + microbatch]
+        outputs = model.forward_batch(chunk)
+        losses = torch.stack(
+            [
+                objective(logits, row, names, cf_weight)
+                for row, (logits, names) in zip(chunk, outputs, strict=True)
+            ]
+        )
+        if not torch.isfinite(losses).all():
+            raise FloatingPointError(
+                f"Non-finite objective in group starting at {chunk[0]['id']}"
+            )
+        loss_sum = losses.sum()
+        scaler.scale(loss_sum / len(rows)).backward()
+        running += loss_sum.item()
+    return running
+
+
+def accumulate_group(
+    model, rows, microbatch, scaler, optimizer, cf_weight, on_reduction=None
+):
+    """Replay an OOM group from its starting RNG and gradients at successively smaller sizes."""
+    if not rows or microbatch not in (1, 2, 4, 8):
+        raise ValueError("Expected a nonempty group and a supported microbatch size")
+    cpu_rng = torch.get_rng_state() if microbatch > 1 else None
+    cuda_rng = (
+        torch.cuda.get_rng_state(model.device)
+        if microbatch > 1 and model.device.type == "cuda"
+        else None
+    )
+    while True:
+        try:
+            return backward_group(
+                model, rows, microbatch, scaler, cf_weight
+            ), microbatch
+        except torch.OutOfMemoryError:
+            optimizer.zero_grad(set_to_none=True)
+            if microbatch == 1:
+                raise
+        # Dispose of the failed activation stack before allocating the smaller attempt.
+        gc.collect()
+        torch.set_rng_state(cpu_rng)
+        if cuda_rng is not None:
+            torch.cuda.empty_cache()
+            torch.cuda.set_rng_state(cuda_rng, model.device)
+        smaller = microbatch // 2
+        if on_reduction is not None:
+            on_reduction(microbatch, smaller)
+        print(
+            f"OOM in microbatch {microbatch}; replaying this entire group at {smaller}.",
+            flush=True,
+        )
+        microbatch = smaller
+
+
+def record_reduction(path, metadata, epoch, first_example, group_size, before, after):
+    """Publish the reduction immediately, including retries within a single group."""
+    metadata["active_microbatch"] = after
+    metadata["microbatch_reductions"].append(
+        {
+            "epoch": epoch,
+            "first_example": first_example,
+            "group_size": group_size,
+            "from": before,
+            "to": after,
+        }
+    )
+    write_json(path, metadata)
+
+
 def parse_args():
     """Read notebook or command-line experiment configuration."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -57,6 +132,7 @@ def parse_args():
     parser.add_argument("--variant", choices=VARIANTS, default="full")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--accumulate", type=int, default=8)
+    parser.add_argument("--microbatch", type=int, choices=(1, 2, 4, 8), default=1)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--limit", type=int, default=0, help="Optional random pilot cap per split."
@@ -76,6 +152,7 @@ def main():
     if (
         min(args.epochs, args.accumulate, args.context_tokens, args.tool_tokens) < 1
         or args.limit < 0
+        or args.microbatch > args.accumulate
     ):
         raise ValueError("Invalid training budget")
     if args.output.exists() and any(args.output.iterdir()):
@@ -114,6 +191,8 @@ def main():
     metadata = {
         "encoder": spec,
         "variant": args.variant,
+        "active_microbatch": args.microbatch,
+        "microbatch_reductions": [],
         "seed": args.seed,
         "files_sha256": hashes,
         "split_counts": {k: len(v) for k, v in groups.items()},
@@ -141,6 +220,7 @@ def main():
     print(json.dumps(metadata), flush=True)
     best, history = math.inf, []
     best_path = args.output / "checkpoint"
+    microbatch = args.microbatch
     for epoch in range(1, args.epochs + 1):
         start = time.perf_counter()
         model.set_training(True)
@@ -148,32 +228,41 @@ def main():
         rng.shuffle(rows)
         optimizer.zero_grad(set_to_none=True)
         running = 0.0
-        for i, row in enumerate(rows):
-            outputs, names = model.forward(row)
-            loss = objective(outputs, row, names, cf_weight)
-            if not torch.isfinite(loss):
-                raise FloatingPointError(f"Non-finite objective at {row['id']}")
-            group_start = i - i % args.accumulate
-            batch_size = min(args.accumulate, len(rows) - group_start)
-            scaler.scale(loss / batch_size).backward()
-            running += loss.item()
-            if (i + 1) % args.accumulate == 0 or i + 1 == len(rows):
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(
-                    [*adapters, *model.heads.parameters()], 1.0
-                )
-                scaler.step(optimizer)
-                scaler.update()
-                optimizer.zero_grad(set_to_none=True)
-            if (i + 1) % 100 == 0:
+        for group_start in range(0, len(rows), args.accumulate):
+            group = rows[group_start : group_start + args.accumulate]
+            subtotal, microbatch = accumulate_group(
+                model,
+                group,
+                microbatch,
+                scaler,
+                optimizer,
+                cf_weight,
+                on_reduction=partial(
+                    record_reduction,
+                    args.output / "run.json",
+                    metadata,
+                    epoch,
+                    group_start + 1,
+                    len(group),
+                ),
+            )
+            running += subtotal
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_([*adapters, *model.heads.parameters()], 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            optimizer.zero_grad(set_to_none=True)
+            completed = group_start + len(group)
+            if group_start // 100 != completed // 100 or completed == len(rows):
                 print(
-                    f"epoch={epoch} example={i + 1}/{len(rows)} loss={running / (i + 1):.4f}",
+                    f"epoch={epoch} example={completed}/{len(rows)} microbatch={microbatch} loss={running / completed:.4f}",
                     flush=True,
                 )
         val = collect(model, groups["validation"])
         metrics = summarize(val, cf_weight=cf_weight)
         item = {
             "epoch": epoch,
+            "microbatch_used": microbatch,
             "train_loss": running / len(rows),
             "validation": metrics,
             "seconds": time.perf_counter() - start,
@@ -189,7 +278,7 @@ def main():
                 args.output / "selection.json",
                 {"epoch": epoch, "validation_loss": best},
             )
-    del optimizer, adapters, model, outputs, loss
+    del optimizer, adapters, model
     gc.collect()
     torch.cuda.empty_cache()
     best_meta = json.loads((best_path / "model.json").read_text())

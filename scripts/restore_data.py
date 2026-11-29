@@ -39,7 +39,7 @@ def restore():
         (release,) = work.glob("*.zip")
         unpack(release, work)
         manifest = json.loads(next(work.rglob("manifest.json")).read_text())
-        expected = json.loads((ROOT / "data/release-v2.json").read_text())
+        expected = json.loads((ROOT / "data/release-v3.json").read_text())
         if expected != manifest:
             raise ValueError("Downloaded data differs from the pinned project release")
         for name in DATASETS:

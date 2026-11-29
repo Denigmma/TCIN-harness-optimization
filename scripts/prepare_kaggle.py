@@ -32,6 +32,12 @@ def prepare_dataset():
     dest = STAGE / "dataset"
     groups, hashes = load_records(src)
     reviews = (src / "tau-retail/annotated/terra-review.jsonl").read_text().splitlines()
+    audit = src / "tau-retail/annotated"
+    if any(
+        len((audit / f"audit-{name}.jsonl").read_text().splitlines()) != 32
+        for name in ("cohort", "terra", "luna")
+    ):
+        raise ValueError("Release 3 requires a complete two-rater audit")
     if len(reviews) != 48 or not any(
         r.get("intervention_effects") for r in groups["train"]
     ):
@@ -63,6 +69,7 @@ def prepare_dataset():
             "records_sha256": hashes,
             "payload_sha256": payload_hashes,
             "document_test_cases": 18,
+            "independent_ratings": 64,
         },
     )
     save(
@@ -79,8 +86,10 @@ def prepare_dataset():
     return dest
 
 
-def build_kernel(tier, epochs, limit, variant):
+def build_kernel(tier, epochs, limit, variant, microbatch=1):
     """Bundle the exact local source and preserve the executed training notebook."""
+    if microbatch not in (1, 2, 4, 8):
+        raise ValueError("Microbatch must be 1, 2, 4 or 8")
     variant_suffix = "" if variant == "full" else "-" + variant.replace("_", "-")
     slug = "tcin-" + tier.replace(".", "-") + variant_suffix
     dest = STAGE / slug
@@ -105,16 +114,21 @@ def build_kernel(tier, epochs, limit, variant):
         "EPOCHS": epochs,
         "LIMIT": limit,
         "VARIANT": variant,
+        "MICROBATCH": microbatch,
         "ARCHIVE": payload,
         "DIGEST": digest,
     }
     source = "\n".join(f"{k} = {v!r}" for k, v in params.items()) + "\n" + bootstrap
+    book["metadata"]["tcin"] = {
+        "requested_microbatch": microbatch,
+        "effective_batch": 8,
+    }
     book["cells"] = [
         book["cells"][0],
         {
             "cell_type": "code",
             "id": "run-training",
-            "metadata": {},
+            "metadata": {"jupyter": {"source_hidden": True}},
             "outputs": [],
             "execution_count": None,
             "source": source.splitlines(keepends=True),
@@ -146,6 +160,7 @@ def main():
     parser.add_argument("target", choices=["dataset", *TIERS])
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--microbatch", type=int, default=1, choices=(1, 2, 4, 8))
     parser.add_argument(
         "--variant",
         choices=[
@@ -163,7 +178,9 @@ def main():
     print(
         prepare_dataset()
         if args.target == "dataset"
-        else build_kernel(args.target, args.epochs, args.limit, args.variant)
+        else build_kernel(
+            args.target, args.epochs, args.limit, args.variant, args.microbatch
+        )
     )
 
 

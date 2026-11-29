@@ -44,7 +44,7 @@ def kaggle(*args):
 
 def submit(job):
     """Push a single new training run and keep the actual server version."""
-    folder = build_kernel(job["tier"], 3, 0, job["variant"])
+    folder = build_kernel(job["tier"], 3, 0, job["variant"], job.get("microbatch", 1))
     msg = kaggle(
         "push", "-p", str(folder), "-t", "32400", "--accelerator", "NvidiaTeslaT4"
     )

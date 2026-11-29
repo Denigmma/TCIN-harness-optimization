@@ -4,7 +4,7 @@ TCIN is an external advisor for a frozen tool-using language model. After a tool
 
 The research question is whether a learned advisor can identify moments where sending a particular hint improves the rest of the task, at an acceptable cost in latency and tokens. Training signals include a measured contrast between sending a hint and remaining silent in a replayable service simulator. Performance on a real LLM requires a separate paired evaluation.
 
-[Architecture and research question](docs/method.md) · [Measured training results](docs/training-results.md) · [Counterfactual baselines](docs/internal-evaluation.md)
+[Architecture and research question](docs/method.md) · [Related papers](references/README.md) · [Blind annotation audit](docs/retail-audit.md) · [Measured training results](docs/training-results.md) · [Counterfactual baselines](docs/internal-evaluation.md)
 
 ## Layout
 
@@ -45,6 +45,8 @@ python testing/bench/run_pairs.py --harness native --output runs/native-example
 The fixture actor can exercise all three framework integrations without a provider. Open the participant site at http://127.0.0.1:8000. Each conversation compares separate histories with shared participant inputs and a hidden assignment. The site asks for a preference from turn five through turn ten, stores criterion-level feedback, and restores progress for returning participants. Synthetic fixtures and demo feedback are identified in the interface. Use the study with live actors only after choosing the models, budget and checkpoints.
 
 Use `python testing/bench/run_matrix.py --dry-run` to inspect the proposed live matrix and price assumptions without sending a request. The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
+
+![Paired participant workspace showing two blinded conversations after five turns](docs/pilot-preview.png)
 
 ## Kaggle GPU training
 

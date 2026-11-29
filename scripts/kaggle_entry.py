@@ -8,10 +8,10 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import nbformat
-from IPython.display import display
+from IPython.display import Markdown, display
 from nbclient import NotebookClient
 
-# The packager places the five constants and archive digest above this source.
+# The packager places the experiment settings and archive digest above this source.
 data = base64.b64decode(ARCHIVE)  # noqa: F821
 assert hashlib.sha256(data).hexdigest() == DIGEST  # noqa: F821
 project = Path("/kaggle/temp/tcin-source")
@@ -41,6 +41,7 @@ os.environ.update(
     TCIN_DATA_ROOT=str(source),
     TCIN_OUTPUT_DIR=str(out),
     TCIN_ENCODER=TIER,  # noqa: F821
+    TCIN_MICROBATCH=str(MICROBATCH),  # noqa: F821
     TCIN_VARIANT=VARIANT,  # noqa: F821
     TCIN_EPOCHS=str(EPOCHS),  # noqa: F821
     TCIN_LIMIT=str(LIMIT),  # noqa: F821
@@ -53,6 +54,10 @@ class TrainingNotebook(NotebookClient):
     """Display inner training output while preserving actual cell records."""
 
     def process_message(self, msg, cell, cell_index):
+        if msg["msg_type"] == "execute_input" and cell_index > 0:
+            section = self.nb.cells[cell_index - 1]
+            if section.cell_type == "markdown":
+                display(Markdown(section.source))
         if msg["msg_type"] == "stream":
             print(msg["content"]["text"], end="", flush=True)
         if msg["msg_type"] == "display_data":
@@ -61,6 +66,7 @@ class TrainingNotebook(NotebookClient):
 
 
 executed = nbformat.read(project / "notebooks/train_tcin.ipynb", as_version=4)
+executed.metadata["tcin"] = {"requested_microbatch": MICROBATCH, "effective_batch": 8}  # noqa: F821
 try:
     TrainingNotebook(
         executed,

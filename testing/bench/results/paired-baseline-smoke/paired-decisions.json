@@ -1,0 +1,124 @@
+{
+  "mode": "baseline-smoke",
+  "reference": "lexical",
+  "seed": 42,
+  "bootstrap_repetitions": 5000,
+  "data_sha256": {
+    "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+    "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+  },
+  "inputs": {
+    "lexical": {
+      "models": [
+        {
+          "method": "lexical"
+        }
+      ],
+      "predictions_sha256": "91f6fda2eb04a7effde2f2308cb57528b7bf792372097b0469374df88fc11b0a",
+      "report_sha256": "9f561de1386018dbe3c067f525cf9027c4e138df3cad4a30469a20dce96afde3"
+    },
+    "fixed": {
+      "models": [
+        {
+          "method": "fixed"
+        }
+      ],
+      "predictions_sha256": "ab5d567c03d639bc25e2fc420cad7a3e351ca9690e7d6d8078d9c45cff5c9a2c",
+      "report_sha256": "16388c7ef0244dbc368b63971e6022e5334a7f81d3f5af56bea5d709c4a888fb"
+    }
+  },
+  "comparisons": {
+    "fixed": {
+      "service-world/proxy-v2": {
+        "states": 48,
+        "tasks": 8,
+        "states_per_task": {
+          "6": 8
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.22916666666666666,
+            "comparison": 0.10416666666666667,
+            "delta": 0.125,
+            "ci95": [
+              0.020833333333333332,
+              0.20833333333333334
+            ],
+            "wins": 11,
+            "ties": 32,
+            "losses": 5
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.5009920634920635,
+            "comparison": 0.37152777777777773,
+            "delta": 0.12946428571428573,
+            "ci95": [
+              0.019345238095238106,
+              0.2222842261904753
+            ],
+            "wins": 27,
+            "ties": 16,
+            "losses": 5
+          },
+          "strategy_accuracy": {
+            "reference": 0.5416666666666666,
+            "comparison": 0.10416666666666667,
+            "delta": 0.4375,
+            "ci95": [
+              0.3333333333333333,
+              0.5416666666666666
+            ],
+            "wins": 26,
+            "ties": 17,
+            "losses": 5
+          }
+        }
+      },
+      "tau-retail-train": {
+        "states": 444,
+        "tasks": 111,
+        "states_per_task": {
+          "4": 111
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.0,
+            "comparison": 0.0,
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "ties": 444,
+            "losses": 0
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.3219737594737595,
+            "comparison": 0.2182997932997933,
+            "delta": 0.10367396617396618,
+            "ci95": [
+              0.09350026162526164,
+              0.11412391693641694
+            ],
+            "wins": 324,
+            "ties": 80,
+            "losses": 40
+          },
+          "strategy_accuracy": {
+            "reference": 0.25900900900900903,
+            "comparison": 0.25,
+            "delta": 0.009009009009009009,
+            "ci95": [
+              0.0022522522522522522,
+              0.018018018018018018
+            ],
+            "wins": 115,
+            "ties": 218,
+            "losses": 111
+          }
+        }
+      }
+    }
+  }
+}

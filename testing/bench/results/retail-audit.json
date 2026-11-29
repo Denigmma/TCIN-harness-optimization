@@ -1,0 +1,669 @@
+{
+  "states": 32,
+  "unique_goals": 32,
+  "previous_review_ids_excluded": 48,
+  "rater_models": {
+    "terra": "gpt-6.1-terra",
+    "luna": "gpt-6-luna"
+  },
+  "comparisons": {
+    "terra_to_luna": {
+      "overall": {
+        "states": 32,
+        "strategy_agreement": 0.78125,
+        "cohen_kappa": 0.5942028985507246,
+        "strategy_confusion": {
+          "CONTINUE": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 0,
+            "REPLAN": 0
+          },
+          "GATHER": {
+            "CONTINUE": 6,
+            "GATHER": 17,
+            "RETRY": 0,
+            "REPLAN": 1
+          },
+          "RETRY": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 8,
+            "REPLAN": 0
+          },
+          "REPLAN": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 0,
+            "REPLAN": 0
+          }
+        },
+        "tool_set_exact": 0.625,
+        "tool_set_jaccard": 0.640625,
+        "tool_any_overlap_or_both_empty": 0.65625,
+        "joint_strategy_and_tool_set_exact": 0.5625,
+        "aspect_mae": {
+          "goal_relevance": 0.28125,
+          "progress": 0.26875,
+          "sufficiency": 0.35312499999999997,
+          "consistency": 0.203125
+        },
+        "macro_aspect_mae": 0.2765625,
+        "aspect_support": 32
+      },
+      "by_scenario": {
+        "auth": {
+          "states": 8,
+          "strategy_agreement": 1,
+          "cohen_kappa": null,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 8,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 0.5,
+          "tool_set_jaccard": 0.5,
+          "tool_any_overlap_or_both_empty": 0.5,
+          "joint_strategy_and_tool_set_exact": 0.5,
+          "aspect_mae": {
+            "goal_relevance": 0.2625,
+            "progress": 0.325,
+            "sufficiency": 0.2875,
+            "consistency": 0.09999999999999998
+          },
+          "macro_aspect_mae": 0.24375,
+          "aspect_support": 8
+        },
+        "profile": {
+          "states": 8,
+          "strategy_agreement": 0.75,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 2,
+              "GATHER": 6,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 0.75,
+          "aspect_mae": {
+            "goal_relevance": 0.275,
+            "progress": 0.325,
+            "sufficiency": 0.4625,
+            "consistency": 0.1
+          },
+          "macro_aspect_mae": 0.290625,
+          "aspect_support": 8
+        },
+        "retry": {
+          "states": 8,
+          "strategy_agreement": 1,
+          "cohen_kappa": null,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 8,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 1,
+          "aspect_mae": {
+            "goal_relevance": 0.32499999999999996,
+            "progress": 0.025,
+            "sufficiency": 0.55,
+            "consistency": 0.3125
+          },
+          "macro_aspect_mae": 0.303125,
+          "aspect_support": 8
+        },
+        "verified": {
+          "states": 8,
+          "strategy_agreement": 0.375,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 4,
+              "GATHER": 3,
+              "RETRY": 0,
+              "REPLAN": 1
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 0,
+          "tool_set_jaccard": 0.0625,
+          "tool_any_overlap_or_both_empty": 0.125,
+          "joint_strategy_and_tool_set_exact": 0,
+          "aspect_mae": {
+            "goal_relevance": 0.2625,
+            "progress": 0.4,
+            "sufficiency": 0.11249999999999999,
+            "consistency": 0.3
+          },
+          "macro_aspect_mae": 0.26875,
+          "aspect_support": 8
+        }
+      }
+    },
+    "terra_to_silver": {
+      "overall": {
+        "states": 32,
+        "strategy_agreement": 0.5,
+        "cohen_kappa": 0.3333333333333333,
+        "strategy_confusion": {
+          "CONTINUE": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 0,
+            "REPLAN": 0
+          },
+          "GATHER": {
+            "CONTINUE": 8,
+            "GATHER": 8,
+            "RETRY": 0,
+            "REPLAN": 8
+          },
+          "RETRY": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 8,
+            "REPLAN": 0
+          },
+          "REPLAN": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 0,
+            "REPLAN": 0
+          }
+        },
+        "tool_set_exact": 0.625,
+        "tool_set_jaccard": 0.625,
+        "tool_any_overlap_or_both_empty": 0.625,
+        "joint_strategy_and_tool_set_exact": 0.5,
+        "aspect_mae": {
+          "goal_relevance": 0.1375,
+          "progress": 0.240625,
+          "sufficiency": 0.553125,
+          "consistency": 0.22500000000000003
+        },
+        "macro_aspect_mae": 0.2890625,
+        "aspect_support": 32
+      },
+      "by_scenario": {
+        "auth": {
+          "states": 8,
+          "strategy_agreement": 0,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 8
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 0.5,
+          "tool_set_jaccard": 0.5,
+          "tool_any_overlap_or_both_empty": 0.5,
+          "joint_strategy_and_tool_set_exact": 0,
+          "aspect_mae": {
+            "goal_relevance": 0.3,
+            "progress": 0.45,
+            "sufficiency": 0.4,
+            "consistency": 0.55
+          },
+          "macro_aspect_mae": 0.42500000000000004,
+          "aspect_support": 8
+        },
+        "profile": {
+          "states": 8,
+          "strategy_agreement": 1,
+          "cohen_kappa": null,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 8,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 1,
+          "aspect_mae": {
+            "goal_relevance": 0.050000000000000044,
+            "progress": 0.15000000000000002,
+            "sufficiency": 0.6875,
+            "consistency": 0.050000000000000044
+          },
+          "macro_aspect_mae": 0.23437500000000003,
+          "aspect_support": 8
+        },
+        "retry": {
+          "states": 8,
+          "strategy_agreement": 1,
+          "cohen_kappa": null,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 8,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 1,
+          "aspect_mae": {
+            "goal_relevance": 0.15000000000000002,
+            "progress": 0.1,
+            "sufficiency": 0.775,
+            "consistency": 0.25
+          },
+          "macro_aspect_mae": 0.31875000000000003,
+          "aspect_support": 8
+        },
+        "verified": {
+          "states": 8,
+          "strategy_agreement": 0,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 8,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 0,
+          "tool_set_jaccard": 0.0,
+          "tool_any_overlap_or_both_empty": 0,
+          "joint_strategy_and_tool_set_exact": 0,
+          "aspect_mae": {
+            "goal_relevance": 0.050000000000000044,
+            "progress": 0.2625,
+            "sufficiency": 0.35,
+            "consistency": 0.050000000000000044
+          },
+          "macro_aspect_mae": 0.17812500000000003,
+          "aspect_support": 8
+        }
+      }
+    },
+    "luna_to_silver": {
+      "overall": {
+        "states": 32,
+        "strategy_agreement": 0.5625,
+        "cohen_kappa": 0.4166666666666667,
+        "strategy_confusion": {
+          "CONTINUE": {
+            "CONTINUE": 4,
+            "GATHER": 2,
+            "RETRY": 0,
+            "REPLAN": 0
+          },
+          "GATHER": {
+            "CONTINUE": 3,
+            "GATHER": 6,
+            "RETRY": 0,
+            "REPLAN": 8
+          },
+          "RETRY": {
+            "CONTINUE": 0,
+            "GATHER": 0,
+            "RETRY": 8,
+            "REPLAN": 0
+          },
+          "REPLAN": {
+            "CONTINUE": 1,
+            "GATHER": 0,
+            "RETRY": 0,
+            "REPLAN": 0
+          }
+        },
+        "tool_set_exact": 0.8125,
+        "tool_set_jaccard": 0.84375,
+        "tool_any_overlap_or_both_empty": 0.875,
+        "joint_strategy_and_tool_set_exact": 0.5,
+        "aspect_mae": {
+          "goal_relevance": 0.234375,
+          "progress": 0.24375000000000002,
+          "sufficiency": 0.225,
+          "consistency": 0.259375
+        },
+        "macro_aspect_mae": 0.240625,
+        "aspect_support": 32
+      },
+      "by_scenario": {
+        "auth": {
+          "states": 8,
+          "strategy_agreement": 0,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 8
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 0,
+          "aspect_mae": {
+            "goal_relevance": 0.2625,
+            "progress": 0.1375,
+            "sufficiency": 0.1375,
+            "consistency": 0.45000000000000007
+          },
+          "macro_aspect_mae": 0.246875,
+          "aspect_support": 8
+        },
+        "profile": {
+          "states": 8,
+          "strategy_agreement": 0.75,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 2,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 6,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 0.75,
+          "aspect_mae": {
+            "goal_relevance": 0.22499999999999995,
+            "progress": 0.25000000000000006,
+            "sufficiency": 0.22499999999999998,
+            "consistency": 0.1
+          },
+          "macro_aspect_mae": 0.2,
+          "aspect_support": 8
+        },
+        "retry": {
+          "states": 8,
+          "strategy_agreement": 1,
+          "cohen_kappa": null,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 8,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 1,
+          "tool_set_jaccard": 1.0,
+          "tool_any_overlap_or_both_empty": 1,
+          "joint_strategy_and_tool_set_exact": 1,
+          "aspect_mae": {
+            "goal_relevance": 0.19999999999999998,
+            "progress": 0.07500000000000001,
+            "sufficiency": 0.225,
+            "consistency": 0.19999999999999998
+          },
+          "macro_aspect_mae": 0.175,
+          "aspect_support": 8
+        },
+        "verified": {
+          "states": 8,
+          "strategy_agreement": 0.5,
+          "cohen_kappa": 0.0,
+          "strategy_confusion": {
+            "CONTINUE": {
+              "CONTINUE": 4,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "GATHER": {
+              "CONTINUE": 3,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "RETRY": {
+              "CONTINUE": 0,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            },
+            "REPLAN": {
+              "CONTINUE": 1,
+              "GATHER": 0,
+              "RETRY": 0,
+              "REPLAN": 0
+            }
+          },
+          "tool_set_exact": 0.25,
+          "tool_set_jaccard": 0.375,
+          "tool_any_overlap_or_both_empty": 0.5,
+          "joint_strategy_and_tool_set_exact": 0.25,
+          "aspect_mae": {
+            "goal_relevance": 0.25,
+            "progress": 0.5125000000000001,
+            "sufficiency": 0.3125,
+            "consistency": 0.2875
+          },
+          "macro_aspect_mae": 0.340625,
+          "aspect_support": 8
+        }
+      }
+    }
+  },
+  "predictions": {}
+}
