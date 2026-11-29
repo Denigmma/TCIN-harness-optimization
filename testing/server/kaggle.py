@@ -164,7 +164,9 @@ class PilotSession:
         env = os.environ.copy()
         for name in ("OPENROUTER_API_KEY", "TCIN_BASE_MODEL_DIR", "TCIN_PILOT_INVITE"):
             env.pop(name, None)
+        instance = secrets.token_hex(16)
         env.update(
+            TCIN_PILOT_INSTANCE=instance,
             TCIN_ENABLE_LIVE="1" if live else "0",
             TCIN_CHECKPOINT_ROOT=str(index_dir),
             TCIN_PILOT_DB=str(self.database),
@@ -179,9 +181,17 @@ class PilotSession:
         if live:
             env["OPENROUTER_API_KEY"] = secret("OPENROUTER_API_KEY")
         if tunnel:
+            from pyngrok import conf, ngrok
+
             invite = secrets.token_urlsafe(24)
             env["TCIN_PILOT_INVITE"] = invite
-            tunnel_token = secret("NGROK_AUTHTOKEN")
+            token = secret("NGROK_AUTHTOKEN")
+            agent_dir = Path(tempfile.mkdtemp(prefix="ngrok-", dir=self.temporary))
+            self._ngrok = conf.PyngrokConfig(
+                auth_token=token,
+                ngrok_path=str(agent_dir / "ngrok"),
+                config_path=str(agent_dir / "ngrok.yml"),
+            )
         try:
             self.process = subprocess.Popen(
                 [
@@ -209,6 +219,10 @@ class PilotSession:
                 try:
                     with urlopen(self.local_url + "/health", timeout=1) as response:
                         if response.status == 200:
+                            if json.load(response).get("instance") != instance:
+                                raise RuntimeError(
+                                    "Pilot port is occupied by a different server"
+                                )
                             break
                 except (OSError, URLError):
                     time.sleep(0.2)
@@ -218,9 +232,6 @@ class PilotSession:
             self._thread = Thread(target=self._periodic_backup, daemon=True)
             self._thread.start()
             if tunnel:
-                from pyngrok import conf, ngrok
-
-                self._ngrok = conf.PyngrokConfig(auth_token=tunnel_token)
                 self._tunnel = ngrok.connect(
                     self.port, "http", pyngrok_config=self._ngrok
                 )
@@ -235,18 +246,18 @@ class PilotSession:
     def close(self):
         """Disconnect the public endpoint, drain the server and snapshot SQLite."""
         self._stopped.set()
-        if self._tunnel is not None:
+        if self._ngrok is not None:
             from pyngrok import ngrok
 
-            try:
+            if self._tunnel is not None:
                 with contextlib.suppress(Exception):
                     ngrok.disconnect(
                         self._tunnel.public_url, pyngrok_config=self._ngrok
                     )
-            finally:
-                with contextlib.suppress(Exception):
-                    ngrok.kill(pyngrok_config=self._ngrok)
-                self._tunnel = None
+            with contextlib.suppress(Exception):
+                ngrok.kill(pyngrok_config=self._ngrok)
+            self._tunnel = None
+            self._ngrok = None
         if self.process is not None and self.process.poll() is None:
             self.process.terminate()
             try:

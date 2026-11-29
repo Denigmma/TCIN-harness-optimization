@@ -4,7 +4,15 @@ Each participant sends the same messages to two copies of an actor running in th
 
 ## Start the local demo
 
-Run these commands from the repository root with the project environment installed.
+For a fresh checkout, create an isolated environment from the repository root. The CPU demo has a Python 3.12 constraints file with exact versions and platform markers. The model and cloud extras are separate.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -c testing/server/pilot-cp312-constraints.txt -e '.[test]'
+.venv/bin/python -m pip check
+```
+
+Start the server from that same directory.
 
 ```bash
 TCIN_ENABLE_LIVE=0 .venv/bin/python -m uvicorn testing.server.app:app --host 127.0.0.1 --port 8000
@@ -57,6 +65,17 @@ The participant interface renders escaped Markdown and locally bundled KaTeX. Th
 ```bash
 .venv/bin/python -m pytest -q tests/test_server.py
 ```
+
+For an HTTP and notebook deployment smoke test, also install `nbclient` and `ipykernel`. Run the command from the repository root after installing the constrained pilot dependencies.
+
+```bash
+.venv/bin/python -m pip install -c testing/server/pilot-cp312-constraints.txt nbclient==0.11.0 ipykernel==7.4.0
+.venv/bin/python -m testing.server.verify_deployment
+```
+
+This check creates a temporary home, starts the ordinary uvicorn command on loopback, submits five paired turns and a vote, and takes a SQLite snapshot. It then executes the unmodified pilot notebook with a real Jupyter kernel, with internet-based package resolution disabled. Both the original browser cookie and a new device with the recovery code must restore the user's history. The recovered participant continues with a sixth message. The temporary databases and servers are removed at exit. The check requires free loopback ports for uvicorn and Jupyter.
+
+The deployment smoke was verified on 29 November 2026 from a clean Git checkout on macOS arm64 with Python 3.12.14, FastAPI 0.165.0, uvicorn 0.55.0, nbclient 0.11.0 and ipykernel 7.4.0. The clean checkout started with no dotenv file, database, checkpoints or run outputs. Both HTTP processes exited cleanly. All 67 runtime constraints applicable on that platform matched the installed versions. The two remaining platform-specific rows apply to Windows or Emscripten. `pip check`, notebook lint and eight server tests passed. The optional HTTPS tunnel and paid actors were disabled. A simulated tunnel-start failure verifies cleanup of its isolated agent and server.
 
 The tests use disposable SQLite files and injected actors. They cover participant isolation and recovery, consent, blind rendering, voting limits, synchronized multi-turn histories, repeat submissions, partial failures, file parsing, export and rejection of cross-origin writes.
 

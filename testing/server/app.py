@@ -155,7 +155,7 @@ def create_app(database=None, runtime=None):
 
     @app.get("/health")
     def health():
-        return {"status": "ok"}
+        return {"status": "ok", "instance": os.getenv("TCIN_PILOT_INSTANCE")}
 
     @app.get("/join/{token}", include_in_schema=False)
     def join(token: str, request: Request):

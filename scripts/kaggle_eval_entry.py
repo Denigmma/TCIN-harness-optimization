@@ -39,7 +39,10 @@ class ExecutedReport(NotebookClient):
         return super().process_message(msg, cell, cell_index)
 
 
-book = nbformat.read(project / "notebooks/evaluate_harrier.ipynb", as_version=4)
+book = nbformat.read(
+    project / globals().get("SOURCE_NOTEBOOK", "notebooks/evaluate_harrier.ipynb"),
+    as_version=4,
+)
 try:
     ExecutedReport(
         book,
@@ -48,4 +51,6 @@ try:
         resources={"metadata": {"path": str(project)}},
     ).execute()
 finally:
-    nbformat.write(book, out / "evaluation-executed.ipynb")
+    nbformat.write(
+        book, out / globals().get("EXECUTED_NAME", "evaluation-executed.ipynb")
+    )

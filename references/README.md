@@ -1,6 +1,6 @@
 # Research material
 
-The local workspace contains PDF articles and page-preserving text extracts in papers/, the submitted project brief and corrected diagram in project/, and reading notes in notes/. The raw articles and private correspondence materials are excluded from Git. The notes identify page numbers, experimental settings, relevant comparisons and their limitations. The papers retain the terms on their source pages.
+The local workspace contains PDF articles and page-preserving text extracts in papers/, the submitted project brief and corrected diagram in project/, the initial research formulation in TCIN-planning.md, and reading notes in notes/. The raw articles and private correspondence materials are excluded from Git. The notes identify page numbers, experimental settings, relevant comparisons and their limitations. The papers retain the terms on their source pages.
 
 | Paper | Relevance | Sources |
 |---|---|---|

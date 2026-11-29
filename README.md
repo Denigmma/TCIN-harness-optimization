@@ -4,7 +4,7 @@ TCIN is an external advisor for a frozen tool-using language model. After a tool
 
 The research question is whether a learned advisor can identify moments where sending a particular hint improves the rest of the task, at an acceptable cost in latency and tokens. Training signals include a measured contrast between sending a hint and remaining silent in a replayable service simulator. Performance on a real LLM requires a separate paired evaluation.
 
-[Architecture and research question](docs/method.md) · [Related papers](references/README.md) · [Blind annotation audit](docs/retail-audit.md) · [Measured training results](docs/training-results.md) · [Counterfactual baselines](docs/internal-evaluation.md)
+[Architecture and research question](docs/method.md) · [Related papers](references/README.md) · [Blind annotation audit](docs/retail-audit.md) · [Measured training results](docs/training-results.md) · [Counterfactual baselines](docs/internal-evaluation.md) · [CPU deployment costs](docs/cpu-inference.md)
 
 ## Layout
 

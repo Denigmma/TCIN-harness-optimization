@@ -78,10 +78,20 @@ def monitor(ledger, reserve_policy_evaluation=False):
             slots = 2 - sum(j["phase"] == "running" for j in jobs)
             if (
                 reserve_policy_evaluation
+                and slots
                 and all(j["phase"] == "collected" for j in jobs[:2])
-                and not (ledger.parent / "harrier-eval-receipt.json").exists()
             ):
-                slots = max(0, slots - 1)
+                receipt = ledger.parent / "harrier-eval-receipt.json"
+                busy = True
+                if receipt.exists():
+                    external = json.loads(receipt.read_text())
+                    status = kaggle(
+                        "status", f"{external['kernel']}/{external['version']}"
+                    )
+                    busy = any(
+                        word in status for word in ("QUEUED", "RUNNING", "INITIAL")
+                    )
+                slots -= int(busy)
             pending = [j for j in jobs if j["phase"] == "pending"]
             for job in pending[:slots]:
                 try:

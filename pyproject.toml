@@ -31,3 +31,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+
+[tool.ruff]
+# Executed notebooks are immutable records of the submitted Kaggle code.
+extend-exclude = ["notebooks/executed"]

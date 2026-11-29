@@ -24,6 +24,11 @@ from tcin_harness.evidence import (
 from tcin_harness.policies import INTERVENTIONS, LEARNED, build_policy
 from tcin_harness.world import CATALOGUES, DOMAINS, MODES, SPLITS, grade, make_case
 
+if __package__:
+    from . import journal
+else:
+    import journal
+
 
 def quantile(samples, fraction):
     """Select a nearest-rank sample percentile."""
@@ -37,6 +42,9 @@ def summarize(rows):
         "attempted_pairs": len(rows),
         "completed_pairs": len(completed),
         "failed_pairs": len(rows) - len(completed),
+        "interrupted_pairs_unknown_billing": sum(
+            p.get("error", {}).get("class") == "InterruptedOutcomeUnknown" for p in rows
+        ),
         "observed_cost_all_arms_usd": sum(
             arm["metrics"]["cost_usd"] for p in rows for arm in p["arms"].values()
         ),
@@ -125,7 +133,9 @@ def summarize(rows):
     return summary
 
 
-def execute_pair(case, harness, actor, seed, advisor, context_mode=DEFAULT_MODE):
+def execute_pair(
+    case, harness, actor, seed, advisor, context_mode=DEFAULT_MODE, receipt=None
+):
     """Collect both independent trajectories with counterbalanced execution order."""
     pair = {
         "case": case["id"],
@@ -139,7 +149,22 @@ def execute_pair(case, harness, actor, seed, advisor, context_mode=DEFAULT_MODE)
     arms = [("control", None), ("advised", advisor)]
     if int(hashlib.sha256(case["id"].encode()).hexdigest(), 16) % 2:
         arms.reverse()
+    if receipt and receipt.exists():
+        restored = journal.read_json(receipt)
+        if any(restored.get(k) != v for k, v in pair.items() if k != "arms"):
+            raise ValueError("A pair receipt belongs to a different case")
+        pair = restored
+        if active := pair.pop("active_arm", None):
+            pair["error"] = {"arm": active, "class": "InterruptedOutcomeUnknown"}
+            journal.save(receipt, pair)
+        if "error" in pair:
+            return pair
     for label, policy in arms:
+        if label in pair["arms"]:
+            continue
+        if receipt:
+            pair["active_arm"] = label
+            journal.save(receipt, pair)
         try:
             result = run_turn(
                 message=case["message"],
@@ -155,17 +180,23 @@ def execute_pair(case, harness, actor, seed, advisor, context_mode=DEFAULT_MODE)
             if result["status"] == "infrastructure_error":
                 pair["arms"][label] = result
                 pair["error"] = {"arm": label, "class": result["error_class"]}
-                break
-            grader = (
-                grade_packet if case["world"].get("catalogue") == "documents" else grade
-            )
-            result["grade"] = grader(case, result["state"], result["answer"])
-            if result["status"] != "completed":
-                result["grade"]["success"] = False
-            pair["arms"][label] = result
+            else:
+                grader = (
+                    grade_packet
+                    if case["world"].get("catalogue") == "documents"
+                    else grade
+                )
+                result["grade"] = grader(case, result["state"], result["answer"])
+                if result["status"] != "completed":
+                    result["grade"]["success"] = False
+                pair["arms"][label] = result
         except Exception as exc:  # noqa: BLE001 -- isolate provider and framework failures per pair
             # Provider error details may echo private request bodies.
             pair["error"] = {"arm": label, "class": type(exc).__name__}
+        if receipt:
+            pair.pop("active_arm")
+            journal.save(receipt, pair)
+        if "error" in pair:
             break
     return pair
 
@@ -228,6 +259,9 @@ def main():
     parser.add_argument("--split", choices=["test", "validation"], default="test")
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--resume", action="store_true", help="Continue this exact saved cohort"
+    )
     args = parser.parse_args()
     if args.actor != "offline-scripted" and os.getenv("TCIN_ENABLE_LIVE") != "1":
         parser.error("Live runs require TCIN_ENABLE_LIVE=1")
@@ -254,34 +288,48 @@ def main():
         parser.error("The document suite has its own catalogue and is test-only")
     if args.packet_root and args.suite != "documents":
         parser.error("--packet-root requires --suite documents")
-    advisor = build_policy(intervention, args.checkpoint, args.critic_actor)
-    args.output.mkdir(parents=True, exist_ok=True)
-    rows = []
-    # Exclusive creation keeps a previous research run or partial result intact.
-    with (args.output / "pairs.jsonl").open("x", encoding="utf-8") as out:
-        for seed, case in cohort(args):
+    cases = list(cohort(args))
+    identity = {
+        **{
+            k: str(v) if isinstance(v, Path) else v
+            for k, v in vars(args).items()
+            if k not in {"output", "resume", "intervention"}
+        },
+        "intervention": intervention,
+        "cohort_sha256": journal.digest(cases),
+        "checkpoint_sha256": journal.checkpoint_hashes(args.checkpoint),
+        "actor_registry_sha256": journal.digest(registry),
+        "protocol_sha256": journal.digest(journal.protocol_hashes()),
+    }
+    with journal.run_lock(args.output):
+        journal.verify_run(args.output, "cell.json", identity, args.resume)
+        (args.output / "progress").mkdir(exist_ok=True)
+        advisor = build_policy(intervention, args.checkpoint, args.critic_actor)
+        rows = []
+        for seed, case in cases:
             row = execute_pair(
-                case, args.harness, args.actor, seed, advisor, args.context_mode
+                case,
+                args.harness,
+                args.actor,
+                seed,
+                advisor,
+                args.context_mode,
+                receipt=journal.pair_receipt(args.output, case, seed),
             )
             rows.append(row)
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
-            out.flush()
-    summary = {
-        "actor": args.actor,
-        "harness": args.harness,
-        "suite": args.suite,
-        "packet_root": str(args.packet_root) if args.packet_root else None,
-        "catalogue": args.catalogue if args.suite == "service" else "documents",
-        "intervention": intervention,
-        "context_mode": args.context_mode,
-        "critic_actor": args.critic_actor,
-        "checkpoint": str(args.checkpoint) if args.checkpoint else None,
-        "measurement": "fixture transport only"
-        if args.actor == "offline-scripted"
-        else "paired live task evaluation",
-        **summarize(rows),
-    }
-    (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        journal.atomic_write(
+            args.output / "pairs.jsonl",
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        )
+        summary = {
+            **identity,
+            "catalogue": args.catalogue if args.suite == "service" else "documents",
+            "measurement": "fixture transport only"
+            if args.actor == "offline-scripted"
+            else "paired live task evaluation",
+            **summarize(rows),
+        }
+        journal.save(args.output / "summary.json", summary)
     print(json.dumps(summary, indent=2))
     if summary["failed_pairs"]:
         raise SystemExit(1)

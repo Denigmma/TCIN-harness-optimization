@@ -17,6 +17,11 @@ from tcin_harness.evidence import PACKETS, REQUESTS
 from tcin_harness.policies import INTERVENTIONS, LEARNED
 from tcin_harness.world import CATALOGUES, MODES, SPLITS
 
+if __package__:
+    from . import journal
+else:
+    import journal
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -144,13 +149,18 @@ def build_plan(args, config, registry):
     }
 
 
-def execute(plan, output):
-    """Persist the exact plan and execute each selected fresh cell sequentially."""
+def execute(plan, output, resume=False):
+    """Persist exact inputs and continue acknowledged cells without duplicate requests."""
     if os.getenv("TCIN_ENABLE_LIVE") != "1" or not os.getenv("OPENROUTER_API_KEY"):
         raise ValueError("Execution requires TCIN_ENABLE_LIVE=1 and OPENROUTER_API_KEY")
+    fingerprints = {}
     for job in plan["jobs"]:
         if job["checkpoint"] and not (Path(job["checkpoint"]) / "model.json").is_file():
             raise ValueError(f"Missing trained checkpoint: {job['checkpoint']}")
+        if job["checkpoint"] and job["checkpoint"] not in fingerprints:
+            fingerprints[job["checkpoint"]] = journal.checkpoint_hashes(
+                Path(job["checkpoint"])
+            )
         if job["packet_root"]:
             root = Path(job["packet_root"])
             if not all(
@@ -158,14 +168,31 @@ def execute(plan, output):
                 for name in ("original/cases.jsonl", "annotated/outcomes.jsonl")
             ):
                 raise ValueError(f"Missing frozen packet files: {root}")
-        if (output / job["directory"]).exists():
-            raise ValueError(
-                "Output already contains a planned cell. Use a fresh output directory."
-            )
-    output.mkdir(parents=True, exist_ok=True)
-    with (output / "matrix.json").open("x", encoding="utf-8") as file:
-        json.dump(plan, file, indent=2)
+            for name in ("original/cases.jsonl", "annotated/outcomes.jsonl"):
+                path = root / name
+                fingerprints[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    identity = {
+        **plan,
+        "inputs_sha256": fingerprints,
+        "protocol_sha256": journal.digest(journal.protocol_hashes()),
+        "actor_registry_sha256": journal.digest(catalog()),
+    }
+    with journal.run_lock(output):
+        journal.verify_run(output, "matrix.json", identity, resume)
+        run_cells(plan, output, resume)
+
+
+def run_cells(plan, output, resume):
+    """Run unfinished configurations and retain any acknowledged failed outcomes."""
+    summaries = []
     for job in plan["jobs"]:
+        summary = output / job["directory"] / "summary.json"
+        if resume and summary.exists():
+            saved = journal.read_json(summary)
+            if saved["attempted_pairs"] != job["pairs"]:
+                raise ValueError(f"Unexpected saved cohort size for {job['directory']}")
+            summaries.append(saved)
+            continue
         suite = job["suite"]
         command = [
             sys.executable,
@@ -194,7 +221,23 @@ def execute(plan, output):
         ]:
             if value:
                 command.extend([flag, value])
+        if resume:
+            command.append("--resume")
         subprocess.run(command, check=True)
+        summaries.append(journal.read_json(summary))
+    result = {
+        "cells": len(summaries),
+        "completed_pairs": sum(s["completed_pairs"] for s in summaries),
+        "failed_pairs": sum(s["failed_pairs"] for s in summaries),
+        "observed_cost_all_arms_usd": sum(
+            s["observed_cost_all_arms_usd"] for s in summaries
+        ),
+        "interrupted_pairs_unknown_billing": sum(
+            s["interrupted_pairs_unknown_billing"] for s in summaries
+        ),
+    }
+    journal.save(output / "matrix-summary.json", result)
+    print(json.dumps(result, indent=2))
 
 
 def main():
@@ -203,6 +246,9 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--execute", action="store_true")
+    parser.add_argument(
+        "--resume", action="store_true", help="Continue the saved live matrix"
+    )
     parser.add_argument(
         "--config", type=Path, default=ROOT / "configs/evaluation-matrix.json"
     )
@@ -218,6 +264,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "outputs/live-matrix")
     parser.add_argument("--plan-file", type=Path)
     args = parser.parse_args()
+    if args.resume and not args.execute:
+        parser.error("--resume is paired with --execute")
     if args.execute:
         from tcin_harness.settings import configure
 
@@ -230,7 +278,7 @@ def main():
                 json.dump(plan, out, indent=2)
         print(json.dumps({k: v for k, v in plan.items() if k != "jobs"}, indent=2))
         if args.execute:
-            execute(plan, args.output)
+            execute(plan, args.output, resume=args.resume)
     except (ValueError, FileExistsError) as exc:
         parser.error(str(exc))
 

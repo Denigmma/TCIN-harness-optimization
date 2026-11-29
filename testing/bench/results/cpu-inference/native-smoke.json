@@ -1,0 +1,40 @@
+{
+  "checkpoint": "harrier-270m/full",
+  "harness": "native",
+  "actor": "offline-scripted",
+  "case_id": "library-77-book",
+  "arms": {
+    "control": {
+      "actor_calls": 7,
+      "tool_calls": 6,
+      "advisor_calls": 0,
+      "feedback_messages": 0,
+      "estimated_cost_usd": 0.0,
+      "answer": "LIB-151-2: 55 credits",
+      "outcome": {
+        "success": true,
+        "checks": {
+          "offer_named": true,
+          "total_stated": true,
+          "exact_effects_in_order": true
+        }
+      }
+    },
+    "advised": {
+      "actor_calls": 7,
+      "tool_calls": 6,
+      "advisor_calls": 6,
+      "feedback_messages": 6,
+      "estimated_cost_usd": 0.0,
+      "answer": "LIB-151-2: 55 credits",
+      "outcome": {
+        "success": true,
+        "checks": {
+          "offer_named": true,
+          "total_stated": true,
+          "exact_effects_in_order": true
+        }
+      }
+    }
+  }
+}

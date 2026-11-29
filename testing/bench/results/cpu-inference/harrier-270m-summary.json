@@ -1,0 +1,36 @@
+{
+  "hardware": {
+    "model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "logical_cpus": 4,
+    "affinity_cpus": 4,
+    "cgroup_cpu_max": "400000 100000",
+    "torch_threads": 2,
+    "torch_interop_threads": 1,
+    "linux": "6.18.55+",
+    "python": "3.13.18",
+    "torch": "2.11.0+cpu"
+  },
+  "states": 32,
+  "batch_size": 1,
+  "dtype": "float32",
+  "model_load_s": 2.6821615200000224,
+  "backbone_fetch_s": 20.383129368,
+  "peak_rss_after_load_mib": 2795.9453125,
+  "peak_rss_through_audit_mib": 2795.9453125,
+  "latency_ms": {
+    "cold": {
+      "p50": 2328.8445105,
+      "p95": 3610.98183565
+    },
+    "warm": {
+      "p50": 445.0427555,
+      "p95": 759.39423595
+    }
+  },
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+}

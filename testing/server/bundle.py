@@ -21,6 +21,7 @@ PATTERNS = (
     "testing/server/store.py",
     "testing/server/export.py",
     "testing/server/report.py",
+    "testing/server/pilot-cp312-constraints.txt",
     "testing/server/files.py",
     "testing/server/render.py",
     "testing/server/runtime.py",
@@ -82,19 +83,19 @@ def build(destination):
         "code",
         "settings",
         """
-from pathlib import Path
 import os
+from pathlib import Path
 
 USE_TRAINED = False
 ENABLE_LIVE = False
 OPEN_TUNNEL = False
 INSTALL_PACKAGES = True
 RESTORE_SNAPSHOT = None
-PROJECT = Path(os.getenv("TCIN_PILOT_PROJECT", "/kaggle/temp/tcin-pilot-source"))
+PROJECT_ROOT = Path(os.getenv("TCIN_PILOT_PROJECT", "/kaggle/temp/tcin-pilot-source"))
 TEMPORARY = Path(os.getenv("TCIN_PILOT_TEMP", "/kaggle/temp/tcin-pilot-state"))
 OUTPUT = Path(os.getenv("TCIN_PILOT_OUTPUT", "/kaggle/working"))
 MOUNTED = Path(os.getenv("TCIN_PILOT_INPUT", "/kaggle/input"))
-PORT = 8000
+PORT = int(os.getenv("TCIN_PILOT_PORT", "8000"))
 """,
     )
     cell(
@@ -125,7 +126,7 @@ from zipfile import ZipFile
 payload = base64.b64decode(ARCHIVE, validate=True)
 if hashlib.sha256(payload).hexdigest() != ARCHIVE_SHA256:
     raise ValueError("Pilot source archive checksum mismatch")
-PROJECT = PROJECT / ARCHIVE_SHA256[:16]
+PROJECT = PROJECT_ROOT / ARCHIVE_SHA256[:16]
 PROJECT.mkdir(parents=True, exist_ok=True)
 with ZipFile(io.BytesIO(payload)) as bundle:
     bundle.extractall(PROJECT)
@@ -136,8 +137,12 @@ if INSTALL_PACKAGES:
         packages.extend(spec["optional-dependencies"]["model"])
     if OPEN_TUNNEL:
         packages.append("pyngrok>=9.1,<10")
+    if not (ENABLE_LIVE or USE_TRAINED) and sys.version_info[:2] == (3, 12):
+        packages.extend(["--constraint", str(PROJECT / "testing/server/pilot-cp312-constraints.txt")])
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", *packages], check=True)
-sys.path[:0] = [str(PROJECT), str(PROJECT / "src")]
+for source in (str(PROJECT / "src"), str(PROJECT)):
+    if source not in sys.path:
+        sys.path.insert(0, source)
 print("Исходники готовы:", ARCHIVE_SHA256[:16])
 """,
     )
@@ -154,7 +159,8 @@ print("Исходники готовы:", ARCHIVE_SHA256[:16])
         """
 from testing.server.kaggle import PilotSession
 
-if "pilot" in globals() and pilot.process is not None and pilot.process.poll() is None:
+previous = globals().get("pilot")
+if previous is not None and previous.process is not None and previous.process.poll() is None:
     raise RuntimeError("Stop the running pilot before starting a new server")
 pilot = PilotSession(project=PROJECT, temporary=TEMPORARY, output=OUTPUT, mounted=MOUNTED, port=PORT)
 address = pilot.start(trained=USE_TRAINED, live=ENABLE_LIVE, tunnel=OPEN_TUNNEL, restore=RESTORE_SNAPSHOT)
