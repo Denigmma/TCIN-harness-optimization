@@ -161,6 +161,20 @@ def execute(plan, output, resume=False):
             fingerprints[job["checkpoint"]] = journal.checkpoint_hashes(
                 Path(job["checkpoint"])
             )
+        if job["intervention"] == "catalogue-retrieval":
+            config_path = ROOT / "configs/catalogue-retrieval.json"
+            config = journal.read_json(config_path)
+            spec = journal.read_json(Path(job["checkpoint"]) / "model.json")["encoder"]
+            if any(
+                spec[key] != config[key]
+                for key in ("model_id", "revision", "context_tokens", "tool_tokens")
+            ):
+                raise ValueError(
+                    "The catalogue-retrieval arm requires the calibrated Harrier 270M configuration"
+                )
+            fingerprints["catalogue-retrieval.json"] = hashlib.sha256(
+                config_path.read_bytes()
+            ).hexdigest()
         if job["packet_root"]:
             root = Path(job["packet_root"])
             if not all(

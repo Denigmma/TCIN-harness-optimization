@@ -301,6 +301,13 @@ def main():
         "actor_registry_sha256": journal.digest(registry),
         "protocol_sha256": journal.digest(journal.protocol_hashes()),
     }
+    if intervention == "catalogue-retrieval":
+        policy_path = (
+            Path(__file__).resolve().parents[2] / "configs/catalogue-retrieval.json"
+        )
+        identity["retrieval_config_sha256"] = hashlib.sha256(
+            policy_path.read_bytes()
+        ).hexdigest()
     with journal.run_lock(args.output):
         journal.verify_run(args.output, "cell.json", identity, args.resume)
         (args.output / "progress").mkdir(exist_ok=True)

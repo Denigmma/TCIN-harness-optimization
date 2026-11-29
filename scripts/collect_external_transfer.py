@@ -20,14 +20,14 @@ JOB = "denismuradyan/tcin-api-bank-transfer"
 PATTERN = r"(^|/)(summary\.json|predictions\.jsonl|external-transfer-executed\.ipynb)$"
 
 
-def fetch(version, destination):
+def fetch(version, destination, *, job=JOB, pattern=PATTERN):
     """Read the exact completed private version and only the listed artifacts."""
     from tcin_harness.settings import configure
 
     configure(("KAGGLE_API_TOKEN",))
     from kaggle import api
 
-    ref = f"{JOB}/{version}"
+    ref = f"{job}/{version}"
     status = str(api.kernels_status(ref).status).split(".")[-1]
     if status != "COMPLETE":
         raise ValueError(f"{ref} has status {status}")
@@ -36,7 +36,7 @@ def fetch(version, destination):
         _, token = api.kernels_output(
             ref,
             path=str(destination),
-            file_pattern=PATTERN,
+            file_pattern=pattern,
             force=True,
             quiet=True,
             page_size=100,

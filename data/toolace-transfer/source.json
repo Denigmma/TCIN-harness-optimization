@@ -1,0 +1,10 @@
+{
+  "repository": "lockon/ToolACE",
+  "revision": "6bda777c88d21e5a204703c1ee45597a8fa4f734",
+  "license": "Apache-2.0",
+  "sha256": {
+    "data.json": "ba12c083fca7e8da48c67ad5b895e495447da7c66e39a2e19742c082e6cb537e",
+    "README.md": "4e82e47712cfdc0bc86b3b0c6b03f5f2f00a1ca54ccfa696276833743c85e460",
+    ".gitattributes": "e8d66d5df230fdb8d24a5dea612b1c785e43dad5f47d30e5c6d309225245386c"
+  }
+}

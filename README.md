@@ -12,7 +12,7 @@ The research question is whether a learned advisor can identify moments where se
 |---|---|
 | Does feedback change final outcomes? | [Paired proxy rollouts](docs/paired-policies.md) · [Harrier and ensemble on Kaggle](docs/harrier-evaluation.md) · [Single-intervention headroom](docs/internal-evaluation.md) |
 | What does the model learn from the labels? | [Training and held-out scores](docs/training-results.md) · [Decision differences by source](testing/bench/results/paired-trained/paired-decisions.md) · [Blinded reference audit](docs/retail-audit-models.md) |
-| Does tool ranking transfer? | [Catalogue expansion](docs/catalogue-transfer.md) · [External API-Bank results](docs/external-transfer.md) |
+| Does tool ranking transfer? | [Catalogue expansion](docs/catalogue-transfer.md) · [API-Bank](docs/external-transfer.md) · [Frozen encoder comparison](docs/dense-baseline.md) · [Independent ToolACE study](docs/toolace-transfer.md) |
 | How much does an intervention cost? | [GPU timings](docs/training-results.md) · [Cold and warm CPU measurements](docs/cpu-inference.md) |
 
 The full 270M model raised the fixed proxy actor's success from 90.1% to 95.8% with repeated feedback across 192 matched continuations from eight requests. On 24 external API-Bank prefixes with an observed next call, its marginalized tool ranking had MRR 0.036 versus 0.222 for BM25. The proxy and the external benchmark measure different aspects of the system. Live OpenRouter outcomes and human preference require a separately enabled study.
@@ -61,7 +61,7 @@ Use `python testing/bench/run_matrix.py --dry-run` to inspect the proposed live 
 
 ## Kaggle GPU training
 
-The [versioned data release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/4) contains two training sources, a document task suite and a retrospective API-Bank transfer panel. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
+The [versioned data release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/5) contains two training sources, a document task suite and two external transfer panels from API-Bank and ToolACE. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
 
 ```sh
 python scripts/prepare_kaggle.py harrier-270m
@@ -74,4 +74,4 @@ The same procedure accepts harrier-0.6b, qwen3-4b and qwen3-8b. Training uses fi
 
 ## License
 
-MIT covers the original project code and simulation. The copied retail subset carries Sierra's MIT notice. The API-Bank evaluation material retains Alibaba's Apache License 2.0. Vendored web assets and external model weights retain their own notices and licenses. [Project license](LICENSE) · [Retail notice](data/tau-retail/SOURCE-LICENSE) · [API-Bank notice](data/api-bank/SOURCE-LICENSE)
+MIT covers the original project code and simulation. The copied retail subset carries Sierra's MIT notice. API-Bank and ToolACE evaluation material retains the authors' Apache License 2.0. Vendored web assets and external model weights retain their own notices and licenses. [Project license](LICENSE) · [Retail notice](data/tau-retail/SOURCE-LICENSE) · [API-Bank notice](data/api-bank/SOURCE-LICENSE) · [ToolACE notice](data/toolace-transfer/SOURCE-LICENSE)

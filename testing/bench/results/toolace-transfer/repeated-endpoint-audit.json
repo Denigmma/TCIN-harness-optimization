@@ -1,0 +1,10 @@
+{
+  "positive_states": 35,
+  "reference_repeats_previous_tool": 0,
+  "top1_repeats_previous_tool": {
+    "cosine": 30,
+    "tcin_marginal": 13,
+    "tcin_policy": 12,
+    "bm25": 27
+  }
+}

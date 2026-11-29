@@ -62,7 +62,7 @@ def prepare_dataset():
         and p.relative_to(src).parts[1] in {"original", "annotated"}
         and "__pycache__" not in p.parts
     }
-    previous = json.loads((src / "release-v3.json").read_text())
+    previous = json.loads((src / "release-v4.json").read_text())
     if any(payload_hashes.get(p) != h for p, h in previous["payload_sha256"].items()):
         raise ValueError(
             "The transfer release must preserve every previous data payload"
@@ -77,6 +77,13 @@ def prepare_dataset():
     for filename, checksum in panel["file_sha256"].items():
         if hashlib.sha256((transfer / filename).read_bytes()).hexdigest() != checksum:
             raise ValueError(f"External panel digest mismatch: {filename}")
+    second = src / "toolace-transfer/annotated"
+    external = json.loads((second / "manifest.json").read_text())
+    if (
+        hashlib.sha256((second / "transfer.jsonl").read_bytes()).hexdigest()
+        != external["transfer_sha256"]
+    ):
+        raise ValueError("ToolACE frozen evaluation panel differs from its manifest")
     save(
         dest / "manifest.json",
         {
@@ -88,6 +95,9 @@ def prepare_dataset():
             "external_api_bank_states": panel["eval_states"],
             "external_api_bank_dialogue_groups": panel["eval_dialogues"],
             "external_api_bank_upstream": panel["upstream_commit"],
+            "toolace_transfer_states": external["counts"]["no_call_sampled"]
+            + external["counts"]["call_sampled"],
+            "toolace_upstream": external["revision"],
         },
     )
     save(

@@ -1,0 +1,307 @@
+{
+  "metrics": {
+    "states": 99,
+    "call": 35,
+    "no_call": 64,
+    "methods": {
+      "cosine": {
+        "call_ranking": {
+          "mrr": 0.48428571428571426,
+          "recall_at_3": 0.9428571428571428,
+          "hit_at_1": 0.08571428571428572
+        },
+        "counts": {
+          "correct_api": 1,
+          "wrong_api": 18,
+          "missed_call": 16,
+          "unnecessary_call": 29,
+          "correct_silence": 35
+        },
+        "coverage": 0.48484848484848486,
+        "exact_action_accuracy": 0.36363636363636365
+      },
+      "tcin_marginal": {
+        "call_ranking": {
+          "mrr": 0.589047619047619,
+          "recall_at_3": 0.9428571428571428,
+          "hit_at_1": 0.3142857142857143
+        },
+        "counts": {
+          "correct_api": 9,
+          "wrong_api": 24,
+          "missed_call": 2,
+          "unnecessary_call": 64,
+          "correct_silence": 0
+        },
+        "coverage": 0.9797979797979798,
+        "exact_action_accuracy": 0.09090909090909091
+      },
+      "tcin_policy": {
+        "call_ranking": {
+          "mrr": 0.6,
+          "recall_at_3": 0.9428571428571428,
+          "hit_at_1": 0.3142857142857143
+        },
+        "counts": {
+          "correct_api": 8,
+          "wrong_api": 24,
+          "missed_call": 3,
+          "unnecessary_call": 63,
+          "correct_silence": 1
+        },
+        "coverage": 0.9595959595959596,
+        "exact_action_accuracy": 0.09090909090909091
+      },
+      "bm25": {
+        "call_ranking": {
+          "mrr": 0.5438095238095237,
+          "recall_at_3": 0.9714285714285714,
+          "hit_at_1": 0.2
+        },
+        "counts": {
+          "correct_api": 7,
+          "wrong_api": 28,
+          "missed_call": 0,
+          "unnecessary_call": 64,
+          "correct_silence": 0
+        },
+        "coverage": 1.0,
+        "exact_action_accuracy": 0.0707070707070707
+      }
+    },
+    "paired_cosine_minus": {
+      "tcin_marginal": {
+        "mrr": {
+          "delta": -0.10476190476190476,
+          "ci95": [
+            -0.2,
+            -0.021904761904761903
+          ],
+          "wins": 7,
+          "ties": 17,
+          "losses": 11
+        },
+        "recall_at_3": {
+          "delta": 0.0,
+          "ci95": [
+            -0.1142857142857143,
+            0.1142857142857143
+          ],
+          "wins": 2,
+          "ties": 31,
+          "losses": 2
+        }
+      },
+      "tcin_policy": {
+        "mrr": {
+          "delta": -0.11571428571428571,
+          "ci95": [
+            -0.21620238095238095,
+            -0.02047619047619048
+          ],
+          "wins": 7,
+          "ties": 16,
+          "losses": 12
+        },
+        "recall_at_3": {
+          "delta": 0.0,
+          "ci95": [
+            -0.1142857142857143,
+            0.1142857142857143
+          ],
+          "wins": 2,
+          "ties": 31,
+          "losses": 2
+        }
+      },
+      "bm25": {
+        "mrr": {
+          "delta": -0.05952380952380953,
+          "ci95": [
+            -0.14523809523809525,
+            0.021428571428571436
+          ],
+          "wins": 8,
+          "ties": 15,
+          "losses": 12
+        },
+        "recall_at_3": {
+          "delta": -0.02857142857142857,
+          "ci95": [
+            -0.08571428571428572,
+            0.0
+          ],
+          "wins": 0,
+          "ties": 34,
+          "losses": 1
+        }
+      }
+    },
+    "bootstrap": {
+      "seed": 42179,
+      "repeats": 5000,
+      "unit": "dialogue"
+    }
+  },
+  "manifest": {
+    "revision": "6bda777c88d21e5a204703c1ee45597a8fa4f734",
+    "input_sha256": "ba12c083fca7e8da48c67ad5b895e495447da7c66e39a2e19742c082e6cb537e",
+    "transfer_sha256": "a461dbae93ce4a57d54e82c3fb607648b3bc0c023f0b6d4a463dea2b731b427f",
+    "threshold": 0.6789755523204803,
+    "counts": {
+      "original_dialogues": 11300,
+      "valid_3_to_24_schemas": 5870,
+      "all_names_unseen": 5836,
+      "allowed_domain_dialogues": 1660,
+      "with_valid_post_observation": 128,
+      "distinct_openers": 128,
+      "call_eligible_states": 37,
+      "call_eligible_groups": 35,
+      "call_groups_after_excluding_used": 35,
+      "call_sampled": 35,
+      "no_call_eligible_states": 178,
+      "no_call_eligible_groups": 127,
+      "no_call_groups_after_excluding_used": 93,
+      "no_call_sampled": 64
+    },
+    "catalogue_min": 3,
+    "catalogue_max": 6,
+    "catalogue_histogram": {
+      "3": 40,
+      "4": 19,
+      "5": 21,
+      "6": 19
+    },
+    "distinct_candidate_names": 398,
+    "multi_positive_states": 0,
+    "ids": [
+      "toolace-003191e3b9b950bf77cd319e-e2",
+      "toolace-01044b1c1b00b681a52d46ec-e4",
+      "toolace-023373b65c3de42bd7477af7-e2",
+      "toolace-031842b375525729e6c8b128-e6",
+      "toolace-04d562bb07d42d1b6a71ed1b-e2",
+      "toolace-09c4eaed1b9c44a80d548bc3-e2",
+      "toolace-0a3722ca9b3209c6694bae23-e2",
+      "toolace-0a8902f528f805897f43acea-e2",
+      "toolace-0dbfed46c9f45428527bb4b4-e2",
+      "toolace-12c8b6e66a3cee868fb1037c-e2",
+      "toolace-16c4d9e6020ae4b26e9bf8a2-e2",
+      "toolace-18a2b46f6e7630e69f30e98f-e2",
+      "toolace-19206eec23428e29b29e1003-e2",
+      "toolace-1d5240b3eda8007f3d911ff5-e2",
+      "toolace-1ff98b6b134dca344c434f4f-e2",
+      "toolace-204a38c6c2978dde0845d5e3-e2",
+      "toolace-289c6bc0309d99bb7b3551e8-e2",
+      "toolace-2d3d4ad7b71827d9e185402f-e2",
+      "toolace-2dbc3a555d2cc75e4ee75eab-e2",
+      "toolace-2e15713116222b1d7cf595ac-e2",
+      "toolace-2f01f1020372baaa7a7cba92-e2",
+      "toolace-316b2532f845f48df3505e73-e2",
+      "toolace-32aa277c5f7458d83835d3a7-e2",
+      "toolace-32cb1ba6649d0f3aab42982f-e2",
+      "toolace-3a508571c8bcf45ee7f2ae3b-e2",
+      "toolace-3c2fb27aaa00df2b37a0451a-e2",
+      "toolace-40b11c1661e531aede371024-e2",
+      "toolace-40b5a01ac367dde25fad1a4e-e2",
+      "toolace-419fc935995ee5f51b017ee6-e8",
+      "toolace-4ae7cff481ef85cd6800b81c-e10",
+      "toolace-4da8af8f61820fbd73789bc1-e2",
+      "toolace-533e84bb65396c54e62ff187-e2",
+      "toolace-5a6f957f202134510d82e0a9-e10",
+      "toolace-5a8759d525ad468b90730214-e8",
+      "toolace-5d8bb44f69b584994dde656d-e2",
+      "toolace-5df6b9bad3608071cad21c5d-e2",
+      "toolace-5e02e2b332e94e4339faf622-e4",
+      "toolace-603446f137a50c9c65d940f9-e2",
+      "toolace-62e3a4278a2536c54e74edf8-e2",
+      "toolace-646d6650a08348103ec15ce0-e4",
+      "toolace-6765dfa7dd5069c8818351f2-e4",
+      "toolace-67a2a60d43e95afad25993cb-e10",
+      "toolace-6b4e544f6b11b1210d265c9a-e8",
+      "toolace-6c27caacfed2cc08787cf18e-e2",
+      "toolace-6cafda3d0aedbe3b1de88aa5-e8",
+      "toolace-78e673b2050fa259b92e2d9b-e4",
+      "toolace-7bab134d0c2a12f68226e2ce-e2",
+      "toolace-91f759f514a85446f25d908a-e2",
+      "toolace-9209044a0d18642371e8f7ae-e2",
+      "toolace-92fec531000a49431e444323-e2",
+      "toolace-957313faaa2c089e510489cc-e2",
+      "toolace-9a80a1854d8b018374ed43ed-e4",
+      "toolace-9e04ebf82fc14552b72323af-e2",
+      "toolace-9ed498216c9bbe6a3050af98-e2",
+      "toolace-9ee8fe74e9bc8771f4968cbc-e6",
+      "toolace-9fda12e82b137488acb38f14-e2",
+      "toolace-a11ba2a7227e9fc731bfe585-e4",
+      "toolace-a25902a3e04daea36d64bc87-e6",
+      "toolace-a655e6248276c073404a8a49-e10",
+      "toolace-a9eeb9d6b10670794b344575-e6",
+      "toolace-ad77f822599988c0fc03b016-e8",
+      "toolace-aed3a32516fccc935714fe26-e2",
+      "toolace-b56e1242dabc39bdeebf08ed-e2",
+      "toolace-b5981782d74247645a1f291f-e10",
+      "toolace-b638b7465d7cb60a9bfc642b-e2",
+      "toolace-b6a284104172b4a2d0686369-e2",
+      "toolace-b6d982c66eb35db0c2994d4a-e2",
+      "toolace-b7a40479170b0ab88c73a0c7-e4",
+      "toolace-bac8f477a02e1d44eb7747cf-e6",
+      "toolace-be85f0e6f66aef7b84be5031-e2",
+      "toolace-c3a314afad0ab47a2d8643c7-e2",
+      "toolace-c51137784d8eeffb216565e8-e2",
+      "toolace-c5b56b9ab91cd2f4b0e31448-e4",
+      "toolace-c75fa91b1e7f918363884797-e4",
+      "toolace-c7876d7b0206f024059b6c3e-e2",
+      "toolace-c837d261ee7b21b838360fa8-e2",
+      "toolace-c86a23a118e54127fc4f0dc9-e8",
+      "toolace-ca5527f81a86a13ea91cbfc3-e2",
+      "toolace-cbf19daceb0b6812e52b3723-e2",
+      "toolace-cd14bdc17c89adc944312d3d-e2",
+      "toolace-ce00683a50d681e9256f1278-e2",
+      "toolace-d18b64eb818cb169b95165f8-e2",
+      "toolace-d414892b8a52604d0216cd8c-e2",
+      "toolace-d4b49c0874f48b73cdda1334-e2",
+      "toolace-d5d8e7f4fc894024722c91f8-e2",
+      "toolace-d5dfdaa83ecf0457da76e249-e8",
+      "toolace-d83dafbe8b70d49d66541757-e6",
+      "toolace-dce23b55409d2a11e62b88d5-e2",
+      "toolace-de9e83c8a68613a634b5f43b-e2",
+      "toolace-e578bfa0068ab64e7a276685-e8",
+      "toolace-ee3296a88f82b04338b1ed0c-e2",
+      "toolace-ee9c16ea111b06cfbf6e84f3-e2",
+      "toolace-eec753e5e2ed8414ad507103-e8",
+      "toolace-f1acc0959d8f522af969de4b-e2",
+      "toolace-f44ca2eaf0c9e71b6289497b-e2",
+      "toolace-f6c4f762bf42fbddf7329140-e8",
+      "toolace-fdacf9f920501c16d0647742-e2",
+      "toolace-fe50b01c9faedd2695eae5b9-e2",
+      "toolace-fef2da8f963927e498078a4f-e8"
+    ]
+  },
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "threshold": {
+    "threshold": 0.6789755523204803,
+    "diagnostics": {
+      "true_no": 4,
+      "false_no": 87,
+      "true_call": 1,
+      "false_call": 0,
+      "no_tool_states": 4,
+      "call_states": 88,
+      "no_tool_recall": 1.0,
+      "call_recall": 0.011363636363636364,
+      "balanced_accuracy": 0.5056818181818182
+    },
+    "candidates": 93
+  },
+  "route_config_sha256": "2269144b550c6f8fb0c30b251234203e8754d1f86fa68fc171466110a0d0c217",
+  "independently_recomputed_runtime_ids": [
+    "toolace-003191e3b9b950bf77cd319e-e2",
+    "toolace-01044b1c1b00b681a52d46ec-e4",
+    "toolace-023373b65c3de42bd7477af7-e2",
+    "toolace-031842b375525729e6c8b128-e6"
+  ],
+  "predictions_sha256": "4f966664e4b52e15d767bf2c712b47d53b70d850d1e9e1580e75484dc88c3331"
+}
