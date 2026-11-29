@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#18251f" />
+    <title>TCIN · Парный тест</title>
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/vendor/katex/katex.min.js"></script>
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <main id="login-screen" class="login-page">
+      <section class="login-copy">
+        <div class="wordmark">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+          >TCIN<span class="sep"></span>Research
+        </div>
+        <div class="intro">
+          <h1>Парный тест<br />LLM-агентов<span>.</span></h1>
+          <p>
+            Задайте одну задачу двум версиям агента. Продолжайте разговор в
+            своём темпе и сравните, какая версия лучше справилась.
+          </p>
+        </div>
+        <div class="intro-bottom">
+          <span class="intro-line"></span>Исследование агентных траекторий
+        </div>
+      </section>
+      <section class="login-side">
+        <form id="login-form">
+          <h2>Вход в исследование</h2>
+          <p class="sub">Имя или псевдоним сохраняет ваши диалоги и оценки.</p>
+          <label
+            >Имя участника<input
+              id="username"
+              autocomplete="username"
+              minlength="2"
+              maxlength="48"
+              required
+              placeholder="Как к вам обращаться?"
+          /></label>
+          <details id="recover">
+            <summary>Восстановить доступ</summary>
+            <label
+              >Личный код<input
+                id="recovery"
+                autocomplete="current-password"
+                type="password"
+                maxlength="96"
+            /></label>
+          </details>
+          <label class="consent"
+            ><input id="consent" type="checkbox" required /><span
+              >Я участвую добровольно и разрешаю сохранить запросы, вложения,
+              ответы и оценки для исследования. В режиме OpenRouter запросы и
+              вложения передаются провайдеру модели. Использую обезличенные
+              примеры.</span
+            ></label
+          >
+          <button class="primary wide" type="submit">
+            Продолжить <span aria-hidden="true">→</span>
+          </button>
+          <p role="alert" id="login-error" class="error"></p>
+        </form>
+      </section>
+    </main>
+    <div id="workspace" class="workspace" hidden>
+      <aside id="sidebar">
+        <div class="wordmark">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+          >TCIN<span class="sep"></span>Research
+        </div>
+        <button id="new-chat" class="new-chat">＋ Новый диалог</button>
+        <h3>История диалогов</h3>
+        <nav id="chat-list" aria-label="История диалогов"></nav>
+        <div class="aside-bottom">
+          <div id="mini-progress" aria-label="Прогресс по харнессам"></div>
+          <button class="sidebar-link" id="progress-open">
+            ▥ &nbsp; Мой прогресс
+          </button>
+          <div class="profile">
+            <span id="avatar"></span><span id="who"></span
+            ><button id="logout" title="Выйти" aria-label="Выйти">↗</button>
+          </div>
+        </div>
+      </aside>
+      <main class="main-panel">
+        <header>
+          <button class="menu" aria-label="Открыть историю" id="menu">☰</button
+          ><span class="status-dot"></span>Исследование TCIN
+          <span class="crumb">/</span> Парный тест
+          <span id="local-label"></span>
+        </header>
+        <div class="content">
+          <section class="title-row">
+            <div>
+              <h1>Сравнение ответов</h1>
+              <p class="sub" id="description">
+                Оба агента видят ваш запрос. Попросите их подобрать услугу в
+                каталоге, уточните условия и проверьте бронь. После пяти
+                сообщений оцените диалог.
+              </p>
+            </div>
+            <div id="counter" class="counter" aria-label="Сообщений"></div>
+          </section>
+          <form id="settings" class="settings">
+            <label>Харнесс<select id="harness"></select></label
+            ><label>Модель агента<select id="actor"></select></label
+            ><label>Версия TCIN<select id="advisor"></select></label>
+          </form>
+          <div class="arms" id="arms">
+            <section class="arm">
+              <h2><span>А</span> Вариант А</h2>
+              <div class="thread" id="arm-a"></div>
+            </section>
+            <section class="arm">
+              <h2><span>Б</span> Вариант Б</h2>
+              <div class="thread" id="arm-b"></div>
+            </section>
+          </div>
+          <section id="vote-box" class="vote-box" hidden>
+            <h2>Какой вариант справился лучше?</h2>
+            <p class="sub">Оцените весь диалог к этому сообщению.</p>
+            <form id="vote-form">
+              <div id="choices" class="choices">
+                <label
+                  ><input
+                    name="winner"
+                    type="radio"
+                    value="a"
+                    required
+                  />Вариант А</label
+                ><label
+                  ><input
+                    name="winner"
+                    type="radio"
+                    value="tie"
+                  />Одинаково</label
+                ><label
+                  ><input name="winner" type="radio" value="b" />Вариант
+                  Б</label
+                >
+              </div>
+              <details class="issues">
+                <summary>Отметить недочёты</summary>
+                <div id="tags" class="tags"></div>
+                <label
+                  >Комментарий<textarea
+                    id="vote-note"
+                    maxlength="1500"
+                    rows="2"
+                    placeholder="Что повлияло на ваш выбор?"
+                  ></textarea>
+                </label>
+              </details>
+              <button class="primary" id="vote-submit">Сохранить оценку</button>
+            </form>
+          </section>
+          <form class="composer" id="composer">
+            <label class="sr-only" for="message">Сообщение обоим агентам</label
+            ><textarea
+              id="message"
+              rows="2"
+              maxlength="12000"
+              placeholder="Напишите задачу или уточните предыдущий запрос…"
+            ></textarea>
+            <div id="chips"></div>
+            <div class="actions">
+              <label class="file-control" title="До двух файлов по 3 МБ"
+                ><input
+                  id="files"
+                  type="file"
+                  multiple
+                  accept=".txt,.md,.csv,.tsv,.pdf,.docx,.jpg,.jpeg,.png,.webp"
+                /><span aria-hidden="true">＋</span> Файл</label
+              ><small>До 10 сообщений в диалоге</small
+              ><button class="primary" id="send">
+                Отправить <span aria-hidden="true">↑</span>
+              </button>
+            </div>
+          </form>
+          <div
+            id="message-status"
+            class="feedback"
+            role="status"
+            aria-live="polite"
+          ></div>
+        </div>
+      </main>
+    </div>
+    <dialog id="info">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button id="close-info" aria-label="Закрыть">×</button>
+      </div>
+      <div id="info-content"></div>
+    </dialog>
+  </body>
+</html>

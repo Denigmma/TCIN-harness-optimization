@@ -1,0 +1,11 @@
+{
+ "rows": {
+  "train": 1704,
+  "validation": 92,
+  "test": 492
+ },
+ "records_sha256": {
+  "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+  "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+ }
+}

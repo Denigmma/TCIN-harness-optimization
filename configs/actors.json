@@ -1,0 +1,197 @@
+{
+  "source": "https://openrouter.ai/api/v1/models",
+  "checked": "2026-11-29",
+  "base_url": "https://openrouter.ai/api/v1",
+  "actors": [
+    {
+      "id": "offline-scripted",
+      "label": "Fixture actor (offline)",
+      "tier": "smoke",
+      "parameters_b": null,
+      "input_usd_per_million": 0,
+      "output_usd_per_million": 0,
+      "input_modalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "qwen/qwen4-max",
+      "label": "Qwen: Qwen4 Max",
+      "url": "https://openrouter.ai/qwen/qwen4-max",
+      "tier": "reference",
+      "parameters_b": null,
+      "context_length": 1000000,
+      "input_usd_per_million": 1.425,
+      "output_usd_per_million": 4.275,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    },
+    {
+      "id": "openai/gpt-6.1-terra",
+      "label": "OpenAI: GPT-6.1 Terra",
+      "url": "https://openrouter.ai/openai/gpt-6.1-terra",
+      "tier": "reference",
+      "parameters_b": null,
+      "context_length": 1050000,
+      "input_usd_per_million": 1.0,
+      "output_usd_per_million": 5.0,
+      "input_modalities": [
+        "file",
+        "image",
+        "text"
+      ],
+      "supports_seed": true,
+      "supports_temperature": false
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "label": "DeepSeek: DeepSeek V4.1 Flash 1017",
+      "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017",
+      "tier": "efficient",
+      "parameters_b": null,
+      "context_length": 1048576,
+      "input_usd_per_million": 0.15,
+      "output_usd_per_million": 0.6,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    },
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "label": "Anthropic: Claude Haiku 5.5",
+      "url": "https://openrouter.ai/anthropic/claude-haiku-5.5",
+      "tier": "efficient",
+      "parameters_b": null,
+      "context_length": 1000000,
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "supports_seed": false,
+      "supports_temperature": false
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "label": "Anthropic: Claude Sonnet 5.5",
+      "url": "https://openrouter.ai/anthropic/claude-sonnet-5.5",
+      "tier": "reference",
+      "parameters_b": null,
+      "context_length": 1000000,
+      "input_usd_per_million": 2.0,
+      "output_usd_per_million": 10.0,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "supports_seed": false,
+      "supports_temperature": false
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "label": "OpenAI: GPT-6 Luna",
+      "url": "https://openrouter.ai/openai/gpt-6-luna",
+      "tier": "efficient",
+      "parameters_b": null,
+      "context_length": 1050000,
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_modalities": [
+        "file",
+        "image",
+        "text"
+      ],
+      "supports_seed": true,
+      "supports_temperature": false
+    },
+    {
+      "id": "qwen/qwen3.8-27b",
+      "label": "Qwen: Qwen3.8 27B",
+      "url": "https://openrouter.ai/qwen/qwen3.8-27b",
+      "tier": "medium",
+      "parameters_b": 27,
+      "context_length": 1024000,
+      "input_usd_per_million": 0.06,
+      "output_usd_per_million": 1.96,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    },
+    {
+      "id": "deepseek/deepseek-v4-pro-0813",
+      "label": "DeepSeek: DeepSeek V4 Pro 0813",
+      "url": "https://openrouter.ai/deepseek/deepseek-v4-pro-0813",
+      "tier": "reference",
+      "parameters_b": null,
+      "context_length": 1048576,
+      "input_usd_per_million": 0.0999,
+      "output_usd_per_million": 5.0,
+      "input_modalities": [
+        "text"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    },
+    {
+      "id": "qwen/qwen3.5-9b",
+      "label": "Qwen: Qwen3.5-9B",
+      "url": "https://openrouter.ai/qwen/qwen3.5-9b",
+      "tier": "compact",
+      "parameters_b": 9,
+      "context_length": 262144,
+      "input_usd_per_million": 0.078,
+      "output_usd_per_million": 0.114,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    },
+    {
+      "id": "openai/gpt-oss-20b",
+      "label": "OpenAI: gpt-oss-20b",
+      "url": "https://openrouter.ai/openai/gpt-oss-20b",
+      "tier": "medium",
+      "parameters_b": 20,
+      "context_length": 131072,
+      "input_usd_per_million": 0.075,
+      "output_usd_per_million": 0.3,
+      "input_modalities": [
+        "text"
+      ],
+      "supports_seed": true,
+      "supports_temperature": true
+    }
+  ],
+  "harnesses": [
+    {
+      "id": "native",
+      "label": "Native tool loop"
+    },
+    {
+      "id": "langgraph",
+      "label": "LangGraph StateGraph"
+    },
+    {
+      "id": "openai-agents",
+      "label": "OpenAI Agents SDK"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+"""Bridge pilot configurations to real harness and checkpoint inference APIs."""
+
+import gc
+import os
+import sys
+from pathlib import Path
+from threading import Lock
+
+ROOT = Path(__file__).resolve().parents[2]
+ISSUES = {
+    "context": "Упустил мой контекст",
+    "facts": "Ошибка в фактах",
+    "search": "Не собрал данные",
+    "document": "Не учёл вложение",
+    "verify": "Не проверил результат",
+    "loop": "Повторил действие",
+    "incomplete": "Не довёл до результата",
+    "clarity": "Непонятное объяснение",
+}
+
+
+def demo_advisor(record):
+    """Return a constant control signal solely for exercising the local UI."""
+    return {
+        "feedback": "Inspect the evidence from the previous tool before continuing."
+    }
+
+
+class Runtime:
+    """Discover trained models and call the shared harness for one branch."""
+
+    def __init__(self):
+        self.checkpoints = Path(os.getenv("TCIN_CHECKPOINT_ROOT", ROOT / "outputs"))
+        self._lock = Lock()
+        self._variant = None
+        self._advisor = None
+
+    def catalog(self):
+        """List only live-capable choices or clearly marked offline controls."""
+        from tcin_harness import catalog
+
+        config = catalog()
+        live = os.getenv("TCIN_ENABLE_LIVE") == "1" and bool(
+            os.getenv("OPENROUTER_API_KEY")
+        )
+        config = {
+            **config,
+            "actors": [
+                row
+                for row in config["actors"]
+                if live or row["id"] == "offline-scripted"
+            ],
+        }
+        advisors = [{"id": "demo", "label": "Демо · шаблонный совет"}]
+        if self.checkpoints.is_dir():
+            for manifest in sorted(self.checkpoints.rglob("model.json")):
+                folder = manifest.parent
+                if (folder / "heads.safetensors").is_file() and (
+                    folder / "adapter"
+                ).is_dir():
+                    variant = folder.relative_to(self.checkpoints).as_posix()
+                    advisors.append(
+                        {"id": variant, "label": variant.removesuffix("/checkpoint")}
+                    )
+        config.update(advisors=advisors, issues=ISSUES)
+        return config
+
+    def _load(self, variant):
+        from tcin_model import load_advisor
+
+        if self._variant != variant:
+            if self._advisor is not None:
+                self._advisor = None
+                self._variant = None
+                gc.collect()
+                torch = sys.modules.get("torch")
+                if torch is not None and torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            self._advisor = load_advisor(self.checkpoints / variant)
+            self._variant = variant
+        return self._advisor
+
+    def run(self, *, advisor, **kwargs):
+        """Generate a reply with an isolated arm history and environment state."""
+        from tcin_harness import run_turn
+
+        predictor = None
+        if advisor == "demo":
+            predictor = demo_advisor
+        elif advisor:
+
+            def predict(record):
+                with self._lock:
+                    return self._load(advisor)(record)
+
+            predictor = predict
+        return run_turn(advisor=predictor, **kwargs)

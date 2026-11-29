@@ -1,0 +1,62 @@
+# TCIN Harness Optimization
+
+TCIN is an external advisor for a frozen tool-using language model. After a tool returns an observation, the advisor reads the available history and tool catalogue, diagnoses the previous step, and scores a strategy and a tool. The harness can attach a short template to the observation in the agent's next ordinary call. The agent retains the full catalogue and chooses its own action.
+
+The research question is whether a learned advisor can identify moments where sending a particular hint improves the rest of the task, at an acceptable cost in latency and tokens. Training signals include a measured contrast between sending a hint and remaining silent in a replayable service simulator. Performance on a real LLM requires a separate paired evaluation.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| src/tcin_model | Encoder adapters, dynamic tool attention, diagnostic and intervention heads, calibration, training and inference |
+| src/tcin_harness | Native, LangGraph and OpenAI Agents SDK loops with a common OpenRouter transport |
+| configs | Pinned backbone revisions and versioned actor choices with provider pricing |
+| data | Source cards, preparation scripts, annotation prompts, local originals and labels |
+| testing/bench | Branch collector and outcome-graded paired benchmark |
+| testing/server | FastAPI participant study, SQLite persistence and a browser interface |
+| notebooks | Kaggle training source and retrieved notebooks with executed outputs |
+| scripts | Kaggle packaging, dataset restoration and versioned result collection |
+| outputs | Local downloaded model weights, plots, metrics and run manifests; excluded from Git |
+
+## Install
+
+From a checkout with Python 3.11 or 3.12, create a virtual environment and install the project. The code runs from the repository root so that configs and study assets are available.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[cloud,test]'
+cp -n .env.example .env
+python scripts/restore_data.py
+python -m pytest
+```
+
+Dataset restoration uses an authenticated Kaggle CLI with access to the private dataset. Model inference additionally requires `pip install -e '.[model]'`. A 4B or 8B quantized checkpoint is intended for a CUDA environment. The learned artifact consists of the adapter and TCIN heads together with a pinned base model. Run records contain the effective precision and GPU. [Backbone selection and architecture](docs/encoders.md) · [Dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
+
+## Offline evaluation and participant site
+
+```sh
+python testing/bench/run_pairs.py --harness native --output runs/native-example
+.venv/bin/uvicorn testing.server.app:app --host 127.0.0.1 --port 8000 --env-file .env
+```
+
+The fixture actor can exercise all three framework integrations without a provider. Open the participant site at http://127.0.0.1:8000. Each conversation compares separate histories with shared participant inputs and a hidden assignment. The site asks for a preference from turn five through turn ten, stores criterion-level feedback, and restores progress for returning participants. Synthetic fixtures and demo feedback are identified in the interface. Use the study with live actors only after choosing the models, budget and checkpoints.
+
+The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
+
+## Kaggle GPU training
+
+The data release contains two training sources and a separate document transfer suite. It is hosted as one dataset. The packaging script embeds the exact Python training source and notebook in each submission. It reads only the named package files and encoder registry. Local environment files are excluded.
+
+```sh
+python scripts/prepare_kaggle.py harrier-270m
+kaggle kernels push -p .kaggle-staging/tcin-harrier-270m --accelerator NvidiaTeslaT4
+kaggle kernels status denismuradyan/tcin-harrier-270m
+python scripts/collect_run.py harrier-270m 1
+```
+
+The same procedure accepts harrier-0.6b, qwen3-4b and qwen3-8b. Training uses fixed family-level splits, validation selection and post-selection test evaluation. The kernel streams training events and writes an executed notebook, calibration, losses, plots, measured timings, memory and checkpoint files to Kaggle output. The local collector verifies their presence and writes hashes before registering a completed run. [Implementation and measured results](reasoning-stages-of-implementation.md)
+
+## License
+
+MIT covers the original project code and simulation. The copied retail subset carries Sierra's MIT notice. Vendored web assets and external model weights retain their own notices and licenses. [Project license](LICENSE) · [Retail notice](data/tau-retail/SOURCE-LICENSE)

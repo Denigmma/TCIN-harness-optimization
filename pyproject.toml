@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcin-harness-optimization"
+version = "0.1.0"
+description = "Tool-conditioned intervention learning and paired agent evaluation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "openai>=3.60,<4", "openai-agents>=0.26,<0.27", "langgraph>=1.2.24,<2",
+    "fastapi>=0.165,<1", "uvicorn>=0.55,<1", "python-dotenv>=1,<2",
+    "defusedxml>=0.7,<1", "pypdf>=7.2,<8", "pillow>=12,<14",
+    "markdown-it-py>=4,<5", "python-multipart>=0.0.22,<1",
+]
+
+[project.optional-dependencies]
+model = [
+    "torch>=2.4", "transformers==4.57.6", "peft==0.17.1",
+    "accelerate>=1.2,<2", "bitsandbytes>=0.46,<0.50; platform_system == 'Linux'",
+    "safetensors>=0.4", "matplotlib>=3.7", "pandas>=2",
+]
+cloud = ["kaggle==2.2.5", "six>=1.17", "python-dateutil>=2.9,<3", "nbformat>=5.10"]
+test = ["pytest>=8,<10", "httpx>=0.28,<0.30", "ruff>=0.14"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

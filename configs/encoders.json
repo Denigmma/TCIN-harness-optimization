@@ -1,0 +1,30 @@
+{
+  "harrier-270m": {
+    "model_id": "microsoft/harrier-oss-v1-270m",
+    "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+    "quantized": false,
+    "parameters_b": 0.268,
+    "license": "MIT"
+  },
+  "harrier-0.6b": {
+    "model_id": "microsoft/harrier-oss-v1-0.6b",
+    "revision": "f9b9dc8d367d443f2479d27aa5d8d2850c0774ee",
+    "quantized": false,
+    "parameters_b": 0.596,
+    "license": "MIT"
+  },
+  "qwen3-4b": {
+    "model_id": "Qwen/Qwen3-Embedding-4B",
+    "revision": "5cf2132abc99cad020ac570b19d031efec650f2b",
+    "quantized": true,
+    "parameters_b": 4,
+    "license": "Apache-2.0"
+  },
+  "qwen3-8b": {
+    "model_id": "Qwen/Qwen3-Embedding-8B",
+    "revision": "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af",
+    "quantized": true,
+    "parameters_b": 8,
+    "license": "Apache-2.0"
+  }
+}
