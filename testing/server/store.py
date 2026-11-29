@@ -10,6 +10,8 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from .report import install_view
+
 
 def digest(value):
     """Hash a high-entropy credential before persistence."""
@@ -66,6 +68,7 @@ class Store:
                     submitted REAL NOT NULL, PRIMARY KEY(chat,seq)
                 );
             """)
+            install_view(db)
 
     @contextmanager
     def connect(self, *, write=False):

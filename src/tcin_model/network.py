@@ -6,7 +6,7 @@ from torch.nn import functional as F
 
 from .data import ASPECTS, NO_TOOL, STRATEGIES
 
-VARIANTS = ("full", "parallel", "without_strategy", "without_cf")
+VARIANTS = ("full", "parallel", "without_diagnosis", "without_strategy", "without_cf")
 
 
 class TCINHeads(nn.Module):
@@ -48,7 +48,7 @@ class TCINHeads(nn.Module):
         joint = self.fuse(query + attended).flatten()
         critic = self.critic(joint)
         diagnosis = critic.sigmoid()
-        if self.variant == "parallel":
+        if self.variant in {"parallel", "without_diagnosis"}:
             diagnosis = torch.zeros_like(diagnosis)
         state = torch.cat((joint, diagnosis))
         strategies = self.strategy(state)

@@ -4,6 +4,8 @@ TCIN is an external advisor for a frozen tool-using language model. After a tool
 
 The research question is whether a learned advisor can identify moments where sending a particular hint improves the rest of the task, at an acceptable cost in latency and tokens. Training signals include a measured contrast between sending a hint and remaining silent in a replayable service simulator. Performance on a real LLM requires a separate paired evaluation.
 
+[Architecture and research question](docs/method.md) · [Measured training results](docs/training-results.md) · [Counterfactual baselines](docs/internal-evaluation.md)
+
 ## Layout
 
 | Path | Contents |
@@ -31,7 +33,7 @@ python scripts/restore_data.py
 python -m pytest
 ```
 
-Dataset restoration uses an authenticated Kaggle CLI with access to the private dataset. Model inference additionally requires `pip install -e '.[model]'`. A 4B or 8B quantized checkpoint is intended for a CUDA environment. The learned artifact consists of the adapter and TCIN heads together with a pinned base model. Run records contain the effective precision and GPU. [Backbone selection and architecture](docs/encoders.md) · [Dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
+Dataset restoration uses an authenticated Kaggle CLI with access to the private dataset. Model inference additionally requires `pip install -e '.[model]'`. A 4B or 8B quantized checkpoint is intended for a CUDA environment. The learned artifact consists of the adapter and TCIN heads together with a pinned base model. For offline deployment, `python scripts/fetch_backbones.py` downloads the released base snapshots under outputs/backbones and verifies their LFS digests. The loader discovers the appropriate local revision automatically. Run records contain the effective precision and GPU. [Backbone selection and architecture](docs/encoders.md) · [Dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
 
 ## Offline evaluation and participant site
 
@@ -42,7 +44,7 @@ python testing/bench/run_pairs.py --harness native --output runs/native-example
 
 The fixture actor can exercise all three framework integrations without a provider. Open the participant site at http://127.0.0.1:8000. Each conversation compares separate histories with shared participant inputs and a hidden assignment. The site asks for a preference from turn five through turn ten, stores criterion-level feedback, and restores progress for returning participants. Synthetic fixtures and demo feedback are identified in the interface. Use the study with live actors only after choosing the models, budget and checkpoints.
 
-The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
+Use `python testing/bench/run_matrix.py --dry-run` to inspect the proposed live matrix and price assumptions without sending a request. The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
 
 ## Kaggle GPU training
 

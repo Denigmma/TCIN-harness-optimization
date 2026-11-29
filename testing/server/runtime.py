@@ -1,6 +1,7 @@
 """Bridge pilot configurations to real harness and checkpoint inference APIs."""
 
 import gc
+import json
 import os
 import sys
 from pathlib import Path
@@ -58,10 +59,25 @@ class Runtime:
                 if (folder / "heads.safetensors").is_file() and (
                     folder / "adapter"
                 ).is_dir():
-                    variant = folder.relative_to(self.checkpoints).as_posix()
-                    advisors.append(
-                        {"id": variant, "label": variant.removesuffix("/checkpoint")}
+                    relative = folder.relative_to(self.checkpoints)
+                    try:
+                        encoder = json.loads(manifest.read_text())["encoder"]
+                        model = encoder["model_id"].split("/")[-1]
+                        variant = encoder["variant"]
+                    except (OSError, ValueError, TypeError, KeyError):
+                        continue
+                    version = next(
+                        (
+                            part
+                            for part in relative.parts
+                            if part.startswith("v") and part[1:].isdigit()
+                        ),
+                        "",
                     )
+                    label = " · ".join(
+                        part for part in (model, variant, version) if part
+                    )
+                    advisors.append({"id": relative.as_posix(), "label": label})
         config.update(advisors=advisors, issues=ISSUES)
         return config
 

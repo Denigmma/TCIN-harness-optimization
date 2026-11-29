@@ -148,7 +148,13 @@ def main():
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument(
         "--variant",
-        choices=["full", "without_cf", "without_strategy", "parallel"],
+        choices=[
+            "full",
+            "without_cf",
+            "without_strategy",
+            "without_diagnosis",
+            "parallel",
+        ],
         default="full",
     )
     args = parser.parse_args()

@@ -12,6 +12,8 @@ from pathlib import Path
 from statistics import mean, median
 
 from tcin_harness import catalog, run_turn
+from tcin_harness.context import DEFAULT_MODE
+from tcin_harness.context import MODES as CONTEXT_MODES
 from tcin_harness.evidence import (
     PACKETS,
     REQUESTS,
@@ -35,6 +37,13 @@ def summarize(rows):
         "attempted_pairs": len(rows),
         "completed_pairs": len(completed),
         "failed_pairs": len(rows) - len(completed),
+        "observed_cost_all_arms_usd": sum(
+            arm["metrics"]["cost_usd"] for p in rows for arm in p["arms"].values()
+        ),
+        "failures_by_arm": {
+            arm: sum(p.get("error", {}).get("arm") == arm for p in rows)
+            for arm in ("control", "advised")
+        },
     }
     if not completed:
         return summary
@@ -102,6 +111,9 @@ def summarize(rows):
             else None,
             "mean_advisor_seconds": mean(a["metrics"]["advisor_seconds"] for a in arms),
             "budget_exhaustions": sum(a["status"] == "budget_exhausted" for a in arms),
+            "actor_output_stops": sum(
+                a["status"].startswith("actor_output_") for a in arms
+            ),
             "reported_billing_calls": sum(
                 a["metrics"]["billed_cost_calls"] for a in arms
             ),
@@ -113,7 +125,7 @@ def summarize(rows):
     return summary
 
 
-def execute_pair(case, harness, actor, seed, advisor):
+def execute_pair(case, harness, actor, seed, advisor, context_mode=DEFAULT_MODE):
     """Collect both independent trajectories with counterbalanced execution order."""
     pair = {
         "case": case["id"],
@@ -121,6 +133,7 @@ def execute_pair(case, harness, actor, seed, advisor):
         "mode": case["mode"],
         "catalogue": case["world"].get("catalogue", "standard"),
         "seed": seed,
+        "context_mode": context_mode,
         "arms": {},
     }
     arms = [("control", None), ("advised", advisor)]
@@ -136,12 +149,18 @@ def execute_pair(case, harness, actor, seed, advisor):
                 harness_id=harness,
                 advisor=policy,
                 seed=seed,
+                capture_errors=True,
+                context_mode=context_mode,
             )
+            if result["status"] == "infrastructure_error":
+                pair["arms"][label] = result
+                pair["error"] = {"arm": label, "class": result["error_class"]}
+                break
             grader = (
                 grade_packet if case["world"].get("catalogue") == "documents" else grade
             )
             result["grade"] = grader(case, result["state"], result["answer"])
-            if result["status"] == "budget_exhausted":
+            if result["status"] != "completed":
                 result["grade"]["success"] = False
             pair["arms"][label] = result
         except Exception as exc:  # noqa: BLE001 -- isolate provider and framework failures per pair
@@ -183,6 +202,9 @@ def cohort(args):
 
 def main():
     """Run fixture-only offline checks by default, and require opt-in for the paid study."""
+    from tcin_harness.settings import configure
+
+    configure(("OPENROUTER_API_KEY", "TCIN_ENABLE_LIVE"))
     registry = catalog()
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -193,6 +215,7 @@ def main():
     parser.add_argument(
         "--harness", default="native", choices=[h["id"] for h in registry["harnesses"]]
     )
+    parser.add_argument("--context-mode", choices=CONTEXT_MODES, default=DEFAULT_MODE)
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--catalogue", choices=CATALOGUES, default="standard")
     parser.add_argument("--suite", choices=["service", "documents"], default="service")
@@ -237,7 +260,9 @@ def main():
     # Exclusive creation keeps a previous research run or partial result intact.
     with (args.output / "pairs.jsonl").open("x", encoding="utf-8") as out:
         for seed, case in cohort(args):
-            row = execute_pair(case, args.harness, args.actor, seed, advisor)
+            row = execute_pair(
+                case, args.harness, args.actor, seed, advisor, args.context_mode
+            )
             rows.append(row)
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             out.flush()
@@ -248,6 +273,7 @@ def main():
         "packet_root": str(args.packet_root) if args.packet_root else None,
         "catalogue": args.catalogue if args.suite == "service" else "documents",
         "intervention": intervention,
+        "context_mode": args.context_mode,
         "critic_actor": args.critic_actor,
         "checkpoint": str(args.checkpoint) if args.checkpoint else None,
         "measurement": "fixture transport only"

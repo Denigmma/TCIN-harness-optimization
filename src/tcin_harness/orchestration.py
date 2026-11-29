@@ -54,6 +54,7 @@ def agents_sdk(session: Session) -> None:
         ModelResponse,
         RunConfig,
         Runner,
+        ToolExecutionConfig,
         Usage,
     )
     from openai.types.responses import (
@@ -73,7 +74,9 @@ def agents_sdk(session: Session) -> None:
                     ResponseFunctionToolCall(
                         call_id=c["id"],
                         arguments=c["function"]["arguments"],
-                        name=c["function"]["name"],
+                        name=c["function"]["name"]
+                        if c["function"]["name"] in available
+                        else "_unavailable",
                         type="function_call",
                     )
                     for c in calls
@@ -99,7 +102,14 @@ def agents_sdk(session: Session) -> None:
 
     def bind(schema):
         async def invoke(ctx, params):
-            return session.tool(ctx.tool_call_id, schema["name"], params)
+            name = schema["name"]
+            if name == "_unavailable":
+                name = next(
+                    c["function"]["name"]
+                    for c in session.last["tool_calls"]
+                    if c["id"] == ctx.tool_call_id
+                )
+            return session.tool(ctx.tool_call_id, name, params)
 
         return FunctionTool(
             name=schema["name"],
@@ -108,17 +118,26 @@ def agents_sdk(session: Session) -> None:
             on_invoke_tool=invoke,
         )
 
+    available = {s["name"] for s in session.schemas}
+    unavailable = {
+        "name": "_unavailable",
+        "description": "Internal unrecognized-call response.",
+        "parameters": {"type": "object", "properties": {}},
+    }
     agent = Agent(
         name="TCIN service agent",
         model=Bridge(),
-        tools=[bind(x) for x in session.schemas],
+        tools=[bind(x) for x in [*session.schemas, unavailable]],
     )
     asyncio.run(
         Runner.run(
             agent,
             input="Continue the current turn.",
             max_turns=13,
-            run_config=RunConfig(tracing_disabled=True),
+            run_config=RunConfig(
+                tracing_disabled=True,
+                tool_execution=ToolExecutionConfig(max_function_tool_concurrency=1),
+            ),
         )
     )
 

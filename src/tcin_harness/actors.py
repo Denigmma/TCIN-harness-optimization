@@ -30,6 +30,7 @@ class Completion:
     output_tokens: int = 0
     cost: float = 0.0
     billed: bool = False
+    finish_reason: str = "stop"
 
 
 def tool_call(name: str, **arguments) -> Completion:
@@ -116,6 +117,13 @@ class FixtureActor:
         )
 
     def decide(self, messages: list, schemas: list) -> Completion:
+        """Emit reproducible fixture call IDs for byte-level transcript comparisons."""
+        result = self._response(messages, schemas)
+        for index, call in enumerate(result.message.get("tool_calls", [])):
+            call["id"] = f"fixture_{len(messages)}_{index}"
+        return result
+
+    def _response(self, messages: list, schemas: list) -> Completion:
         """Use only observations after the current user request."""
         start = max(i for i, m in enumerate(messages) if m["role"] == "user")
         request = messages[start]["content"]
@@ -222,9 +230,11 @@ class OpenRouterActor:
             **kwargs,
         )
         choice = response.choices[0]
-        if choice.finish_reason not in ("tool_calls", "stop"):
-            raise RuntimeError(f"Incomplete actor turn: {choice.finish_reason}")
         msg = choice.message.model_dump(exclude_none=True)
+        finish_reason = choice.finish_reason
+        if msg.get("refusal") and not msg.get("content"):
+            msg["content"] = msg["refusal"]
+            finish_reason = "refusal"
         msg = {
             k: v
             for k, v in msg.items()
@@ -251,4 +261,5 @@ class OpenRouterActor:
             usage.completion_tokens,
             float(reported if reported is not None else estimate),
             reported is not None,
+            finish_reason,
         )

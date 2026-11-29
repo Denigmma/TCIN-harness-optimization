@@ -6,6 +6,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from .report import install_view
+
 
 def export_votes(database: Path, destination: Path):
     """Write aggregate measurements and feedback from rated conversation prefixes."""
@@ -34,9 +36,12 @@ def export_votes(database: Path, destination: Path):
         db.row_factory = sqlite3.Row
         writer = csv.DictWriter(out, fields)
         writer.writeheader()
+        install_view(db, temporary=True)
         rows = db.execute("""
-            SELECT c.*,v.seq,v.winner,v.tags,v.note FROM chats c JOIN votes v ON v.chat=c.id
-            WHERE v.seq=(SELECT MAX(seq) FROM votes WHERE chat=c.id) ORDER BY c.created
+            SELECT c.*,v.seq,v.note,o.preference,o.issues_tcin,o.issues_control
+            FROM pilot_vote_outcomes o JOIN chats c ON c.id=o.chat_id
+            JOIN votes v ON v.chat=c.id AND v.seq=o.rated_turns
+            WHERE o.is_latest ORDER BY c.created
         """)
         for r in rows:
             active = r["active_side"]
@@ -51,7 +56,6 @@ def export_votes(database: Path, destination: Path):
                             value, bool
                         ):
                             summed[arm][k] = summed[arm].get(k, 0) + value
-            tags = json.loads(r["tags"])
             writer.writerow(
                 {
                     "participant_id": r["uid"],
@@ -60,15 +64,9 @@ def export_votes(database: Path, destination: Path):
                     "actor": r["actor"],
                     "advisor": r["advisor"],
                     "rated_turns": r["seq"],
-                    "preference": (
-                        "tie"
-                        if r["winner"] == "tie"
-                        else "tcin"
-                        if r["winner"] == active
-                        else "control"
-                    ),
-                    "issues_tcin": json.dumps(tags.get(active, [])),
-                    "issues_control": json.dumps(tags.get(control, [])),
+                    "preference": r["preference"],
+                    "issues_tcin": r["issues_tcin"],
+                    "issues_control": r["issues_control"],
                     "note": (
                         "'" + r["note"]
                         if r["note"].lstrip().startswith(("=", "+", "-", "@"))

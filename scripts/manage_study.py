@@ -14,7 +14,7 @@ from prepare_kaggle import OWNER, ROOT, TIERS, build_kernel
 CLI = str(Path(sys.executable).with_name("kaggle"))
 DEFAULT_PLAN = [(tier, "full") for tier in (*TIERS[:2], *reversed(TIERS[2:]))] + [
     ("harrier-270m", variant)
-    for variant in ("without_cf", "without_strategy", "parallel")
+    for variant in ("without_cf", "without_strategy", "parallel", "without_diagnosis")
 ]
 
 
@@ -54,7 +54,7 @@ def submit(job):
     job.update(phase="running", version=int(match[1]), slug=folder.name)
 
 
-def monitor(ledger):
+def monitor(ledger, reserve_policy_evaluation=False):
     """Run at most two simultaneous GPU sessions, reusing persisted receipts."""
     jobs = json.loads(ledger.read_text())
     while not all(j["phase"] == "collected" for j in jobs):
@@ -76,6 +76,12 @@ def monitor(ledger):
             if any(j["phase"] == "failed" for j in jobs):
                 raise SystemExit("A failed job requires a diagnosis before retrying.")
             slots = 2 - sum(j["phase"] == "running" for j in jobs)
+            if (
+                reserve_policy_evaluation
+                and all(j["phase"] == "collected" for j in jobs[:2])
+                and not (ledger.parent / "harrier-eval-receipt.json").exists()
+            ):
+                slots = max(0, slots - 1)
             pending = [j for j in jobs if j["phase"] == "pending"]
             for job in pending[:slots]:
                 try:
@@ -97,11 +103,19 @@ def monitor(ledger):
 
 def main():
     """Initialize once, then resume the exact finite project ledger."""
+    from tcin_harness.settings import configure
+
+    configure(("KAGGLE_API_TOKEN",))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--ledger", type=Path, default=ROOT / "runs/cloud/study-ledger.json"
     )
     parser.add_argument("--init", action="store_true")
+    parser.add_argument(
+        "--reserve-policy-evaluation",
+        action="store_true",
+        help="Reserve one slot after both Harriers for the separate evaluation notebook.",
+    )
     args = parser.parse_args()
     if args.init:
         if args.ledger.exists():
@@ -111,7 +125,7 @@ def main():
             [{"tier": t, "variant": v, "phase": "pending"} for t, v in DEFAULT_PLAN],
         )
     else:
-        monitor(args.ledger)
+        monitor(args.ledger, args.reserve_policy_evaluation)
 
 
 if __name__ == "__main__":

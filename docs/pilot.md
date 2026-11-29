@@ -69,3 +69,27 @@ The tests use disposable SQLite files and injected actors. They cover participan
 5. Restore from the downloaded file, mounted privately as an input, by setting `RESTORE_SNAPSHOT` to its path. Automatic restore also supports a single attached `tcin-pilot/pilot.sqlite3` snapshot. The working copy, including existing cookies and votes, takes precedence if the current session is already running. Model inference and tool calls then execute on Kaggle while the volunteer uses a browser.
 
 The private SQLite snapshot contains conversations and prepared attachments. Keep it separate from the MIT training dataset. Saved notebook outputs can include a temporary invitation URL when a tunnel is enabled. Local smoke tests exercise the packaged notebook, SQLite snapshot and recovery. Kaggle GPU inference, the public tunnel and metered actor calls are separate execution checks for the live pilot.
+
+## Analyze participant preferences
+
+Run the reporting CLI on a private snapshot. The JSON groups results by actor, harness and checkpoint. It excludes the offline actor and demo advisor by default. Add `--include-demo` for integration QA.
+
+```bash
+.venv/bin/python -m testing.server.report outputs/pilot.sqlite3 \
+  --output outputs/pilot-report.json --bootstrap 5000 --seed 42
+```
+
+If the cohort has a study schedule, pass `--assignments path/to/assignments.csv`. Its columns are `participant_id,actor,harness,advisor`, with one planned configuration per enrolled participant per row. Repeated rows count once. The report includes planned cells with zero chats, participants who never started, participants who started without rating and starts outside the schedule. Without this file, the report counts observed starts and returns null for planned participation. The interface lets participants select configurations themselves. A/B randomization applies to the side receiving TCIN within a chat.
+
+The operator-only SQLite view `pilot_vote_outcomes` decodes the preference and the issue flags for **every rated prefix**. It includes the internal participant ID, chat ID, configuration, rated turn, submission timestamp and an `is_latest` indicator. A local SQL query can inspect a particular prefix. The participant API serves only blinded answers and choices. Both reporting commands also support old snapshots through a temporary read-only view.
+
+| Report field | Interpretation |
+| --- | --- |
+| `chats` and `participants` | Counts at the time of the snapshot. A chat becomes eligible after five completed pairs. Separate fields count chats below that threshold, eligible chats awaiting a vote, and chats that continued after their latest vote. An unrated chat may still be resumed. |
+| `tcin_randomized_side` | Counts of created chats in which TCIN appeared on A or B. |
+| `preference` | The last available rating in each chat contributes one win, tie or loss from the perspective of TCIN. |
+| `participant_balanced_score` | Score each rated chat as 1 for TCIN, 0.5 for a tie and 0 for control. Average within each participant and then across participants. A score of 0.5 denotes equal preference under that scoring rule. |
+| `ci95` | Percentile interval from seeded sampling of whole participants with replacement within that configuration. Each draw carries all of the selected participant's ratings. Zero or one rater yields no interval. Small cohorts give imprecise intervals. |
+| `criteria` | For every issue, counts and fractions of rated chats flagging TCIN, control or both; each side contributes at most once per issue per chat. The denominator includes all rated chats. These optional flags measure reports of a problem, so an unchecked box cannot establish that the problem was absent. |
+
+The JSON contains aggregate counts only. The per-chat CSV export retains pseudonymous IDs and free-text comments for the research team. Synthetic tests check both A/B placements, changing votes across prefixes, repeated ratings by one person, an untouched planned cell, attrition, and a known participant-balanced score.

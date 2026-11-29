@@ -177,18 +177,7 @@ def main():
     parser.add_argument("--repetitions", type=int, default=4)
     parser.add_argument("--seed-namespace", default="heldout-policy-eval-v1")
     args = parser.parse_args()
-    files = list(args.data.rglob("service-world/original/branch-runs.jsonl"))
-    if len(files) != 1:
-        raise ValueError(
-            "Expected one service-world/original/branch-runs.jsonl under data root"
-        )
-    traces, digest = [], hashlib.sha256()
-    with files[0].open("rb") as stream:
-        for line in stream:
-            digest.update(line)
-            trace = json.loads(line)
-            if trace["split"] == "test":
-                traces.append({k: v for k, v in trace.items() if k != "arms"})
+    traces, digest = read_traces(args.data)
     if args.checkpoint is not None:
         import torch
 
@@ -205,12 +194,52 @@ def main():
             args.baseline
         ]
         method = args.baseline
-    for mode in ["once", "repeat"] if args.mode == "both" else [args.mode]:
-        adviser = CachedAdvice(raw_advisor)
-        result = experiment(
-            traces, adviser, mode, args.repetitions, args.seed_namespace
+    modes = ["once", "repeat"] if args.mode == "both" else [args.mode]
+    evaluate_proxy(
+        traces,
+        digest,
+        raw_advisor,
+        method,
+        args.output,
+        modes,
+        args.repetitions,
+        args.seed_namespace,
+    )
+
+
+def read_traces(data_root):
+    """Load held-out environment snapshots and exclude all stored outcomes from the inputs."""
+    files = list(data_root.rglob("service-world/original/branch-runs.jsonl"))
+    if len(files) != 1:
+        raise ValueError(
+            "Expected one service-world/original/branch-runs.jsonl under data root"
         )
-        directory = args.output / mode
+    traces, digest = [], hashlib.sha256()
+    with files[0].open("rb") as stream:
+        for line in stream:
+            digest.update(line)
+            trace = json.loads(line)
+            if trace["split"] == "test":
+                traces.append({k: v for k, v in trace.items() if k != "arms"})
+    return traces, digest.hexdigest()
+
+
+def evaluate_proxy(
+    traces,
+    digest,
+    raw_advisor,
+    method,
+    output,
+    modes=("once", "repeat"),
+    repetitions=4,
+    seed_namespace="heldout-policy-eval-v1",
+):
+    """Execute and persist paired continuations for a selected advisor."""
+    reports = []
+    for mode in modes:
+        adviser = CachedAdvice(raw_advisor)
+        result = experiment(traces, adviser, mode, repetitions, seed_namespace)
+        directory = output / mode
         directory.mkdir(parents=True, exist_ok=True)
         with (directory / "pairs.jsonl").open("w") as stream:
             for pair in result:
@@ -218,10 +247,10 @@ def main():
         stats = quantify(result)
         stats.update(
             method=method,
-            source_sha256=digest.hexdigest(),
+            source_sha256=digest,
             mode=mode,
-            paired_repetitions=args.repetitions,
-            seed_namespace=args.seed_namespace,
+            paired_repetitions=repetitions,
+            seed_namespace=seed_namespace,
             advisor_unique_calls=adviser.get.cache_info().misses,
             advisor_cache_hits=adviser.get.cache_info().hits,
             novel_context_inference_seconds=sum(adviser.timings),
@@ -230,6 +259,8 @@ def main():
             json.dumps(stats, indent=2, allow_nan=False)
         )
         print(json.dumps(stats, indent=2), flush=True)
+        reports.append(stats)
+    return reports
 
 
 if __name__ == "__main__":

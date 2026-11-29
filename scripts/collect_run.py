@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def collect(tier, version, variant):
     """Collect real notebook outputs and preserve an independent provenance record."""
+    from tcin_harness.settings import configure
+
+    configure(("KAGGLE_API_TOKEN",))
     base = "tcin-" + tier.replace(".", "-")
     if variant != "full":
         base += "-" + variant.replace("_", "-")
@@ -67,7 +70,13 @@ if __name__ == "__main__":
     parser.add_argument("version", type=int)
     parser.add_argument(
         "--variant",
-        choices=["full", "without_cf", "parallel", "without_strategy"],
+        choices=[
+            "full",
+            "without_cf",
+            "parallel",
+            "without_strategy",
+            "without_diagnosis",
+        ],
         default="full",
     )
     args = parser.parse_args()

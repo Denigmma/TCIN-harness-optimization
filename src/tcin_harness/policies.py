@@ -91,9 +91,14 @@ def build_policy(kind, checkpoint=None, critic_actor=None):
                 ],
                 [],
             )
-            text = (completion.message.get("content") or "").strip()
+            text = (
+                (completion.message.get("content") or "").strip()
+                if completion.finish_reason == "stop"
+                else ""
+            )
             return {
                 "feedback": "" if text == "SILENT" else text,
+                "critic_finish_reason": completion.finish_reason,
                 "critic_usage": {
                     "input_tokens": completion.input_tokens,
                     "output_tokens": completion.output_tokens,

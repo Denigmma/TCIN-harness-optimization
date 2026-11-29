@@ -20,6 +20,7 @@ PATTERNS = (
     "testing/server/app.py",
     "testing/server/store.py",
     "testing/server/export.py",
+    "testing/server/report.py",
     "testing/server/files.py",
     "testing/server/render.py",
     "testing/server/runtime.py",

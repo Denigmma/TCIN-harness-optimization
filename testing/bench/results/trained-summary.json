@@ -1,0 +1,46 @@
+[
+  {
+    "encoder": "harrier-270m",
+    "variant": "full",
+    "kernel": "denismuradyan/tcin-harrier-270m/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 2,
+    "epochs": 3,
+    "minutes": 12.65913084455,
+    "peak_gpu_gib": 0.879185676574707,
+    "trainable_parameters": 717082,
+    "test": {
+      "loss": 1.1167118833476026,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.13238780076683657,
+      "tool_nll": 0.5660820029370925,
+      "tool_recall_at_3": 0.9749322493224932,
+      "tool_mrr": 0.8256387921022067,
+      "tool_ndcg_at_3": 0.8553975128860316,
+      "joint_accuracy": 0.6585365853658537,
+      "strategy_ece": 0.04998361967443451,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.11853934734463109,
+      "supported_policy_states": 48,
+      "supported_policy_advice": 37,
+      "supported_policy_gain": 0.020833333333333332,
+      "examples": 492,
+      "aspect_mae": [
+        0.016778120771050453,
+        0.03165335953235626,
+        0.036555398255586624,
+        0.021479755640029907
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9880952380952381,
+      "latency_p50_ms": 61.46961212158203,
+      "latency_p95_ms": 66.4732666015625
+    },
+    "proxy": {}
+  }
+]

@@ -24,8 +24,20 @@ class EncoderModel:
         dtype = torch.float32
         if cuda:
             dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        source = os.environ.get("TCIN_BASE_MODEL_DIR") or spec["model_id"]
         revision = spec["revision"]
+        root = Path(
+            os.getenv(
+                "TCIN_BASE_MODEL_ROOT",
+                Path(__file__).resolve().parents[2] / "outputs/backbones",
+            )
+        )
+        snapshot = root / spec["model_id"] / revision
+        cached = (
+            snapshot
+            if (snapshot / "tcin-snapshot.json").is_file()
+            else spec["model_id"]
+        )
+        source = os.environ.get("TCIN_BASE_MODEL_DIR") or cached
         kwargs = {
             "revision": revision,
             "trust_remote_code": False,

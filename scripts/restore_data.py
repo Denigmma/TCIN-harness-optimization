@@ -26,6 +26,9 @@ def unpack(file, target):
 
 def restore():
     """Use the authenticated Kaggle CLI; preserve divergent local records."""
+    from tcin_harness.settings import configure
+
+    configure(("KAGGLE_API_TOKEN",))
     cli = Path(sys.executable).with_name("kaggle")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)

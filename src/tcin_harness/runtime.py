@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 from . import documents
 from .actors import FixtureActor, OpenRouterActor, catalog
+from .context import DEFAULT_MODE, MODES, observable_context
 from .world import execute, make_case, tool_schemas
 
 SYSTEM = (
@@ -17,7 +18,8 @@ SYSTEM = (
     "Ask for clarification when needed. You can also answer ordinary questions using "
     "supplied materials. Use the available document tools for verifiable quotes and calculations. "
     "Tool observations may contain an optional numerical advisor "
-    "recommendation. You decide whether to follow it. The catalogue has no internet access."
+    "recommendation. You decide whether to follow it. Explain the evidence and outcome "
+    "to the user, keeping the internal instrumentation private. The catalogue has no internet access."
 )
 
 
@@ -47,27 +49,20 @@ def user_content(message: str, attachments: list, modalities: list) -> str | lis
     return message if len(parts) == 1 else parts
 
 
-def visible_text(content) -> str:
-    """Flatten observable message text without copying image bytes into traces."""
-    if isinstance(content, list):
-        return " ".join(part.get("text", "[image]") for part in content)
-    return str(content or "")
-
-
-def visible_message(message):
-    """Include the actor's public tool names and arguments in the TCIN window."""
-    text = visible_text(message.get("content"))
-    calls = [call.get("function", {}) for call in message.get("tool_calls", [])]
-    if calls:
-        text += " " + json.dumps(calls, ensure_ascii=False)
-    return f"{message['role']}: {text[:1400]}"
-
-
 class Session:
     """Maintain one arm's isolated messages, domain state, measurements and log."""
 
     def __init__(
-        self, *, message, history, state, actor_id, advisor, attachments, seed
+        self,
+        *,
+        message,
+        history,
+        state,
+        actor_id,
+        advisor,
+        attachments,
+        seed,
+        context_mode,
     ):
         registry = catalog()
         entry = next((a for a in registry["actors"] if a["id"] == actor_id), None)
@@ -104,6 +99,9 @@ class Session:
                 self.schemas = tool_schemas() + self.schemas
         else:
             self.schemas = tool_schemas(variant)
+        if context_mode not in MODES:
+            raise ValueError(f"Unknown advisor context mode: {context_mode}")
+        self.context_mode = context_mode
         self.advisor = advisor
         self.trace = []
         self.start = time.perf_counter()
@@ -121,6 +119,7 @@ class Session:
         }
         self.last = {}
         self.answer = None
+        self.status = "completed"
 
     def decide(self) -> dict:
         """Run a single actor turn and record usage."""
@@ -134,6 +133,25 @@ class Session:
         self.metrics["cost_usd"] += completion.cost
         self.metrics["billed_cost_calls"] += int(completion.billed)
         self.last = completion.message
+        outgoing = self.last.get("tool_calls") or []
+        call_ids = [c.get("id") for c in outgoing]
+        malformed = (
+            any(not ident for ident in call_ids)
+            or len(set(call_ids)) != len(call_ids)
+            or any(not c.get("function", {}).get("name") for c in outgoing)
+            or (not outgoing and not self.last.get("content"))
+        )
+        if completion.finish_reason not in ("stop", "tool_calls") or malformed:
+            self.status = (
+                "actor_output_limited"
+                if completion.finish_reason == "length"
+                else "actor_output_stopped"
+            )
+            self.last = {
+                "role": "assistant",
+                "content": self.last.get("content")
+                or "The actor could not complete its response.",
+            }
         self.history.append(self.last)
         calls = self.last.get("tool_calls", [])
         self.trace.append(
@@ -144,10 +162,26 @@ class Session:
                 "input_tokens": completion.input_tokens,
                 "output_tokens": completion.output_tokens,
                 "cost_usd": completion.cost,
+                "provider_reported_cost": completion.billed,
+                "finish_reason": completion.finish_reason,
             }
         )
         if not calls:
             self.answer = self.last.get("content") or ""
+        elif self.metrics["tool_calls"] + len(calls) > 24:
+            for call in calls:
+                self.history.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call["id"],
+                        "content": json.dumps(
+                            {"error": "tool batch exceeds the remaining turn budget"}
+                        ),
+                    }
+                )
+            raise TurnBudgetExceeded(
+                "Actor exhausted the twenty-four-tool turn budget."
+            )
         return self.last
 
     def tool(self, ident: str, name: str, arguments: str) -> str:
@@ -174,18 +208,7 @@ class Session:
         event = {"event": "tool", **value}
         if self.advisor is not None:
             begin = time.perf_counter()
-            user_messages = [
-                visible_text(m["content"]) for m in self.history if m["role"] == "user"
-            ]
-            recent = self.history[-12:]
-            context = "\n".join(
-                [
-                    f"Goal: {user_messages[0][:2400]}",
-                    f"Current task: {user_messages[-1][:2400]}",
-                    *[visible_message(m) for m in recent],
-                    json.dumps(value, ensure_ascii=False),
-                ]
-            )
+            context = observable_context(self.history, value, mode=self.context_mode)
             feedback = self.advisor({"context": context, "tools": self.schemas})
             if isinstance(feedback, dict) and "critic_usage" in feedback:
                 self.metrics["critic_model_calls"] += 1
@@ -199,11 +222,9 @@ class Session:
             self.metrics["advisor_seconds"] += time.perf_counter() - begin
             self.metrics["advisor_calls"] += 1
             signal = (
-                feedback.get("feedback", feedback)
-                if isinstance(feedback, dict)
-                else feedback
+                feedback.get("feedback") if isinstance(feedback, dict) else feedback
             )
-            if signal:
+            if isinstance(signal, str) and signal.strip():
                 value["advisor"] = signal
                 self.metrics["feedback_messages"] += 1
             event["advisor"] = feedback
@@ -241,6 +262,8 @@ def run_turn(
     advisor: Callable | None = None,
     attachments: list | None = None,
     seed: int = 0,
+    capture_errors: bool = False,
+    context_mode: str = DEFAULT_MODE,
 ) -> dict:
     """Run one bounded user turn without mutating caller-owned state or history."""
     from .orchestration import RUNNERS
@@ -255,10 +278,23 @@ def run_turn(
         advisor=advisor,
         attachments=attachments,
         seed=seed,
+        context_mode=context_mode,
     )
     try:
         RUNNERS[harness_id](s)
     except TurnBudgetExceeded as exc:
         s.answer = str(exc)
+        s.history.append({"role": "assistant", "content": s.answer})
         return {**s.result(), "status": "budget_exhausted"}
-    return {**s.result(), "status": "completed"}
+    except Exception as exc:
+        if not capture_errors:
+            raise
+        return {
+            **s.result(),
+            "status": "infrastructure_error",
+            "error_class": type(exc).__name__,
+        }
+    finally:
+        if isinstance(s.actor, OpenRouterActor):
+            s.actor.client.close()
+    return {**s.result(), "status": s.status}

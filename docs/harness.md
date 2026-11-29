@@ -102,4 +102,33 @@ next_turn = run_turn(
 )
 ```
 
-The public API is synchronous. Invoke it in a worker thread from an async web handler. Store each arm's own history and returned state. Pass a checkpoint's record-to-feedback callable as `advisor` for the advised arm. The visible TCIN context includes the original goal, current request, recent assistant calls with arguments, tool observations and the current returned result. The 12-message window contains up to 1,400 characters per historical message and up to 2,400 from each explicit goal/current task. Actor chat history is preserved separately. Image attachments use a validated `data_url` with image-capable actors. The text-only advisor receives an image marker. Text and structured data can be passed as extracted document text.
+The public API is synchronous. Invoke it in a worker thread from an async web handler. Store each arm's own history and returned state. Pass a checkpoint's record-to-feedback callable as `advisor` for the advised arm. The default advisor view combines the original goal, current request, recent assistant calls with arguments, tool observations and a bounded memo of older user utterances. Actor chat history is preserved separately. Image attachments use a validated `data_url` with image-capable actors. The text-only advisor receives an image marker. Text and structured data can be passed as extracted document text.
+
+## Dialogue memory
+
+`tcin_harness.context.observable_context(history, event)` receives only actor-visible messages and the current tool name, arguments and observation. The default `goal-window-memo` view combines the latest 12 public messages with the first and latest user requests and a short extract from older messages. The memo uses the latest three distinct constraint-bearing excerpts, one further older ordinary user remark and counts for up to five frequently issued tools. It matches explicit English and Russian constraint cues and digits and retains the words around each match. Earlier file contents, image bytes, private reasoning and grader metadata do not enter the memo. It calls no generative model.
+
+The entire rendered view is limited to 8,192 characters. Per-message snippets retain both ends up to 1,400 characters. The memo can occupy up to 800, the original and current requests up to 1,100 each and the current tool result up to 2,200. When the combined history exceeds the remaining space, the window keeps its most recent suffix. Encoder token limits apply subsequently. A short text match can miss an implicit or later-revised preference; the prototype does not infer semantic equivalence or resolve conflicts.
+
+For the baseline use `--context-mode window` with either benchmark runner, or `context_mode="window"` in the Python API. This uses the same total budget and current result, without separate goal or memo blocks. Mode and costs are recorded per run. Both modes preserve the ordinary actor transcript exactly when the advisor abstains.
+
+The regression cohort contains three distant English/Russian constraints behind fourteen later messages, with a long original preamble and a 9,000-character tool observation. At a 1,200-character test cap the literal constraint is present in 3/3 memo views and 0/3 window views. Both views retain the latest numeric observation in 3/3. This checks retention under controlled truncation. The effect on actor success remains a separate paired experiment.
+
+## Matrix preflight and wire audit
+
+The checked-in matrix selects ten actors, three harnesses and four suite configurations. Its one-seed default contains 120 cells and 900 matched pairs. Planning runs entirely offline. It reads the registry and calls neither an actor nor a checkpoint loader.
+
+```sh
+python testing/bench/run_matrix.py --dry-run --plan-file outputs/plans/full-matrix.json
+python testing/bench/run_matrix.py --dry-run --actors qwen/qwen3.5-9b openai/gpt-oss-20b \
+  --harnesses native langgraph --suites service-standard documents \
+  --checkpoints outputs/selected-checkpoint --seeds 3 --plan-file outputs/plans/compact-study.json
+```
+
+The complete matrix has a ceiling of 21,600 actor calls. Its catalogue-price estimate assumes six actor calls per episode, 1,500 input tokens and 150 output tokens per call. At the recorded rates this gives about USD 12.82. Actual spend can be much higher. The plan file records each cell, its estimate and its request ceilings. Use the same arguments with `--execute`, an explicitly enabled environment and a fresh `--output` after approving a specific plan. The runner checks all checkpoint paths before the first paid job. It saves the exact plan, runs cells sequentially and stops if a cell fails. An LLM-critic run also budgets up to 24 critic requests per advised episode.
+
+Wire-level regression tests record the raw HTTP request bodies serialized by the real OpenAI client against an in-process responder. With fixed provider call IDs, the control and abstaining advisor produce byte-identical requests at both actor turns in all three harnesses. The second request contains three correctly associated tool responses, including an unavailable tool. Unknown names are returned as environment errors in their original positions. A batch that would exceed the remaining tool budget receives a response for every pending ID and ends before any action in that batch executes. Provider-assigned IDs and stochastic outputs may differ across live calls.
+
+Completion-token limits or provider refusals count as task outcomes, retain the returned usage and cannot execute incomplete tool calls. A later transport error records the partial history and previously observed spend. The summary separates these infrastructure failures by arm and gives total observed cost across partially completed pairs. When a provider fails before returning its usage, that individual charge can only be reconciled against the provider account.
+
+The participant service samples one persistent A/B mapping per conversation and exposes the replies together. The participant API returns answers, visible configuration and voting state. The assignment, per-arm traces and timings stay in the study database. Both branches use the same instruction to discuss evidence and keep instrumentation private. A participant may still infer the condition from differences in behavior. In a multi-turn conversation the branches develop their own histories and state. Only the initial state, participant messages, attachments and settings remain matched by construction.
