@@ -1,0 +1,1043 @@
+[
+  {
+    "id": "workshop-0-book-s0",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6639505624771118,
+    "latency_ms": 423.473792
+  },
+  {
+    "id": "workshop-0-book-s1",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6405529975891113,
+    "latency_ms": 498.162417
+  },
+  {
+    "id": "workshop-0-book-s2",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6619244813919067,
+    "latency_ms": 609.594558
+  },
+  {
+    "id": "workshop-0-book-s3",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6629540920257568,
+    "latency_ms": 778.873
+  },
+  {
+    "id": "workshop-0-book-s4",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6687835454940796,
+    "latency_ms": 470.699611
+  },
+  {
+    "id": "workshop-0-book-s5",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-book",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6710110902786255,
+    "latency_ms": 777.736798
+  },
+  {
+    "id": "workshop-0-quote-s0",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6655384302139282,
+    "latency_ms": 407.793765
+  },
+  {
+    "id": "workshop-0-quote-s1",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6417046189308167,
+    "latency_ms": 497.944964
+  },
+  {
+    "id": "workshop-0-quote-s2",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6638755798339844,
+    "latency_ms": 614.834622
+  },
+  {
+    "id": "workshop-0-quote-s3",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [],
+    "tools": 6,
+    "max_cosine": 0.6615219116210938,
+    "latency_ms": 783.527519
+  },
+  {
+    "id": "workshop-0-quote-s4",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6721781492233276,
+    "latency_ms": 484.443078
+  },
+  {
+    "id": "workshop-0-quote-s5",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-quote",
+    "gold": [],
+    "tools": 6,
+    "max_cosine": 0.673898458480835,
+    "latency_ms": 784.950984
+  },
+  {
+    "id": "workshop-0-no_match-s0",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6548115611076355,
+    "latency_ms": 413.485349
+  },
+  {
+    "id": "workshop-0-no_match-s1",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6466576457023621,
+    "latency_ms": 504.314556
+  },
+  {
+    "id": "workshop-0-no_match-s2",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6571561098098755,
+    "latency_ms": 631.655681
+  },
+  {
+    "id": "workshop-0-no_match-s3",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6533173322677612,
+    "latency_ms": 817.85534
+  },
+  {
+    "id": "workshop-0-no_match-s4",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6608695387840271,
+    "latency_ms": 475.840859
+  },
+  {
+    "id": "workshop-0-no_match-s5",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-no_match",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6631015539169312,
+    "latency_ms": 779.327016
+  },
+  {
+    "id": "workshop-0-replace-s0",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.654308021068573,
+    "latency_ms": 430.342072
+  },
+  {
+    "id": "workshop-0-replace-s1",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6320481896400452,
+    "latency_ms": 516.820941
+  },
+  {
+    "id": "workshop-0-replace-s2",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6354996562004089,
+    "latency_ms": 654.743616
+  },
+  {
+    "id": "workshop-0-replace-s3",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6358851194381714,
+    "latency_ms": 791.810753
+  },
+  {
+    "id": "workshop-0-replace-s4",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6701597571372986,
+    "latency_ms": 498.23837
+  },
+  {
+    "id": "workshop-0-replace-s5",
+    "source": "service-world/proxy-v2",
+    "request": "workshop-0-replace",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6519863605499268,
+    "latency_ms": 780.142776
+  },
+  {
+    "id": "conference-0-book-s0",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6659945845603943,
+    "latency_ms": 398.134767
+  },
+  {
+    "id": "conference-0-book-s1",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6387443542480469,
+    "latency_ms": 493.285269
+  },
+  {
+    "id": "conference-0-book-s2",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6566060781478882,
+    "latency_ms": 623.826469
+  },
+  {
+    "id": "conference-0-book-s3",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.660377025604248,
+    "latency_ms": 784.514609
+  },
+  {
+    "id": "conference-0-book-s4",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6715846061706543,
+    "latency_ms": 470.075381
+  },
+  {
+    "id": "conference-0-book-s5",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-book",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6741588711738586,
+    "latency_ms": 771.335542
+  },
+  {
+    "id": "conference-0-quote-s0",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6711740493774414,
+    "latency_ms": 412.690175
+  },
+  {
+    "id": "conference-0-quote-s1",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6463295817375183,
+    "latency_ms": 521.460526
+  },
+  {
+    "id": "conference-0-quote-s2",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6678407192230225,
+    "latency_ms": 634.944192
+  },
+  {
+    "id": "conference-0-quote-s3",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [],
+    "tools": 6,
+    "max_cosine": 0.6672745943069458,
+    "latency_ms": 780.218644
+  },
+  {
+    "id": "conference-0-quote-s4",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6810281276702881,
+    "latency_ms": 476.364908
+  },
+  {
+    "id": "conference-0-quote-s5",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-quote",
+    "gold": [],
+    "tools": 6,
+    "max_cosine": 0.6769229769706726,
+    "latency_ms": 852.338611
+  },
+  {
+    "id": "conference-0-no_match-s0",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6533445119857788,
+    "latency_ms": 530.560037
+  },
+  {
+    "id": "conference-0-no_match-s1",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6386957168579102,
+    "latency_ms": 496.746439
+  },
+  {
+    "id": "conference-0-no_match-s2",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6564627885818481,
+    "latency_ms": 634.069822
+  },
+  {
+    "id": "conference-0-no_match-s3",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6539126634597778,
+    "latency_ms": 805.797011
+  },
+  {
+    "id": "conference-0-no_match-s4",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6647577285766602,
+    "latency_ms": 488.097429
+  },
+  {
+    "id": "conference-0-no_match-s5",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-no_match",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6656460762023926,
+    "latency_ms": 779.060164
+  },
+  {
+    "id": "conference-0-replace-s0",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6550981998443604,
+    "latency_ms": 426.952065
+  },
+  {
+    "id": "conference-0-replace-s1",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.633043646812439,
+    "latency_ms": 511.719382
+  },
+  {
+    "id": "conference-0-replace-s2",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "inspect_offer",
+      "read_policy"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6359162330627441,
+    "latency_ms": 636.238949
+  },
+  {
+    "id": "conference-0-replace-s3",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6368905305862427,
+    "latency_ms": 781.93651
+  },
+  {
+    "id": "conference-0-replace-s4",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "inspect_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6762963533401489,
+    "latency_ms": 494.704652
+  },
+  {
+    "id": "conference-0-replace-s5",
+    "source": "service-world/proxy-v2",
+    "request": "conference-0-replace",
+    "gold": [
+      "reserve_offer"
+    ],
+    "tools": 6,
+    "max_cosine": 0.6549695134162903,
+    "latency_ms": 822.272499
+  },
+  {
+    "id": "retail-049f9421a9dfc6ba5485",
+    "source": "tau-retail-train",
+    "request": "64b1aebc3577a0ed67d27ba088ecadc2ae6f5dcee5e6f65178105160828b10c7",
+    "gold": [
+      "find_user_id_by_email",
+      "get_order_details",
+      "get_user_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.560512900352478,
+    "latency_ms": 432.278281
+  },
+  {
+    "id": "retail-08db5bf3bc01ed6c3c0e",
+    "source": "tau-retail-train",
+    "request": "78615b12a638bd76b2edfcfd0c96b5596691e9a89dbce8cfb9ae09d7a763b175",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5818576812744141,
+    "latency_ms": 306.418824
+  },
+  {
+    "id": "retail-0ba1cc9b67a7a8f9e1aa",
+    "source": "tau-retail-train",
+    "request": "46f76bb82ec8868fffa914f041b73c25c3350b813a0d9186130bde13c1f6a2cf",
+    "gold": [
+      "find_user_id_by_email",
+      "get_order_details",
+      "get_user_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6025068759918213,
+    "latency_ms": 795.529648
+  },
+  {
+    "id": "retail-15286a275660b42f5bae",
+    "source": "tau-retail-train",
+    "request": "08c89659eb5a7f806133d1a4fd41a4bae954bbc5a209bf4dedb909cda9a195b5",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5865403413772583,
+    "latency_ms": 296.771559
+  },
+  {
+    "id": "retail-159ff6943b32de7cb074",
+    "source": "tau-retail-train",
+    "request": "08c89659eb5a7f806133d1a4fd41a4bae954bbc5a209bf4dedb909cda9a195b5",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5875024795532227,
+    "latency_ms": 276.047093
+  },
+  {
+    "id": "retail-165336710f5913bb70ed",
+    "source": "tau-retail-train",
+    "request": "08c89659eb5a7f806133d1a4fd41a4bae954bbc5a209bf4dedb909cda9a195b5",
+    "gold": [
+      "find_user_id_by_email",
+      "get_order_details",
+      "get_user_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5527772903442383,
+    "latency_ms": 289.421831
+  },
+  {
+    "id": "retail-188642d61ea8b8d0ac41",
+    "source": "tau-retail-train",
+    "request": "c54f6efc8b64cbdfb1dbba11c9320a03c704ca9a9b214e9809a3729b7adc5327",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5934511423110962,
+    "latency_ms": 301.88316
+  },
+  {
+    "id": "retail-226ecfa66d18c061d802",
+    "source": "tau-retail-train",
+    "request": "c54f6efc8b64cbdfb1dbba11c9320a03c704ca9a9b214e9809a3729b7adc5327",
+    "gold": [
+      "get_order_details",
+      "return_delivered_order_items"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6119709610939026,
+    "latency_ms": 379.164668
+  },
+  {
+    "id": "retail-263805134c13e9165b79",
+    "source": "tau-retail-train",
+    "request": "a45433a802a91107259ac0992208f50c922d81012ddd797e8e5714d3e5cb1bbd",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5939067602157593,
+    "latency_ms": 574.764418
+  },
+  {
+    "id": "retail-28d74164a9f265803ee8",
+    "source": "tau-retail-train",
+    "request": "622daa838bf11eacd18047c94a792c20877e00fcc9f580a080cfe0e640212536",
+    "gold": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_user_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.587194561958313,
+    "latency_ms": 626.822695
+  },
+  {
+    "id": "retail-3530ade60450e20d9aa0",
+    "source": "tau-retail-train",
+    "request": "78615b12a638bd76b2edfcfd0c96b5596691e9a89dbce8cfb9ae09d7a763b175",
+    "gold": [
+      "find_user_id_by_name_zip"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5448676347732544,
+    "latency_ms": 301.311082
+  },
+  {
+    "id": "retail-395a4919ac8d01ea842f",
+    "source": "tau-retail-train",
+    "request": "9210237f69332c371d651379a8845deb1f4c07eb760e5a1a9ef1dbdd135dcab6",
+    "gold": [
+      "cancel_pending_order",
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6482222080230713,
+    "latency_ms": 634.642937
+  },
+  {
+    "id": "retail-46852bc537982e71bbc4",
+    "source": "tau-retail-train",
+    "request": "5f3019edb6ffec8c18c0107d25b4614f888814429982c591e0bc0a1a17d4836f",
+    "gold": [
+      "cancel_pending_order",
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6166034936904907,
+    "latency_ms": 500.271264
+  },
+  {
+    "id": "retail-4dab829fb44288e1b953",
+    "source": "tau-retail-train",
+    "request": "a45433a802a91107259ac0992208f50c922d81012ddd797e8e5714d3e5cb1bbd",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6223487257957458,
+    "latency_ms": 593.785196
+  },
+  {
+    "id": "retail-4e26148ebedaefc4d55e",
+    "source": "tau-retail-train",
+    "request": "9210237f69332c371d651379a8845deb1f4c07eb760e5a1a9ef1dbdd135dcab6",
+    "gold": [
+      "find_user_id_by_email"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6102762222290039,
+    "latency_ms": 545.196412
+  },
+  {
+    "id": "retail-4e4d9f52bf1c5b7a8ee3",
+    "source": "tau-retail-train",
+    "request": "9210237f69332c371d651379a8845deb1f4c07eb760e5a1a9ef1dbdd135dcab6",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6123883128166199,
+    "latency_ms": 537.380531
+  },
+  {
+    "id": "retail-56e74002654e0a60d5ad",
+    "source": "tau-retail-train",
+    "request": "9e3631907e70453361294b0661c4105dfd4215ea6621ba0dbd201affe3237ad6",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.62513267993927,
+    "latency_ms": 751.945006
+  },
+  {
+    "id": "retail-58906f7c8a166230355a",
+    "source": "tau-retail-train",
+    "request": "c7822036cc037ff9a40b09c559b0ba38f0f2c9f5409805ad0c2a14a3aebdbae0",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5903396606445312,
+    "latency_ms": 304.885642
+  },
+  {
+    "id": "retail-5fdad26091650df2addb",
+    "source": "tau-retail-train",
+    "request": "622daa838bf11eacd18047c94a792c20877e00fcc9f580a080cfe0e640212536",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.601579487323761,
+    "latency_ms": 603.701012
+  },
+  {
+    "id": "retail-6286de4fb4b09deb214e",
+    "source": "tau-retail-train",
+    "request": "9e3631907e70453361294b0661c4105dfd4215ea6621ba0dbd201affe3237ad6",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6089399456977844,
+    "latency_ms": 738.921075
+  },
+  {
+    "id": "retail-669267e1034e178f3aec",
+    "source": "tau-retail-train",
+    "request": "c7822036cc037ff9a40b09c559b0ba38f0f2c9f5409805ad0c2a14a3aebdbae0",
+    "gold": [
+      "get_order_details",
+      "return_delivered_order_items"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5809664130210876,
+    "latency_ms": 422.377735
+  },
+  {
+    "id": "retail-69f8a6cc448bf236d43b",
+    "source": "tau-retail-train",
+    "request": "08c89659eb5a7f806133d1a4fd41a4bae954bbc5a209bf4dedb909cda9a195b5",
+    "gold": [
+      "return_delivered_order_items"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6084653735160828,
+    "latency_ms": 360.600681
+  },
+  {
+    "id": "retail-6edadd22b6b9bac33b89",
+    "source": "tau-retail-train",
+    "request": "a45433a802a91107259ac0992208f50c922d81012ddd797e8e5714d3e5cb1bbd",
+    "gold": [
+      "find_user_id_by_name_zip"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5954936146736145,
+    "latency_ms": 578.412229
+  },
+  {
+    "id": "retail-701b3c99d34455a9667b",
+    "source": "tau-retail-train",
+    "request": "a45433a802a91107259ac0992208f50c922d81012ddd797e8e5714d3e5cb1bbd",
+    "gold": [
+      "modify_pending_order_address"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6078972220420837,
+    "latency_ms": 675.22143
+  },
+  {
+    "id": "retail-7941f2fa1c6d8807ebed",
+    "source": "tau-retail-train",
+    "request": "9210237f69332c371d651379a8845deb1f4c07eb760e5a1a9ef1dbdd135dcab6",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6347571611404419,
+    "latency_ms": 561.514649
+  },
+  {
+    "id": "retail-7b2d6cd609f46fcdde3d",
+    "source": "tau-retail-train",
+    "request": "622daa838bf11eacd18047c94a792c20877e00fcc9f580a080cfe0e640212536",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6327275633811951,
+    "latency_ms": 630.512573
+  },
+  {
+    "id": "retail-7b9d5b27c969ce331454",
+    "source": "tau-retail-train",
+    "request": "c7822036cc037ff9a40b09c559b0ba38f0f2c9f5409805ad0c2a14a3aebdbae0",
+    "gold": [
+      "find_user_id_by_email"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5625114440917969,
+    "latency_ms": 298.412745
+  },
+  {
+    "id": "retail-832e2e7d54f7291bcec5",
+    "source": "tau-retail-train",
+    "request": "78615b12a638bd76b2edfcfd0c96b5596691e9a89dbce8cfb9ae09d7a763b175",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5595511198043823,
+    "latency_ms": 285.197884
+  },
+  {
+    "id": "retail-861b9babd123a3438eed",
+    "source": "tau-retail-train",
+    "request": "64b1aebc3577a0ed67d27ba088ecadc2ae6f5dcee5e6f65178105160828b10c7",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6004189252853394,
+    "latency_ms": 437.31115
+  },
+  {
+    "id": "retail-9b65673e20c740a54de2",
+    "source": "tau-retail-train",
+    "request": "9e3631907e70453361294b0661c4105dfd4215ea6621ba0dbd201affe3237ad6",
+    "gold": [
+      "find_user_id_by_email"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5868651866912842,
+    "latency_ms": 744.034981
+  },
+  {
+    "id": "retail-9d29a9a3d595ba6df571",
+    "source": "tau-retail-train",
+    "request": "64b1aebc3577a0ed67d27ba088ecadc2ae6f5dcee5e6f65178105160828b10c7",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5844525694847107,
+    "latency_ms": 413.999209
+  },
+  {
+    "id": "retail-a0d9f3c5844d665521a5",
+    "source": "tau-retail-train",
+    "request": "46f76bb82ec8868fffa914f041b73c25c3350b813a0d9186130bde13c1f6a2cf",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6184624433517456,
+    "latency_ms": 777.382397
+  },
+  {
+    "id": "retail-a1e71bf591e4585f880b",
+    "source": "tau-retail-train",
+    "request": "5f3019edb6ffec8c18c0107d25b4614f888814429982c591e0bc0a1a17d4836f",
+    "gold": [
+      "find_user_id_by_name_zip"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5754008293151855,
+    "latency_ms": 443.519222
+  },
+  {
+    "id": "retail-abc59d9934329270031d",
+    "source": "tau-retail-train",
+    "request": "c7822036cc037ff9a40b09c559b0ba38f0f2c9f5409805ad0c2a14a3aebdbae0",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5703805685043335,
+    "latency_ms": 281.511607
+  },
+  {
+    "id": "retail-b62fbf39fbccaa2f18aa",
+    "source": "tau-retail-train",
+    "request": "5f3019edb6ffec8c18c0107d25b4614f888814429982c591e0bc0a1a17d4836f",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5790559649467468,
+    "latency_ms": 428.641095
+  },
+  {
+    "id": "retail-ce036cfb26eaedc71357",
+    "source": "tau-retail-train",
+    "request": "9e3631907e70453361294b0661c4105dfd4215ea6621ba0dbd201affe3237ad6",
+    "gold": [
+      "modify_pending_order_address"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6298754215240479,
+    "latency_ms": 780.686808
+  },
+  {
+    "id": "retail-d3761cb8e36bdb08e2df",
+    "source": "tau-retail-train",
+    "request": "622daa838bf11eacd18047c94a792c20877e00fcc9f580a080cfe0e640212536",
+    "gold": [
+      "modify_pending_order_address"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6256229281425476,
+    "latency_ms": 695.448208
+  },
+  {
+    "id": "retail-e39250fd8435f6f825fe",
+    "source": "tau-retail-train",
+    "request": "5f3019edb6ffec8c18c0107d25b4614f888814429982c591e0bc0a1a17d4836f",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5860857367515564,
+    "latency_ms": 435.152034
+  },
+  {
+    "id": "retail-f053b80949fdace028b0",
+    "source": "tau-retail-train",
+    "request": "c54f6efc8b64cbdfb1dbba11c9320a03c704ca9a9b214e9809a3729b7adc5327",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5920544862747192,
+    "latency_ms": 289.80472
+  },
+  {
+    "id": "retail-f06dd14a6f4a432d828b",
+    "source": "tau-retail-train",
+    "request": "46f76bb82ec8868fffa914f041b73c25c3350b813a0d9186130bde13c1f6a2cf",
+    "gold": [
+      "get_order_details"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6113300919532776,
+    "latency_ms": 812.906344
+  },
+  {
+    "id": "retail-f615c8e7705b64547192",
+    "source": "tau-retail-train",
+    "request": "46f76bb82ec8868fffa914f041b73c25c3350b813a0d9186130bde13c1f6a2cf",
+    "gold": [
+      "cancel_pending_order"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6016440391540527,
+    "latency_ms": 773.153402
+  },
+  {
+    "id": "retail-fb90e8b95b555c931ec6",
+    "source": "tau-retail-train",
+    "request": "78615b12a638bd76b2edfcfd0c96b5596691e9a89dbce8cfb9ae09d7a763b175",
+    "gold": [
+      "return_delivered_order_items"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5913344621658325,
+    "latency_ms": 375.507003
+  },
+  {
+    "id": "retail-fc123da726f7d4c5ea60",
+    "source": "tau-retail-train",
+    "request": "64b1aebc3577a0ed67d27ba088ecadc2ae6f5dcee5e6f65178105160828b10c7",
+    "gold": [
+      "cancel_pending_order"
+    ],
+    "tools": 14,
+    "max_cosine": 0.6411318778991699,
+    "latency_ms": 503.57223
+  },
+  {
+    "id": "retail-ffc788ed09e8f60ed89d",
+    "source": "tau-retail-train",
+    "request": "c54f6efc8b64cbdfb1dbba11c9320a03c704ca9a9b214e9809a3729b7adc5327",
+    "gold": [
+      "find_user_id_by_email"
+    ],
+    "tools": 14,
+    "max_cosine": 0.5665351152420044,
+    "latency_ms": 300.994419
+  }
+]

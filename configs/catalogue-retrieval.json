@@ -1,0 +1,47 @@
+{
+  "model_id": "microsoft/harrier-oss-v1-270m",
+  "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+  "context_tokens": 384,
+  "tool_tokens": 128,
+  "no_tool_threshold": 0.6789755523204803,
+  "validation_diagnostics": {
+    "true_no": 4,
+    "false_no": 87,
+    "true_call": 1,
+    "false_call": 0,
+    "no_tool_states": 4,
+    "call_states": 88,
+    "no_tool_recall": 1.0,
+    "call_recall": 0.011363636363636364,
+    "balanced_accuracy": 0.5056818181818182
+  },
+  "threshold_source_sha256": "3f18ea047a6490a6f711cb79eb28a1888da9883a9883a3ca40fb7e7d78ab5331",
+  "train_states": 1704,
+  "validation_states": 92,
+  "training_schema_sha256": [
+    "0c00619806153e4ccebc5243e22d75602f4196ad2c27ec4481b101e755f79097",
+    "17662c9266b808ee36415e3d1e5b817f0a3ee77e9c5c5613776e121b9f3ce503",
+    "1914cdf78b51ee57f6ae1d8cbaf5bfb774d9163c2516ad4cb7662ab40a996b33",
+    "1e0eff2ad178f25c99ba9517cbe637dda90581edd84fb1c2f4aec9f40faea887",
+    "25b643810dd1654d67ee5a48a9501d48d04b461eac390c73fd4c73083b799a45",
+    "2d8756f8bb6750c4c4fa3261a14e551ed5080d120c3d62deda83cc9d9bd015a9",
+    "61f6fe71a50f491a662c1a03771645da710dd418367ee06f45e819b044f99e6a",
+    "72af5b184afe23144e848d15e77986de402d1574dfdbb634f8cfcc386e8167b8",
+    "7544cf66cb53153050869f8825dcb4e567ee02117027706d5948a57dc9b543cc",
+    "7a294dcaadac72ef3a6e8c714dacaaae1baacf981e35a19ff47ca0d6183fbd5b",
+    "811798019256181675a0ac5a0a00ee748868b6418aea901be48814739965985d",
+    "820eabec6992dff43071230952643d271273f7eed5736a4172f8b30e4c5f1543",
+    "911e9af41e8a0a5cf8c93fe3c45b611793ed5528a545bbe5029e9f8cfbb7bb1b",
+    "9523ef80af2c480db49ad081a77ad6a4bbe1bd634166b0bbc490c318f643b4b9",
+    "987a6bb9cffb48e808a3efc68771f7011f29f05209a007eae55c31f6700823fe",
+    "a121c372b50b3c38b5137e457fc375cfc23d31c2034ae3e5139ad81148e722e8",
+    "b28e7fda41fe474cc96c48c8578a81acae423c26f915f2104621c00df4517c82",
+    "e434d946c461cf4a9f2a8a6e09aa846a20ad2eba3a90eb7c7c392c8214b7f3ac",
+    "fc89a7cac03b23cc3cd33f410157f40bb58f27c4b5ba8f0d299daca1148b8474",
+    "fff8786be1fcfd3b0012c309fd2d35c9c5f8e492e3fc0c37751f37f271d28ea4"
+  ],
+  "corpus_sha256": {
+    "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+    "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+  }
+}

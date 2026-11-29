@@ -19,8 +19,16 @@ INTERVENTIONS = (
     "strategy-only",
     "ungated",
     "checkpoint",
+    "catalogue-retrieval",
 )
-LEARNED = {"checkpoint", "critic-only", "scalar-proxy", "strategy-only", "ungated"}
+LEARNED = {
+    "checkpoint",
+    "catalogue-retrieval",
+    "critic-only",
+    "scalar-proxy",
+    "strategy-only",
+    "ungated",
+}
 
 
 def tokens(text):
@@ -73,6 +81,10 @@ def build_policy(kind, checkpoint=None, critic_actor=None):
     if kind in LEARNED:
         if not checkpoint:
             raise ValueError(f"{kind} requires a trained checkpoint")
+        if kind == "catalogue-retrieval":
+            from tcin_model.catalogue import CatalogueAdvisor
+
+            return CatalogueAdvisor.from_checkpoint(checkpoint)
         from tcin_model import load_advisor
 
         learned = load_advisor(checkpoint)

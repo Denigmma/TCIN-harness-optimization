@@ -1,0 +1,15 @@
+{
+  "threshold": 0.6789755523204803,
+  "diagnostics": {
+    "true_no": 4,
+    "false_no": 87,
+    "true_call": 1,
+    "false_call": 0,
+    "no_tool_states": 4,
+    "call_states": 88,
+    "no_tool_recall": 1.0,
+    "call_recall": 0.011363636363636364,
+    "balanced_accuracy": 0.5056818181818182
+  },
+  "candidates": 93
+}

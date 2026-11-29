@@ -1,0 +1,218 @@
+{
+  "hardware": {
+    "model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "logical_cpus": 4,
+    "affinity_cpus": 4,
+    "cgroup_cpu_max": "400000 100000",
+    "torch_threads": 2,
+    "torch_interop_threads": 1,
+    "linux": "6.18.55+",
+    "python": "3.13.18",
+    "torch": "2.11.0+cpu"
+  },
+  "weight_load_seconds": 10.741019828,
+  "schema_precompute": {
+    "internal": {
+      "new_schemas": 20,
+      "seconds": 4.748397721
+    },
+    "external": {
+      "new_schemas": 53,
+      "seconds": 11.544016353000002
+    }
+  },
+  "threshold": {
+    "threshold": 0.6789755523204803,
+    "diagnostics": {
+      "true_no": 4,
+      "false_no": 87,
+      "true_call": 1,
+      "false_call": 0,
+      "no_tool_states": 4,
+      "call_states": 88,
+      "no_tool_recall": 1.0,
+      "call_recall": 0.011363636363636364,
+      "balanced_accuracy": 0.5056818181818182
+    },
+    "candidates": 93
+  },
+  "validation_encoding_seconds": 51.150973578,
+  "summary": {
+    "api-bank/level-1-given-desc": {
+      "states": 196,
+      "call_states": 24,
+      "no_tool_states": 172,
+      "requests": 80,
+      "call_requests": 23,
+      "cosine": {
+        "hit1": 0.2916666666666667,
+        "mrr": 0.5234788359788359,
+        "recall3": 0.6666666666666666
+      },
+      "policy": {
+        "hit1": 0.0,
+        "mrr": 0.037062962067676265,
+        "recall3": 0.0
+      },
+      "marginal": {
+        "hit1": 0.0,
+        "mrr": 0.03646841085579996,
+        "recall3": 0.0
+      },
+      "cosine_warm_ms": {
+        "p50": 489.142829,
+        "p95": 808.98466925,
+        "sum": 103315.130269
+      },
+      "tcin_warm_ms": {
+        "p50": 507.47414549999996,
+        "p95": 829.75888425,
+        "sum": 106137.179077
+      },
+      "cosine_no_call": {
+        "correct_no": 136,
+        "missed_call": 24,
+        "pred_no": 160,
+        "overall_top1": 0.6938775510204082
+      },
+      "policy_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.0
+      },
+      "marginal_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.0
+      }
+    },
+    "service-world/proxy-v2": {
+      "states": 48,
+      "call_states": 43,
+      "no_tool_states": 5,
+      "requests": 8,
+      "call_requests": 8,
+      "cosine": {
+        "hit1": 0.5581395348837209,
+        "mrr": 0.7558139534883721,
+        "recall3": 0.7209302325581395
+      },
+      "policy": {
+        "hit1": 0.9767441860465116,
+        "mrr": 0.9883720930232558,
+        "recall3": 1.0
+      },
+      "marginal": {
+        "hit1": 0.9767441860465116,
+        "mrr": 0.9883720930232558,
+        "recall3": 1.0
+      },
+      "gold_strategy": {
+        "hit1": 1.0,
+        "mrr": 1.0,
+        "recall3": 1.0
+      },
+      "cosine_warm_ms": {
+        "p50": 579.6124365000001,
+        "p95": 790.84796375,
+        "sum": 28884.331783
+      },
+      "tcin_warm_ms": {
+        "p50": 585.6599735,
+        "p95": 824.9167863499999,
+        "sum": 30324.942449
+      },
+      "cosine_no_call": {
+        "correct_no": 5,
+        "missed_call": 41,
+        "pred_no": 46,
+        "overall_top1": 0.125
+      },
+      "policy_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.875
+      },
+      "marginal_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.875
+      }
+    },
+    "tau-retail-train": {
+      "states": 444,
+      "call_states": 444,
+      "no_tool_states": 0,
+      "requests": 111,
+      "call_requests": 111,
+      "cosine": {
+        "hit1": 0.31981981981981983,
+        "mrr": 0.5447464634964635,
+        "recall3": 0.7267267267267268
+      },
+      "policy": {
+        "hit1": 0.6373873873873874,
+        "mrr": 0.8164414414414415,
+        "recall3": 0.9834834834834836
+      },
+      "marginal": {
+        "hit1": 0.6373873873873874,
+        "mrr": 0.8168168168168168,
+        "recall3": 0.9834834834834836
+      },
+      "gold_strategy": {
+        "hit1": 0.6373873873873874,
+        "mrr": 0.8164414414414415,
+        "recall3": 0.9834834834834836
+      },
+      "cosine_warm_ms": {
+        "p50": 371.69095849999997,
+        "p95": 632.9803116999997,
+        "sum": 176225.780531
+      },
+      "tcin_warm_ms": {
+        "p50": 387.706905,
+        "p95": 669.3806149999999,
+        "sum": 182756.5394
+      },
+      "cosine_no_call": {
+        "correct_no": 0,
+        "missed_call": 444,
+        "pred_no": 444,
+        "overall_top1": 0.0
+      },
+      "policy_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.6373873873873874
+      },
+      "marginal_no_call": {
+        "correct_no": 0,
+        "missed_call": 0,
+        "pred_no": 0,
+        "overall_top1": 0.6373873873873874
+      }
+    }
+  },
+  "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "data_sha256": {
+    "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+    "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+  },
+  "external_sha256": {
+    "catalogue.json": "d21e9d2c64a38b1ab9bf61feb3a6128b2a06e102b1130071de50a9692db11c1b",
+    "frequency-support.json": "5db2e66e78692af133a480db88f264f926d89bcd01db536e1416b75c703ebc7b",
+    "transfer.jsonl": "3f54f5b82672699e47cc905e8354b2c17fa8105c640e474cc28ca4bceb13c35b",
+    "dialogues.json": "ab7ec5b3bd3be16a4b1c54ad3941726f894d113cec4b82bda3846aac97998851"
+  }
+}
