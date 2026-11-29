@@ -10,3 +10,7 @@ The local workspace contains PDF articles and page-preserving text extracts in p
 | TRACER | Trajectory-aware retrieval and transfer across tool catalogues | [Article](https://arxiv.org/abs/2610.21267v1) · [Reading notes](notes/TRACER.md) |
 
 The research architecture and mapping from each claim to an experiment are in the [method description](../docs/method.md). The implemented benchmark and its source cards document the evaluation conditions actually used.
+
+The [annotated bibliography](bibliography.md) relates the four closest advisors to process rewards, tool retrieval, external benchmarks and the implemented training methods.
+
+The local archive contains 29 PDFs and 29 page-preserving text extracts, covering 684 pages. File names, original download links, page counts and SHA-256 digests are recorded in the [paper inventory](paper-manifest.json).

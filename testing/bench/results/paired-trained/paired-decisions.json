@@ -1,0 +1,236 @@
+{
+  "mode": "trained-test",
+  "reference": "harrier-270m",
+  "seed": 42,
+  "bootstrap_repetitions": 5000,
+  "data_sha256": {
+    "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+    "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+  },
+  "inputs": {
+    "harrier-270m": {
+      "models": [
+        {
+          "model_id": "microsoft/harrier-oss-v1-270m",
+          "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+          "variant": "full"
+        }
+      ],
+      "predictions_sha256": "8a022b3746f11b73ac5d5faadb7bc887df2246623fe01f80e70a3ea11492f7e3",
+      "report_sha256": "5386fcf854c7a0c7b078868b252554b104954f89cc9b2f936732a5411eb6fe42"
+    },
+    "ensemble": {
+      "models": [
+        {
+          "model_id": "microsoft/harrier-oss-v1-270m",
+          "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+          "variant": "full"
+        },
+        {
+          "model_id": "microsoft/harrier-oss-v1-0.6b",
+          "revision": "f9b9dc8d367d443f2479d27aa5d8d2850c0774ee",
+          "variant": "full"
+        }
+      ],
+      "predictions_sha256": "4a38f7e26549565bb7f26884fc06a45ac37510d6b86f76f46937a020f979cc96",
+      "report_sha256": "cb4eb77f288e8f0d2103c9fb7a52441ce7176c4dea46933c35acc14d9c921e59"
+    },
+    "harrier-0.6b": {
+      "models": [
+        {
+          "model_id": "microsoft/harrier-oss-v1-0.6b",
+          "revision": "f9b9dc8d367d443f2479d27aa5d8d2850c0774ee",
+          "variant": "full"
+        }
+      ],
+      "predictions_sha256": "8dd215a85df4eaeb5ed3d713343c13492d7d53e413cc998f547f3ffc258cff2d",
+      "report_sha256": "9ef9f3a209178f5943bfc45312925a788b6392b9d29ec6f63ff54a33426f6fdf"
+    }
+  },
+  "comparisons": {
+    "ensemble": {
+      "service-world/proxy-v2": {
+        "states": 48,
+        "tasks": 8,
+        "states_per_task": {
+          "6": 8
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.875,
+            "comparison": 0.8958333333333334,
+            "delta": -0.020833333333333332,
+            "ci95": [
+              -0.0625,
+              0.0
+            ],
+            "wins": 0,
+            "ties": 47,
+            "losses": 1
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.9107142857142857,
+            "comparison": 0.9375,
+            "delta": -0.026785714285714288,
+            "ci95": [
+              -0.06051587301587302,
+              -0.000496031746031746
+            ],
+            "wins": 0,
+            "ties": 43,
+            "losses": 5
+          },
+          "strategy_accuracy": {
+            "reference": 0.875,
+            "comparison": 0.8958333333333334,
+            "delta": -0.020833333333333332,
+            "ci95": [
+              -0.0625,
+              0.0
+            ],
+            "wins": 0,
+            "ties": 47,
+            "losses": 1
+          }
+        }
+      },
+      "tau-retail-train": {
+        "states": 444,
+        "tasks": 111,
+        "states_per_task": {
+          "4": 111
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.6351351351351351,
+            "comparison": 0.7207207207207207,
+            "delta": -0.08558558558558559,
+            "ci95": [
+              -0.10810810810810811,
+              -0.06306306306306306
+            ],
+            "wins": 0,
+            "ties": 406,
+            "losses": 38
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.8164414414414415,
+            "comparison": 0.861111111111111,
+            "delta": -0.04466966966966967,
+            "ci95": [
+              -0.056686373873873874,
+              -0.03340840840840841
+            ],
+            "wins": 1,
+            "ties": 404,
+            "losses": 39
+          },
+          "strategy_accuracy": {
+            "reference": 0.990990990990991,
+            "comparison": 0.990990990990991,
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "ties": 444,
+            "losses": 0
+          }
+        }
+      }
+    },
+    "harrier-0.6b": {
+      "service-world/proxy-v2": {
+        "states": 48,
+        "tasks": 8,
+        "states_per_task": {
+          "6": 8
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.875,
+            "comparison": 0.875,
+            "delta": 0.0,
+            "ci95": [
+              -0.0625,
+              0.0625
+            ],
+            "wins": 1,
+            "ties": 46,
+            "losses": 1
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.9107142857142857,
+            "comparison": 0.9427083333333334,
+            "delta": -0.03199404761904762,
+            "ci95": [
+              -0.0744047619047619,
+              -0.0022321428571428575
+            ],
+            "wins": 0,
+            "ties": 43,
+            "losses": 5
+          },
+          "strategy_accuracy": {
+            "reference": 0.875,
+            "comparison": 0.875,
+            "delta": 0.0,
+            "ci95": [
+              -0.0625,
+              0.0625
+            ],
+            "wins": 1,
+            "ties": 46,
+            "losses": 1
+          }
+        }
+      },
+      "tau-retail-train": {
+        "states": 444,
+        "tasks": 111,
+        "states_per_task": {
+          "4": 111
+        },
+        "metrics": {
+          "joint_accuracy": {
+            "reference": 0.6351351351351351,
+            "comparison": 0.8400900900900901,
+            "delta": -0.20495495495495494,
+            "ci95": [
+              -0.22297297297297297,
+              -0.18468468468468469
+            ],
+            "wins": 1,
+            "ties": 351,
+            "losses": 92
+          },
+          "gold_strategy_tool_mrr": {
+            "reference": 0.8164414414414415,
+            "comparison": 0.9207957957957957,
+            "delta": -0.10435435435435436,
+            "ci95": [
+              -0.11373873873873874,
+              -0.09421921921921922
+            ],
+            "wins": 2,
+            "ties": 349,
+            "losses": 93
+          },
+          "strategy_accuracy": {
+            "reference": 0.990990990990991,
+            "comparison": 0.990990990990991,
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "ties": 444,
+            "losses": 0
+          }
+        }
+      }
+    }
+  }
+}

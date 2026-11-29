@@ -42,6 +42,35 @@ def kaggle(*args):
     return message
 
 
+def status_for(ref):
+    """Retry read-only status failures without resubmitting a remote experiment."""
+    interval = 10
+    while True:
+        try:
+            return kaggle("status", ref)
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            message = str(exc).lower()
+            if not isinstance(exc, subprocess.TimeoutExpired) and not any(
+                token in message
+                for token in (
+                    "timeout",
+                    "timed out",
+                    "connection",
+                    "temporarily unavailable",
+                    "429",
+                    "502",
+                    "503",
+                    "504",
+                    "remote end closed",
+                    "dns",
+                )
+            ):
+                raise
+            print(f"Read-only status retry for {ref} in {interval}s", flush=True)
+            time.sleep(interval)
+            interval = min(60, interval * 2)
+
+
 def submit(job):
     """Push a single new training run and keep the actual server version."""
     folder = build_kernel(job["tier"], 3, 0, job["variant"], job.get("microbatch", 1))
@@ -63,7 +92,7 @@ def monitor(ledger, reserve_policy_evaluation=False):
                 if job["phase"] != "running":
                     continue
                 ref = f"{OWNER}/{job['slug']}/{job['version']}"
-                status = kaggle("status", ref)
+                status = status_for(ref)
                 if "COMPLETE" in status:
                     collect(job["tier"], job["version"], job["variant"])
                     job["phase"] = "collected"
@@ -85,9 +114,7 @@ def monitor(ledger, reserve_policy_evaluation=False):
                 busy = True
                 if receipt.exists():
                     external = json.loads(receipt.read_text())
-                    status = kaggle(
-                        "status", f"{external['kernel']}/{external['version']}"
-                    )
+                    status = status_for(f"{external['kernel']}/{external['version']}")
                     busy = any(
                         word in status for word in ("QUEUED", "RUNNING", "INITIAL")
                     )

@@ -83,6 +83,29 @@ def verify(download, version):
             reference_controls = key_values
             if entry != load(root / model / "proxy" / mode / "summary.json"):
                 raise ValueError("Summary was not written from the selected mode")
+    smoke_file = root / "smoke.json"
+    emitted_smoke = any(
+        "native_smoke" in str(item.get("text", ""))
+        for cell in cells
+        for item in cell.get("outputs", [])
+    )
+    if emitted_smoke and not smoke_file.is_file():
+        raise FileNotFoundError(
+            "Notebook emitted native smoke results but smoke.json is absent"
+        )
+    smoke = load(smoke_file) if smoke_file.is_file() else None
+    if smoke is not None:
+        control, advised = smoke["arms"]["control"], smoke["arms"]["advised"]
+        if (
+            smoke["actor"] != "offline-scripted"
+            or smoke["harness"] != "native"
+            or smoke["checkpoint"] != "harrier-270m/full"
+            or control["advisor_calls"] != 0
+            or advised["advisor_calls"] != advised["tool_calls"]
+            or advised["advisor_calls"] <= 0
+            or advised["estimated_cost_usd"] != 0
+        ):
+            raise ValueError("Native smoke counts or checkpoint identity do not match")
     target = (
         ROOT / "notebooks/executed" / f"tcin-harrier-policy-evaluation-v{version}.ipynb"
     )
@@ -152,21 +175,22 @@ def markdown(results, metadata, smoke, version):
             "The two test domains share training-time tool signatures. Transfer to LLM actors and new APIs requires the separate harness benchmark.",
         ]
     )
-    arms = smoke["arms"]
-    header.extend(
-        [
-            "",
-            (
-                f"In a separate native harness smoke, the offline scripted actor made "
-                f"{arms['control']['actor_calls']} actor decisions and {arms['control']['tool_calls']} tool calls without TCIN. "
-                f"With the trained 270M checkpoint it made {arms['advised']['actor_calls']} decisions, "
-                f"{arms['advised']['tool_calls']} tool calls and {arms['advised']['advisor_calls']} actual advisor calls. "
-                f"{arms['advised']['feedback_messages']} suggestions reached its history. "
-                f"The grading outcomes were {arms['control']['outcome']['success']} and {arms['advised']['outcome']['success']}, respectively. "
-                "This smoke checks the integration point and checkpoint loading."
-            ),
-        ]
-    )
+    if smoke is not None:
+        arms = smoke["arms"]
+        header.extend(
+            [
+                "",
+                (
+                    f"In a separate native harness smoke, the offline scripted actor made "
+                    f"{arms['control']['actor_calls']} actor decisions and {arms['control']['tool_calls']} tool calls without TCIN. "
+                    f"With the trained 270M checkpoint it made {arms['advised']['actor_calls']} decisions, "
+                    f"{arms['advised']['tool_calls']} tool calls and {arms['advised']['advisor_calls']} actual advisor calls. "
+                    f"{arms['advised']['feedback_messages']} suggestions reached its history. "
+                    f"The grading outcomes were {arms['control']['outcome']['success']} and {arms['advised']['outcome']['success']}, respectively. "
+                    "This smoke checks the integration point and checkpoint loading."
+                ),
+            ]
+        )
     return "\n".join(header) + "\n"
 
 

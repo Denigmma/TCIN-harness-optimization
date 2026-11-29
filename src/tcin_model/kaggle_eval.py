@@ -25,11 +25,11 @@ def normalize_hashes(hashes):
     return {"/".join(Path(p).parts[-3:]): checksum for p, checksum in hashes.items()}
 
 
-def find_checkpoints(input_root, config, hashes):
+def find_checkpoints(input_root, config, hashes, tiers=TIERS):
     """Require one completed full-run checkpoint for each exact encoder revision and kernel source."""
     candidates = list(input_root.rglob("checkpoint/model.json"))
     found = {}
-    for tier in TIERS:
+    for tier in tiers:
         slug = "tcin-" + tier.replace(".", "-")
         expected = config[tier]
         matches = []

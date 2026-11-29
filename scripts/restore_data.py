@@ -1,16 +1,17 @@
 """Restore the training and evaluation corpora and verify the released payload."""
 
+import argparse
 import hashlib
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-DATASETS = ("service-world", "tau-retail", "document-packets")
 RELEASE = "denismuradyan/tcin-harness-optimization"
 
 
@@ -24,53 +25,100 @@ def unpack(file, target):
         archive.extractall(target)
 
 
-def restore():
+def restore(version):
     """Use the authenticated Kaggle CLI; preserve divergent local records."""
     from tcin_harness.settings import configure
 
     configure(("KAGGLE_API_TOKEN",))
     cli = Path(sys.executable).with_name("kaggle")
+    expected = json.loads((ROOT / f"data/release-v{version}.json").read_text())
+    datasets = sorted({Path(name).parts[0] for name in expected["payload_sha256"]})
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        subprocess.run(
-            [str(cli), "datasets", "download", "-d", RELEASE, "-p", str(work)],
-            check=True,
-        )
+        command = [
+            str(cli),
+            "datasets",
+            "download",
+            f"{RELEASE}/{version}",
+            "-p",
+            str(work),
+        ]
+        for attempt in range(4):
+            result = subprocess.run(
+                command, check=False, capture_output=True, text=True
+            )
+            if result.returncode == 0:
+                break
+            message = (result.stderr + result.stdout).strip()
+            retryable = any(
+                s in message.lower()
+                for s in (
+                    "timeout",
+                    "timed out",
+                    "connection",
+                    "429",
+                    "502",
+                    "503",
+                    "504",
+                )
+            )
+            if not retryable or attempt == 3:
+                raise RuntimeError(message[-1200:])
+            print(
+                f"Retrying read-only Kaggle download, attempt {attempt + 2}/4",
+                flush=True,
+            )
+            time.sleep(2**attempt)
         (release,) = work.glob("*.zip")
         unpack(release, work)
         manifest = json.loads(next(work.rglob("manifest.json")).read_text())
-        expected = json.loads((ROOT / "data/release-v3.json").read_text())
         if expected != manifest:
             raise ValueError("Downloaded data differs from the pinned project release")
-        for name in DATASETS:
+        for name in datasets:
             archives = list(work.rglob(name + ".zip"))
             if archives:
                 with ZipFile(archives[0]) as archive:
                     nested = any(p.startswith(name + "/") for p in archive.namelist())
                 unpack(archives[0], work if nested else work / name)
+        additions = []
         for relative, checksum in expected["payload_sha256"].items():
+            if Path(relative).parts[1] not in {"annotated", "original"}:
+                raise ValueError(f"Unexpected release path: {relative}")
             matches = list(work.glob("**/" + relative))
             if (
                 len(matches) != 1
                 or hashlib.sha256(matches[0].read_bytes()).hexdigest() != checksum
             ):
                 raise ValueError(f"Integrity check failed for {relative}")
-        for name in DATASETS:
-            (source,) = (
-                p.parent for p in work.glob(f"**/{name}/original") if p.is_dir()
-            )
-            for kind in ("original", "annotated"):
-                for p in (source / kind).rglob("*"):
-                    if not p.is_file():
-                        continue
-                    dest = ROOT / "data" / name / p.relative_to(source)
-                    if dest.exists() and dest.read_bytes() != p.read_bytes():
-                        raise FileExistsError(f"Local data differs: {dest}")
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    if not dest.exists():
-                        shutil.copyfile(p, dest)
-    print("Verified and restored all three TCIN data sources.")
+            dest = ROOT / "data" / relative
+            if dest.exists():
+                if hashlib.sha256(dest.read_bytes()).hexdigest() != checksum:
+                    raise FileExistsError(f"Local data differs: {dest}")
+            else:
+                additions.append((matches[0], dest))
+        for source, dest in additions:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=dest.parent) as tmpfile:
+                with source.open("rb") as handle:
+                    shutil.copyfileobj(handle, tmpfile)
+                tmpfile.flush()
+                # Publishing a link is atomic and preserves a concurrent writer's output.
+                try:
+                    dest.hardlink_to(tmpfile.name)
+                except FileExistsError:
+                    if dest.read_bytes() != source.read_bytes():
+                        raise
+    print(
+        f"Verified release {version}, {len(datasets)} sources and {len(expected['payload_sha256'])} payload files."
+    )
 
 
 if __name__ == "__main__":
-    restore()
+    releases = sorted(
+        int(p.stem.removeprefix("release-v"))
+        for p in (ROOT / "data").glob("release-v*.json")
+        if "payload_sha256" in json.loads(p.read_text())
+    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", choices=releases, type=int, default=max(releases))
+    restore(parser.parse_args().version)

@@ -1,0 +1,30 @@
+{
+  "cohort": "observed next call",
+  "clusters": 23,
+  "draws": 5000,
+  "seed": 42179,
+  "unit": "dialogue",
+  "tcin_marginal_minus": {
+    "bm25": {
+      "delta_mrr": -0.18522292406865973,
+      "percentile_95": [
+        -0.28664367938197094,
+        -0.11159549408150207
+      ]
+    },
+    "support_frequency": {
+      "delta_mrr": -0.14565230857797193,
+      "percentile_95": [
+        -0.21247776564375473,
+        -0.08266540766423217
+      ]
+    },
+    "always_no_tool": {
+      "delta_mrr": -0.031067087076577595,
+      "percentile_95": [
+        -0.03671503661536436,
+        -0.024428450713916097
+      ]
+    }
+  }
+}

@@ -62,6 +62,21 @@ def prepare_dataset():
         and p.relative_to(src).parts[1] in {"original", "annotated"}
         and "__pycache__" not in p.parts
     }
+    previous = json.loads((src / "release-v3.json").read_text())
+    if any(payload_hashes.get(p) != h for p, h in previous["payload_sha256"].items()):
+        raise ValueError(
+            "The transfer release must preserve every previous data payload"
+        )
+    transfer = src / "api-bank/annotated"
+    panel = json.loads((transfer / "manifest.json").read_text())
+    if (
+        len((transfer / "transfer.jsonl").read_text().splitlines())
+        != panel["eval_states"]
+    ):
+        raise ValueError("Missing external transfer states")
+    for filename, checksum in panel["file_sha256"].items():
+        if hashlib.sha256((transfer / filename).read_bytes()).hexdigest() != checksum:
+            raise ValueError(f"External panel digest mismatch: {filename}")
     save(
         dest / "manifest.json",
         {
@@ -70,6 +85,9 @@ def prepare_dataset():
             "payload_sha256": payload_hashes,
             "document_test_cases": 18,
             "independent_ratings": 64,
+            "external_api_bank_states": panel["eval_states"],
+            "external_api_bank_dialogue_groups": panel["eval_dialogues"],
+            "external_api_bank_upstream": panel["upstream_commit"],
         },
     )
     save(

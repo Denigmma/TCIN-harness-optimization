@@ -1,0 +1,237 @@
+{
+  "papers": [
+    {
+      "stem": "API-Bank",
+      "download_url": "https://aclanthology.org/2023.emnlp-main.187.pdf",
+      "pages": 15,
+      "pdf_sha256": "4fe950186cb2ec2b0f36186566b80f8f44672270bb9ee1fd7d589c030b79410d",
+      "text_sha256": "65a6df779b29ced23711634ee59fc955e82e28a9112e96c5ac9520ecbe9f7794",
+      "text_bytes": 57441
+    },
+    {
+      "stem": "AgentPRM",
+      "download_url": "https://arxiv.org/pdf/2511.08325",
+      "pages": 23,
+      "pdf_sha256": "efb13b8bbf1630cc4c2da65eb594fd1fa249ab20d34472396f2418d962646745",
+      "text_sha256": "03c8d42b4995b2a8e8ba5aeecacd16da3b5d7febb9b4ad5fd68dd0693fee4275",
+      "text_bytes": 73093
+    },
+    {
+      "stem": "AgentRx",
+      "download_url": "https://arxiv.org/pdf/2602.02475",
+      "pages": 30,
+      "pdf_sha256": "19749e87ac7c3ad50f746f457e887cdd93b1963a429a0fbf20e5aa6f80c36388",
+      "text_sha256": "a1e7bdc617bd47da9f9f51a82e0995f8a4d4363b2c6477a99d00905b4a365833",
+      "text_bytes": 121691
+    },
+    {
+      "stem": "AutoTool",
+      "download_url": "https://raw.githubusercontent.com/mlresearch/v306/main/assets/zou26p/zou26p.pdf",
+      "pages": 24,
+      "pdf_sha256": "98ffc4211ddde169b17482b3889a4510cabcec28e5eae891fcef623becc37663",
+      "text_sha256": "fcc65246caab2fe4df68de928abab3a0bf6f4e5c0312e0e1e00c300af9cfb926",
+      "text_bytes": 86156
+    },
+    {
+      "stem": "BFCL",
+      "download_url": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/patil25a/patil25a.pdf",
+      "pages": 22,
+      "pdf_sha256": "5248f4770823b2a73fd52e3b12339d94121ff1b359c45163c5a47168edab7a2f",
+      "text_sha256": "47a717bc83de1cfe0c35931836f039e59df0e862e01585ec4b566834012c2936",
+      "text_bytes": 87483
+    },
+    {
+      "stem": "BrowserGym",
+      "download_url": "https://arxiv.org/pdf/2412.05467",
+      "pages": 33,
+      "pdf_sha256": "98d4d9b8088ca6bc5e0efd613389622b53ffedcb36cb285f093f7e6045499491",
+      "text_sha256": "e80b45edcf9f9b80f783a315b51eb023a9a93a6759249eb22d8fb330495dda46",
+      "text_bytes": 109790
+    },
+    {
+      "stem": "COTA-2608.21027v2",
+      "download_url": "https://arxiv.org/pdf/2608.21027v2",
+      "pages": 25,
+      "pdf_sha256": "b946742bc34839694fc189fef166ab2703011b87b78567572de8667ca4bb2fa3",
+      "text_sha256": "a7a56f8cd24275314bbc623fdc669308cb055e7da447bad67a7d4bde4fa57288",
+      "text_bytes": 84304
+    },
+    {
+      "stem": "Calibration",
+      "download_url": "https://proceedings.mlr.press/v70/guo17a/guo17a.pdf",
+      "pages": 10,
+      "pdf_sha256": "df7c93f97204f8a3c2b10f6d5bf5265baac25f00c1ae3b473a3e1dbc102dacb2",
+      "text_sha256": "77832e47a13bda3f7c3a318fbe9a2a061cc8913efedd31294f7b1fef56e7679e",
+      "text_bytes": 45383
+    },
+    {
+      "stem": "Causal-Trees",
+      "download_url": "https://arxiv.org/pdf/1504.01132",
+      "pages": 22,
+      "pdf_sha256": "5618b7bf6a2239d6313d5babb92fa20ef9398b9e424deefa3628170d84880eba",
+      "text_sha256": "37385800df3dcb9ed42c1ae52e91ef47507c8678e374721e57eca6e2c994d84f",
+      "text_bytes": 64893
+    },
+    {
+      "stem": "Dynamic-Tool-Dependency",
+      "download_url": "https://aclanthology.org/2026.findings-acl.1680.pdf",
+      "pages": 24,
+      "pdf_sha256": "099f012ad01bd8b24154093c2bfe55ad9eabdb668ddc7ecf0c2735e01d89a833",
+      "text_sha256": "e5aabcf769a5223a3b113a4473e5910d179dbe7559a61cfb5eda195008822eba",
+      "text_bytes": 84016
+    },
+    {
+      "stem": "ECHO",
+      "download_url": "https://arxiv.org/pdf/2510.10304",
+      "pages": 15,
+      "pdf_sha256": "8a68d88f5f2d968b0bfdff08b006304177845fd797c183dc7bba552c80ba64ab",
+      "text_sha256": "7890e29c18443e490db0521f2c27337473ce0c0f122feca223e5d50258fab23c",
+      "text_bytes": 40864
+    },
+    {
+      "stem": "Failure-Makes-Agent-Stronger",
+      "download_url": "https://aclanthology.org/2026.findings-acl.618.pdf",
+      "pages": 23,
+      "pdf_sha256": "3d05f4d93e093f9eee7adfc57473ae23b60b91968f0f41015fcaafdf337c84cf",
+      "text_sha256": "3ddf1643062f4390b8dc85f6a54b5f406433b2edb9479ad79d382c5c006ea64d",
+      "text_bytes": 88151
+    },
+    {
+      "stem": "LoRA",
+      "download_url": "https://arxiv.org/pdf/2106.09685",
+      "pages": 26,
+      "pdf_sha256": "e9a0d3128767db616085dc0f4e6e455e672e89af823e8ed1282793682787395a",
+      "text_sha256": "e943e05a043d3689dd9af5b72c6c3f54925dc1b8c501f09c52a9eb5e0a6555a5",
+      "text_bytes": 84068
+    },
+    {
+      "stem": "QLoRA",
+      "download_url": "https://arxiv.org/pdf/2305.14314",
+      "pages": 26,
+      "pdf_sha256": "33a4e757c19d6ea8d3cca8958fce8fe405e290272e135c99ee66065c775d5bd1",
+      "text_sha256": "e26004588f2ab87b70cff94735dfa9f3e0b4cad551e88660a6ead5b86ff060c8",
+      "text_bytes": 88317
+    },
+    {
+      "stem": "ReAct",
+      "download_url": "https://arxiv.org/pdf/2210.03629",
+      "pages": 33,
+      "pdf_sha256": "f285b0971ae4a790e402fb93966bed3adde2cf0a04977d08b2b40d6ab0cace69",
+      "text_sha256": "dbf1ffbff05aaa39758362d59ddbb13348077ff068cbd383827ea79e3890ee83",
+      "text_bytes": 111090
+    },
+    {
+      "stem": "Reflexion",
+      "download_url": "https://arxiv.org/pdf/2303.11366",
+      "pages": 19,
+      "pdf_sha256": "6059b6f89fea9959bd3dab553fbb97756a3dfb1b15e3cbab2fbf3ab6664333bd",
+      "text_sha256": "91d0596d2e248f3ad63989d589f07cb91a74b09ed85cb8323d8f6d5cd6b170b7",
+      "text_bytes": 59975
+    },
+    {
+      "stem": "Reinforced-Agent",
+      "download_url": "https://arxiv.org/pdf/2604.27233",
+      "pages": 12,
+      "pdf_sha256": "352a4f39ae64d07722a7e63bfed3d9afad20f7529c406ee764af37d3503b40c8",
+      "text_sha256": "28dfb4a1ab19ee89779f5a30d29125e1811985069abd12d978293ce3cf78c82c",
+      "text_bytes": 45435
+    },
+    {
+      "stem": "SURE-Act-2610.24194v1",
+      "download_url": "https://arxiv.org/pdf/2610.24194v1",
+      "pages": 33,
+      "pdf_sha256": "fd7baeb96908ff14f7221bef0b78df530da3e0b6f14b80e24518be3fffb78549",
+      "text_sha256": "0afd33ec9aa3d88d14cdf9d8cbd321cc2980f9fb281ea375dd501703db91e33e",
+      "text_bytes": 92081
+    },
+    {
+      "stem": "Set-Transformer",
+      "download_url": "https://proceedings.mlr.press/v97/lee19d/lee19d.pdf",
+      "pages": 10,
+      "pdf_sha256": "965aee34a80935c775156bf96c059e74a226282cbcaee69eb6f9cf6f2603525d",
+      "text_sha256": "e858991faf9549b504c199cc4a99873f26f49df0b230f03b434b674c60c875c4",
+      "text_bytes": 41950
+    },
+    {
+      "stem": "TRACER-2610.21267v1",
+      "download_url": "https://arxiv.org/pdf/2610.21267v1",
+      "pages": 21,
+      "pdf_sha256": "cb1cb14d565c6642c251f20400c9b0d97c098b0ad82ca42753aa14298f658077",
+      "text_sha256": "3ca3cf38d14175b6b3677809bca8bf22ad4c8694212c4a5efcd72f16263380aa",
+      "text_bytes": 82289
+    },
+    {
+      "stem": "ToolACE",
+      "download_url": "https://arxiv.org/pdf/2409.00920",
+      "pages": 23,
+      "pdf_sha256": "493d43589b1e749c6ebf784d19096b151ae4dffb8303cbe4a5ea6495c946b275",
+      "text_sha256": "36bf75b071a590660e398ba2bfab606be01999913d43971db6abcb8b5f66dfa9",
+      "text_bytes": 77748
+    },
+    {
+      "stem": "ToolLLM-ToolBench",
+      "download_url": "https://arxiv.org/pdf/2307.16789",
+      "pages": 24,
+      "pdf_sha256": "295299721d67b250661fb6598bee86a2e9fe766241fdc08dd7cf389e984b4d1a",
+      "text_sha256": "8e60b17bfede4c4ab6eafd35c7e333128eeae735224845833e144b9d759dbe74",
+      "text_bytes": 84814
+    },
+    {
+      "stem": "ToolPRMBench",
+      "download_url": "https://aclanthology.org/2026.findings-acl.602.pdf",
+      "pages": 14,
+      "pdf_sha256": "4f447b943136e2b4ab5bd95ce14a958158275c03c2e2c2008fede3471595fa8b",
+      "text_sha256": "61d7dfb85b33e9da1a19bedead0a96932bc1415718b23e34f42a5b4926f208bc",
+      "text_bytes": 53097
+    },
+    {
+      "stem": "ToolRerank",
+      "download_url": "https://aclanthology.org/2024.lrec-main.1413.pdf",
+      "pages": 11,
+      "pdf_sha256": "dc1d0cf7537401d602aef27160b5f854b688bf607e51d3c0e33febccc66237d4",
+      "text_sha256": "538b9e84d4f0175ce2c4281bf0a39b86ba0527ad850c50e93d8faae0b7d88ad1",
+      "text_bytes": 42519
+    },
+    {
+      "stem": "ToolRet",
+      "download_url": "https://aclanthology.org/2025.findings-acl.1258.pdf",
+      "pages": 28,
+      "pdf_sha256": "26ce2766e8c4b72e88dfd2cf93bfe56ff758fea6fe0ec0bea34228f555311d2a",
+      "text_sha256": "b960f2b4c79e5694fc9884a11f6b61f09a15b8b2bd4e966da32b0a997faecf8d",
+      "text_bytes": 115888
+    },
+    {
+      "stem": "VoS-2610.09115v1",
+      "download_url": "https://arxiv.org/pdf/2610.09115v1",
+      "pages": 22,
+      "pdf_sha256": "1002d6fadb01db18f87321cf6ba92897d0cc6ba520cd822a8ef485fe15b65f6c",
+      "text_sha256": "5594ca30df3eaed07d4022be661e42f27697ab2324213e1e550778e5fb29889a",
+      "text_bytes": 79335
+    },
+    {
+      "stem": "When2Call",
+      "download_url": "https://aclanthology.org/2025.naacl-long.174.pdf",
+      "pages": 19,
+      "pdf_sha256": "5aeeb24a0a192f2d1e9062f04d0caf98a022d4696296b4c102cbc1eaa0c1bfa9",
+      "text_sha256": "221ef18623d8a9beddb4763ddde117602b2a36ad54e83c0cbbb4252e7b03efe6",
+      "text_bytes": 66795
+    },
+    {
+      "stem": "tau-bench",
+      "download_url": "https://arxiv.org/pdf/2406.12045",
+      "pages": 50,
+      "pdf_sha256": "0ce66a1763d698c61bb311c3c874bf593d1e9a5bfff11bb35f6f72b981f6da56",
+      "text_sha256": "672b7b0211ee50a1f194401ceff3dbff1872ac41b4b41a7abc0e70f54d78aa64",
+      "text_bytes": 130647
+    },
+    {
+      "stem": "tau2-bench",
+      "download_url": "https://arxiv.org/pdf/2506.07982",
+      "pages": 47,
+      "pdf_sha256": "0817e3fd33915326180d548caa900dcc5cba42ded27688105d8ce2f7e73aad84",
+      "text_sha256": "d53a164131abb2a47286a40c7a7c014b12fb54704a97bc62ba7b51dc2a4f7131",
+      "text_bytes": 131389
+    }
+  ],
+  "count": 29
+}

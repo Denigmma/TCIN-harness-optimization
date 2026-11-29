@@ -1,0 +1,233 @@
+{
+  "source_manifest": {
+    "upstream_commit": "f30ccf22b4e2617fab32958d4c03f5c1f2e7dfcf",
+    "original_dialogues": 214,
+    "eligible_multi_call_dialogues": 121,
+    "unique_openers": 106,
+    "frequency_support_dialogues": 26,
+    "frequency_support_states": 66,
+    "eval_dialogues": 80,
+    "eval_states": 196,
+    "no_call": 172,
+    "call": 24,
+    "distinct_observed_call_targets": 13,
+    "catalogue_size": 53,
+    "unseen_exact_candidate_names": 53,
+    "normalized_name_overlaps": {},
+    "call_states_unseen_normalized": 24,
+    "file_sha256": {
+      "catalogue.json": "d21e9d2c64a38b1ab9bf61feb3a6128b2a06e102b1130071de50a9692db11c1b",
+      "frequency-support.json": "5db2e66e78692af133a480db88f264f926d89bcd01db536e1416b75c703ebc7b",
+      "transfer.jsonl": "3f54f5b82672699e47cc905e8354b2c17fa8105c640e474cc28ca4bceb13c35b",
+      "dialogues.json": "ab7ec5b3bd3be16a4b1c54ad3941726f894d113cec4b82bda3846aac97998851"
+    }
+  },
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "base_id": "microsoft/harrier-oss-v1-270m",
+  "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+  "device": "cpu",
+  "torch_threads": 2,
+  "score_seconds": 132.05952771200003,
+  "predictions_sha256": "d29022cdc4f7b1c40915d3b2f40bd8b3bc2ebb434fd3f2c02c2461b92af408bd",
+  "methods": {
+    "tcin_marginal": {
+      "overall": {
+        "states": 196,
+        "dialogues": 80,
+        "mrr": 0.03177696271770476,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.03212700281313617
+      },
+      "call": {
+        "states": 24,
+        "dialogues": 23,
+        "mrr": 0.03639386374878598,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.036567187937541566
+      },
+      "no_call": {
+        "states": 172,
+        "dialogues": 80,
+        "mrr": 0.031132743969181798,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.03166606459773836
+      },
+      "no_call_decision": {
+        "predicted_no_call": 0,
+        "predicted_call": 196,
+        "no_call_precision": null,
+        "no_call_recall": 0.0,
+        "call_recall": 1.0
+      }
+    },
+    "tcin_policy": {
+      "overall": {
+        "states": 196,
+        "dialogues": 80,
+        "mrr": 0.03184256145098822,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.0323654233648686
+      },
+      "call": {
+        "states": 24,
+        "dialogues": 23,
+        "mrr": 0.03698761194904753,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.037122339038619646
+      },
+      "no_call": {
+        "states": 172,
+        "dialogues": 80,
+        "mrr": 0.031124647428003194,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.031907071896917494
+      },
+      "no_call_decision": {
+        "predicted_no_call": 0,
+        "predicted_call": 196,
+        "no_call_precision": null,
+        "no_call_recall": 0.0,
+        "call_recall": 1.0
+      }
+    },
+    "bm25": {
+      "overall": {
+        "states": 196,
+        "dialogues": 80,
+        "mrr": 0.0464958622641308,
+        "recall_at_1": 0.00510204081632653,
+        "recall_at_3": 0.03231292517006803,
+        "recall_at_5": 0.05357142857142857,
+        "top1": 0.00510204081632653,
+        "dialogue_macro_mrr": 0.05143894861390087
+      },
+      "call": {
+        "states": 24,
+        "dialogues": 23,
+        "mrr": 0.2216167878174457,
+        "recall_at_1": 0.041666666666666664,
+        "recall_at_3": 0.2638888888888889,
+        "recall_at_5": 0.4375,
+        "top1": 0.041666666666666664,
+        "dialogue_macro_mrr": 0.22897486761903235
+      },
+      "no_call": {
+        "states": 172,
+        "dialogues": 80,
+        "mrr": 0.022060384279947325,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.02233011357203905
+      },
+      "no_call_decision": {
+        "predicted_no_call": 0,
+        "predicted_call": 196,
+        "no_call_precision": null,
+        "no_call_recall": 0.0,
+        "call_recall": 1.0
+      }
+    },
+    "support_frequency": {
+      "overall": {
+        "states": 196,
+        "dialogues": 80,
+        "mrr": 0.8998423884481744,
+        "recall_at_1": 0.8775510204081632,
+        "recall_at_3": 0.9132653061224489,
+        "recall_at_5": 0.923469387755102,
+        "top1": 0.8775510204081632,
+        "dialogue_macro_mrr": 0.8853825188479167
+      },
+      "call": {
+        "states": 24,
+        "dialogues": 23,
+        "mrr": 0.18204617232675793,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.2916666666666667,
+        "recall_at_5": 0.375,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.18183697632951845
+      },
+      "no_call": {
+        "states": 172,
+        "dialogues": 80,
+        "mrr": 1.0,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "top1": 1,
+        "dialogue_macro_mrr": 1.0
+      },
+      "no_call_decision": {
+        "predicted_no_call": 196,
+        "predicted_call": 0,
+        "no_call_precision": 0.8775510204081632,
+        "no_call_recall": 1.0,
+        "call_recall": 0.0
+      }
+    },
+    "always_no_tool": {
+      "overall": {
+        "states": 196,
+        "dialogues": 80,
+        "mrr": 0.8858115449990241,
+        "recall_at_1": 0.8775510204081632,
+        "recall_at_3": 0.8821717366191759,
+        "recall_at_5": 0.8867924528301887,
+        "top1": 0.8775510204081632,
+        "dialogue_macro_mrr": 0.8727472755813777
+      },
+      "call": {
+        "states": 24,
+        "dialogues": 23,
+        "mrr": 0.06746095082536357,
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.03773584905660377,
+        "recall_at_5": 0.07547169811320754,
+        "top1": 0,
+        "dialogue_macro_mrr": 0.06746095082536357
+      },
+      "no_call": {
+        "states": 172,
+        "dialogues": 80,
+        "mrr": 1.0,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "top1": 1,
+        "dialogue_macro_mrr": 1.0
+      },
+      "no_call_decision": {
+        "predicted_no_call": 196,
+        "predicted_call": 0,
+        "no_call_precision": 0.8775510204081632,
+        "no_call_recall": 1.0,
+        "call_recall": 0.0
+      }
+    }
+  }
+}

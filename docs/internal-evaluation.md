@@ -95,3 +95,9 @@ PYTHONPATH="$TCIN_PROJECT_ROOT/src:$TCIN_PROJECT_ROOT" python -m tcin_model.prox
 ```
 
 Each mode writes summary.json and pairs.jsonl with observed actions, side effects, acceptance draws and final grades for both branches. The proxy consumes the structured strategy and tool, while the LLM testing harness receives the rendered template. Its results measure control of this specific simulated policy.
+
+## How much improvement was available in a single intervention?
+
+The original held-out branch data contain a silence control and five candidate messages for each of 48 states, with three shared random draws each. Silence solved 129 of 144 continuations (89.6%). Even a selector allowed to see the outcome of every candidate on the current draw could rescue just three of the 15 failed continuations (132/144, 91.7%). This 2.08 percentage-point gap is an empirical ceiling on this finite table of single interventions. It applies to these candidates, seeds, actor and timing.
+
+A second calculation chose one treatment per state using two of the three draws, then evaluated it on the held-out draw. Ties favored silence, followed by the fixed candidate order. Rotating the held-out draw yielded two rescues and zero harm, or +1.39 percentage points across 144 folds; the request-cluster interval was [0.00, 4.17] points. This diagnostic requires a resettable environment and access to alternate futures. The learned policies are assessed separately on four fresh paired draws per state. Repeated advice at later steps has a different reachable set of trajectories. [Raw diagnostic](../testing/bench/results/oracle-diagnostic.json) · [Trained policy comparisons](paired-policies.md)
