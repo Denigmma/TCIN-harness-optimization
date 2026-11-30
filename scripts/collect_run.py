@@ -76,6 +76,7 @@ if __name__ == "__main__":
             "parallel",
             "without_strategy",
             "without_diagnosis",
+            "matched_reference",
         ],
         default="full",
     )

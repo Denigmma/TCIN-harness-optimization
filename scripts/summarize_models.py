@@ -35,9 +35,19 @@ def row_from_receipt(receipt, expected_hashes):
         raise ValueError("This report compares full-corpus runs only")
     history = read(run_dir / "history.json")
     test = read(report)
+    checkpoint = run_dir / "checkpoint"
+    checkpoint_files = {
+        str(p.relative_to(checkpoint)): {
+            "bytes": p.stat().st_size,
+            "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+        }
+        for p in sorted(checkpoint.rglob("*"))
+        if p.is_file()
+    }
     stats = {
         "encoder": run["budget"]["encoder"],
-        "variant": run["variant"],
+        "variant": dest.parent.name,
+        "model_variant": run["variant"],
         "kernel": info["kernel"],
         "gpu": run["gpu"],
         "selected_epoch": read(run_dir / "selection.json")["epoch"],
@@ -45,6 +55,12 @@ def row_from_receipt(receipt, expected_hashes):
         "minutes": sum(h["seconds"] for h in history) / 60,
         "peak_gpu_gib": max(h["peak_gpu_gib"] for h in history),
         "trainable_parameters": run["trainable_parameters"],
+        "checkpoint": {
+            "directory": str(checkpoint.relative_to(ROOT)),
+            "files": checkpoint_files,
+            "base_id": run["encoder"]["model_id"],
+            "base_revision": run["encoder"]["revision"],
+        },
         "test": test,
         "proxy": {},
     }
@@ -52,6 +68,28 @@ def row_from_receipt(receipt, expected_hashes):
         files = list(run_dir.rglob(f"{mode}/summary.json"))
         if files:
             stats["proxy"][mode] = read(files[0])
+        elif stats["variant"] == "full" and stats["encoder"] in (
+            "harrier-270m",
+            "harrier-0.6b",
+        ):
+            extra = ROOT / "outputs/harrier-policy-evaluation/v1/output"
+            path = extra / stats["encoder"] / "proxy" / mode / "summary.json"
+            if path.is_file():
+                member = read(extra / "members.json")[stats["encoder"]]
+                if any(
+                    checkpoint_files[name]["sha256"]
+                    != member["artifact_sha256"]["checkpoint/" + name]
+                    for name in (
+                        "model.json",
+                        "heads.safetensors",
+                        "adapter/adapter_config.json",
+                        "adapter/adapter_model.safetensors",
+                    )
+                ):
+                    raise ValueError(
+                        "Independent replay used a different trained checkpoint"
+                    )
+                stats["proxy"][mode] = read(path)
     return stats
 
 
@@ -145,9 +183,10 @@ def main():
     ]
     for r in rows:
         t = r["test"]
+        slug, version = r["kernel"].rsplit("/", 1)
         mae = f"{t['effect_mae']:.3f}" if t["effect_mae"] is not None else "n/a"
         lines.append(
-            f"| [{r['encoder']}](https://www.kaggle.com/code/{r['kernel'].rsplit('/', 1)[0]}) "
+            f"| [{r['encoder']}](https://www.kaggle.com/code/{slug}/versions/{version}) "
             f"| {r['variant']} | {r['selected_epoch']}/{r['epochs']} | {t['strategy_accuracy']:.3f} "
             f"| {t['joint_accuracy']:.3f} | {t['tool_mrr']:.3f} | {t['tool_recall_at_3']:.3f} "
             f"| {mae} | {t['latency_p50_ms']:.1f} / {t['latency_p95_ms']:.1f} "

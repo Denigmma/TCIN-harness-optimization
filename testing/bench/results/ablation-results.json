@@ -1,0 +1,1301 @@
+{
+  "reference": "matched_reference",
+  "arms": {
+    "matched_reference": {
+      "kernel": "denismuradyan/tcin-harrier-270m-matched-reference/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m-matched-reference/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 2,
+      "validation_loss": 1.455316239644004,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "full",
+        "effect_supervised": true
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 1.25
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/full/checkpoint/model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+        "output/harrier-270m/full/checkpoint/heads.safetensors": "307d50dac07db6644392a2e2a35111bbdd6a238351f52dbae7b62f05fcebd549",
+        "output/harrier-270m/full/checkpoint/adapter/adapter_model.safetensors": "20368ce3e6660a4f0f20db05ea2823e5e9edd9909731f2b610aa7c4f9a98c12e",
+        "output/harrier-270m/full/history.json": "9c30ce250c63997bb8af163311e6a19c4b6f208cc4c5b37a0b69eb759987e268",
+        "output/harrier-270m/full/test.json": "c4581300c1db86e2394df96fbb0fdb6ceaf6ea8a759ec256ecf9ccc82baed534",
+        "output/harrier-270m/full/run.json": "9a75d72045d697ceaf61e5f88d982219bb9d8e3e6db37e94d4bb81ef1667a446",
+        "output/harrier-270m/full/learning-curves.png": "b0ff0946338038fb06caa8e8ec05624f64292adb0f6ceb9e42b0faed3b92c182"
+      },
+      "executed_notebook_sha256": "588f43a847101d2106fbb13dcc7aa8b043cadd9ff011b8bb2ccea08bd06c7802",
+      "source": {
+        "bundle_sha256": "0f3249f98982166d4aca28033838b6817f8a6c1c501e8253b034522cd0915dfd",
+        "wrapper_ast_without_variant_and_payload_sha256": "af6d5f477498a93702925f90912bae87336ff7a259000171ba38339f46603051",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "8917111e6c4aaddc2454636983f8fe0bce9c9d8ca8deab1b696973c53f2c689f",
+          "src/tcin_model/baselines.py": "ec9b1dcfde0ff4936621d84c1bccc8a20cd56044aeb42bd5e2123ed4d3af9420",
+          "src/tcin_model/catalogue.py": "e6b68df87627cdd83207ea5dc0ef9a6b4a93f31aabdb2e68b014b4487ea79f44",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/decision.py": "f9755331bc91bb7f683763f185a30968d17f7896ecb0fd9e297a393c823a81d0",
+          "src/tcin_model/encoder.py": "30854a2492a3768de6be8c936a2e0fb715bbd588fd098e4e16eac10ac6089c79",
+          "src/tcin_model/ensemble.py": "3b392c9bf08391806556b3e99640b50e5e34460e415404f055d71dc1b0eca6d3",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/kaggle_eval.py": "57d5bbed23a04361274cf74a942ff1bf1f0f1099e3ac86a3fb4143c046fd00c9",
+          "src/tcin_model/network.py": "d78d91dfe0a425d9f948ef83acb7543a43b0f27db0578b3cb3a73b8b6417b847",
+          "src/tcin_model/postevaluate.py": "d8bcccdac74209ba4277cb28932134cf7bcb7adf3ead6c955d7b5e4fe5f499aa",
+          "src/tcin_model/predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54",
+          "src/tcin_model/proxy_eval.py": "9f08b2ee09a954019bb8d5d913324193a593727e5490202263c2a0c6e49766c5",
+          "src/tcin_model/report.py": "cfd0580aef0e5f54d5f10462abb56baa54ebb5ff9ab1b09d1b130a0c5efb64b7",
+          "src/tcin_model/train.py": "61880d0f76b930f10320d40c2cc33c52e2bfde58507efd0550388c3a51a9666d",
+          "src/tcin_harness/__init__.py": "cf1bbe4596d8799d45bfd2c46b43f12d8855eb3e57e34612b5cead9e5d9744fc",
+          "src/tcin_harness/actors.py": "6af49837b7ad2bc51b1c9e9e20eccead8ea9e9f377978307539c2ebe97484487",
+          "src/tcin_harness/context.py": "4c5827093da551c28e09d09af73c782dc82005b39afde69af18bd411d3fbf65b",
+          "src/tcin_harness/documents.py": "c09f8feb0ffaf33d103b54e81ad2ec8c0fbd95f3853ce63c914ac7cc5765c673",
+          "src/tcin_harness/evidence.py": "2742ce8bc7e03deec042b445d989c424b8b14361b902521e3bb476f20f442dd5",
+          "src/tcin_harness/orchestration.py": "fb916568e62774a6630dec62e0b52e3c80df85cfdc4f84d4b0af0d646d64bcdc",
+          "src/tcin_harness/policies.py": "170d7e3b5c634935f831d67823a146aa4438d06bced05a2dcc200e8d6c894880",
+          "src/tcin_harness/runtime.py": "428b2f399e153e65201087835453866840b10ecb7b8423bd043d0ca66925ce22",
+          "src/tcin_harness/settings.py": "71c75022fa89648e6b73e6c3fa7bd491e1d5ad118c4e22f665f6081393eb999a",
+          "src/tcin_harness/world.py": "b6574798c2724cfac8dac8f90f18eb8b1e26113fd5874254b62687a59868108b",
+          "testing/bench/collect_branches.py": "0705adcde94f79b491d0c215028ea431da4e1bf46fa65de31df21ebdab472f0a",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "c869deb1dac03addcc7ed6d93ef2259fe4b76d16338c3b20edd5c65cade0e0ad"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "full",
+          "EPOCHS": 3,
+          "LIMIT": 0,
+          "MICROBATCH": 1
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "dce5cab5d63ced9946e373c08535173b65ecd1a4f0b75a36e77fff7c124ab45a"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.6626016260162602,
+        "tool_mrr": 0.8283488192024777,
+        "strategy_accuracy": 0.9796747967479674
+      },
+      "proxy": {
+        "once": {
+          "sha256": "a070d224fb3bfe1dfad7ac2074887723113f7ce168b6e4392f368ed5de80cdca",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9166666666666666,
+            "paired_delta": 0.015625,
+            "wins": 4,
+            "losses": 1,
+            "ties": 187,
+            "paired_cluster_ci95": [
+              0.0,
+              0.036458333333333336
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.4947916666666665,
+            "hints_emitted": 148,
+            "next_actions_changed_by_hints": 54,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "cf067f724b2112a525c5cc8fd76ec8fd2f2295a8937146496ff1f1017451364c",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9583333333333334,
+            "paired_delta": 0.057291666666666664,
+            "wins": 15,
+            "losses": 4,
+            "ties": 173,
+            "paired_cluster_ci95": [
+              0.020833333333333332,
+              0.09895833333333333
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.8802083333333335,
+            "hints_emitted": 712,
+            "next_actions_changed_by_hints": 242,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    },
+    "without_diagnosis": {
+      "kernel": "denismuradyan/tcin-harrier-270m-without-diagnosis/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m-without-diagnosis/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 2,
+      "validation_loss": 1.4678509067440324,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "without_diagnosis",
+        "effect_supervised": true
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 1.5
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/without_diagnosis/checkpoint/model.json": "ec803ee09b489b1e810d02cad676e41cce44e46a4a94b8d6ebbc390fa5844820",
+        "output/harrier-270m/without_diagnosis/checkpoint/heads.safetensors": "b250c154f48772869bbd6f697d85f8a6902ad4ccdf4cd3cf0d076e49af19f2ea",
+        "output/harrier-270m/without_diagnosis/checkpoint/adapter/adapter_model.safetensors": "2ac7077921547c35dee176f91426fe8039a7a5a77171da92ea5990a32d551568",
+        "output/harrier-270m/without_diagnosis/history.json": "d80dbfb6b36d220ca655c6b792be64ee68adb7c93a1c4c0c649ab4cba29348c4",
+        "output/harrier-270m/without_diagnosis/test.json": "8a0c8e4fc74df5b628cf95bf1cbece0681de9f581b4da87c1771c4202f9f48f4",
+        "output/harrier-270m/without_diagnosis/run.json": "051a5107abe344eef83dea80c4401a94f97275e14015522cbad20f6e611be73f",
+        "output/harrier-270m/without_diagnosis/learning-curves.png": "e510bfac3004d56332d900b1b6c8cb2b1216142a5f02cc4164d0ba78778fffdc"
+      },
+      "executed_notebook_sha256": "bd4750acdd1f56c7dbcb4944284f56bc3e685c25e3ce70cb938f6988f6fadcbc",
+      "source": {
+        "bundle_sha256": "0f3249f98982166d4aca28033838b6817f8a6c1c501e8253b034522cd0915dfd",
+        "wrapper_ast_without_variant_and_payload_sha256": "af6d5f477498a93702925f90912bae87336ff7a259000171ba38339f46603051",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "8917111e6c4aaddc2454636983f8fe0bce9c9d8ca8deab1b696973c53f2c689f",
+          "src/tcin_model/baselines.py": "ec9b1dcfde0ff4936621d84c1bccc8a20cd56044aeb42bd5e2123ed4d3af9420",
+          "src/tcin_model/catalogue.py": "e6b68df87627cdd83207ea5dc0ef9a6b4a93f31aabdb2e68b014b4487ea79f44",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/decision.py": "f9755331bc91bb7f683763f185a30968d17f7896ecb0fd9e297a393c823a81d0",
+          "src/tcin_model/encoder.py": "30854a2492a3768de6be8c936a2e0fb715bbd588fd098e4e16eac10ac6089c79",
+          "src/tcin_model/ensemble.py": "3b392c9bf08391806556b3e99640b50e5e34460e415404f055d71dc1b0eca6d3",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/kaggle_eval.py": "57d5bbed23a04361274cf74a942ff1bf1f0f1099e3ac86a3fb4143c046fd00c9",
+          "src/tcin_model/network.py": "d78d91dfe0a425d9f948ef83acb7543a43b0f27db0578b3cb3a73b8b6417b847",
+          "src/tcin_model/postevaluate.py": "d8bcccdac74209ba4277cb28932134cf7bcb7adf3ead6c955d7b5e4fe5f499aa",
+          "src/tcin_model/predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54",
+          "src/tcin_model/proxy_eval.py": "9f08b2ee09a954019bb8d5d913324193a593727e5490202263c2a0c6e49766c5",
+          "src/tcin_model/report.py": "cfd0580aef0e5f54d5f10462abb56baa54ebb5ff9ab1b09d1b130a0c5efb64b7",
+          "src/tcin_model/train.py": "61880d0f76b930f10320d40c2cc33c52e2bfde58507efd0550388c3a51a9666d",
+          "src/tcin_harness/__init__.py": "cf1bbe4596d8799d45bfd2c46b43f12d8855eb3e57e34612b5cead9e5d9744fc",
+          "src/tcin_harness/actors.py": "6af49837b7ad2bc51b1c9e9e20eccead8ea9e9f377978307539c2ebe97484487",
+          "src/tcin_harness/context.py": "4c5827093da551c28e09d09af73c782dc82005b39afde69af18bd411d3fbf65b",
+          "src/tcin_harness/documents.py": "c09f8feb0ffaf33d103b54e81ad2ec8c0fbd95f3853ce63c914ac7cc5765c673",
+          "src/tcin_harness/evidence.py": "2742ce8bc7e03deec042b445d989c424b8b14361b902521e3bb476f20f442dd5",
+          "src/tcin_harness/orchestration.py": "fb916568e62774a6630dec62e0b52e3c80df85cfdc4f84d4b0af0d646d64bcdc",
+          "src/tcin_harness/policies.py": "170d7e3b5c634935f831d67823a146aa4438d06bced05a2dcc200e8d6c894880",
+          "src/tcin_harness/runtime.py": "428b2f399e153e65201087835453866840b10ecb7b8423bd043d0ca66925ce22",
+          "src/tcin_harness/settings.py": "71c75022fa89648e6b73e6c3fa7bd491e1d5ad118c4e22f665f6081393eb999a",
+          "src/tcin_harness/world.py": "b6574798c2724cfac8dac8f90f18eb8b1e26113fd5874254b62687a59868108b",
+          "testing/bench/collect_branches.py": "0705adcde94f79b491d0c215028ea431da4e1bf46fa65de31df21ebdab472f0a",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "c869deb1dac03addcc7ed6d93ef2259fe4b76d16338c3b20edd5c65cade0e0ad"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "without_diagnosis",
+          "EPOCHS": 3,
+          "LIMIT": 0,
+          "MICROBATCH": 1
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "f3ae98eda973980c676a7e96a12b2cb98aea2eb65d08567f321077875ea7451f"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.6544715447154471,
+        "tool_mrr": 0.8263162988772744,
+        "strategy_accuracy": 0.9735772357723578
+      },
+      "proxy": {
+        "once": {
+          "sha256": "4ccee07fd7555e471120862a578f2869c6b834bb7b51ada464b6189e01f949f7",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9166666666666666,
+            "paired_delta": 0.015625,
+            "wins": 4,
+            "losses": 1,
+            "ties": 187,
+            "paired_cluster_ci95": [
+              0.0,
+              0.036458333333333336
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.5364583333333335,
+            "hints_emitted": 164,
+            "next_actions_changed_by_hints": 62,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "8e976872734c7510a2de2d9fc30afdfc93750fbc9eb14d28e929a67ebb29467c",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.96875,
+            "paired_delta": 0.06770833333333333,
+            "wins": 16,
+            "losses": 3,
+            "ties": 173,
+            "paired_cluster_ci95": [
+              0.026041666666666668,
+              0.11458333333333333
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.9270833333333335,
+            "hints_emitted": 815,
+            "next_actions_changed_by_hints": 264,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    },
+    "without_strategy": {
+      "kernel": "denismuradyan/tcin-harrier-270m-without-strategy/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m-without-strategy/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 3,
+      "validation_loss": 1.4660840643590074,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "without_strategy",
+        "effect_supervised": true
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 2.0
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/without_strategy/checkpoint/model.json": "1c7dabfd01f1dfced58bce122df6144cec6d192d029c9dff1f76731f7796c768",
+        "output/harrier-270m/without_strategy/checkpoint/heads.safetensors": "4dcb30de1ae5431440df8e89720107589bb39d4cb487d91114309df3ee8b6d5e",
+        "output/harrier-270m/without_strategy/checkpoint/adapter/adapter_model.safetensors": "5fd7212a24e690038ccf8fc766fe95d958f4989051b9d4cc75da0aeea4c4a62b",
+        "output/harrier-270m/without_strategy/history.json": "1ac5a03e147b0b86cdb42f8d154cb3e5437c70996621c1ddded41996993837b1",
+        "output/harrier-270m/without_strategy/test.json": "bb829ad644d1441b233227fa231e2d0e1c902432ee04c18ee7493c771ddbe2f2",
+        "output/harrier-270m/without_strategy/run.json": "adc27ca555914207d0c1e4e86bf4deb106b49e0f3bd5e09aa22ee1b0653c027a",
+        "output/harrier-270m/without_strategy/learning-curves.png": "d30abe05985db222d2b2c940b0478207110403bc09883bfb7d9c45627906bfcb"
+      },
+      "executed_notebook_sha256": "515897c498fb9aeafae1ec65182348745874cc43142f8857a5253d3c53ea2d2b",
+      "source": {
+        "bundle_sha256": "0f3249f98982166d4aca28033838b6817f8a6c1c501e8253b034522cd0915dfd",
+        "wrapper_ast_without_variant_and_payload_sha256": "af6d5f477498a93702925f90912bae87336ff7a259000171ba38339f46603051",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "8917111e6c4aaddc2454636983f8fe0bce9c9d8ca8deab1b696973c53f2c689f",
+          "src/tcin_model/baselines.py": "ec9b1dcfde0ff4936621d84c1bccc8a20cd56044aeb42bd5e2123ed4d3af9420",
+          "src/tcin_model/catalogue.py": "e6b68df87627cdd83207ea5dc0ef9a6b4a93f31aabdb2e68b014b4487ea79f44",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/decision.py": "f9755331bc91bb7f683763f185a30968d17f7896ecb0fd9e297a393c823a81d0",
+          "src/tcin_model/encoder.py": "30854a2492a3768de6be8c936a2e0fb715bbd588fd098e4e16eac10ac6089c79",
+          "src/tcin_model/ensemble.py": "3b392c9bf08391806556b3e99640b50e5e34460e415404f055d71dc1b0eca6d3",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/kaggle_eval.py": "57d5bbed23a04361274cf74a942ff1bf1f0f1099e3ac86a3fb4143c046fd00c9",
+          "src/tcin_model/network.py": "d78d91dfe0a425d9f948ef83acb7543a43b0f27db0578b3cb3a73b8b6417b847",
+          "src/tcin_model/postevaluate.py": "d8bcccdac74209ba4277cb28932134cf7bcb7adf3ead6c955d7b5e4fe5f499aa",
+          "src/tcin_model/predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54",
+          "src/tcin_model/proxy_eval.py": "9f08b2ee09a954019bb8d5d913324193a593727e5490202263c2a0c6e49766c5",
+          "src/tcin_model/report.py": "cfd0580aef0e5f54d5f10462abb56baa54ebb5ff9ab1b09d1b130a0c5efb64b7",
+          "src/tcin_model/train.py": "61880d0f76b930f10320d40c2cc33c52e2bfde58507efd0550388c3a51a9666d",
+          "src/tcin_harness/__init__.py": "cf1bbe4596d8799d45bfd2c46b43f12d8855eb3e57e34612b5cead9e5d9744fc",
+          "src/tcin_harness/actors.py": "6af49837b7ad2bc51b1c9e9e20eccead8ea9e9f377978307539c2ebe97484487",
+          "src/tcin_harness/context.py": "4c5827093da551c28e09d09af73c782dc82005b39afde69af18bd411d3fbf65b",
+          "src/tcin_harness/documents.py": "c09f8feb0ffaf33d103b54e81ad2ec8c0fbd95f3853ce63c914ac7cc5765c673",
+          "src/tcin_harness/evidence.py": "2742ce8bc7e03deec042b445d989c424b8b14361b902521e3bb476f20f442dd5",
+          "src/tcin_harness/orchestration.py": "fb916568e62774a6630dec62e0b52e3c80df85cfdc4f84d4b0af0d646d64bcdc",
+          "src/tcin_harness/policies.py": "170d7e3b5c634935f831d67823a146aa4438d06bced05a2dcc200e8d6c894880",
+          "src/tcin_harness/runtime.py": "428b2f399e153e65201087835453866840b10ecb7b8423bd043d0ca66925ce22",
+          "src/tcin_harness/settings.py": "71c75022fa89648e6b73e6c3fa7bd491e1d5ad118c4e22f665f6081393eb999a",
+          "src/tcin_harness/world.py": "b6574798c2724cfac8dac8f90f18eb8b1e26113fd5874254b62687a59868108b",
+          "testing/bench/collect_branches.py": "0705adcde94f79b491d0c215028ea431da4e1bf46fa65de31df21ebdab472f0a",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "c869deb1dac03addcc7ed6d93ef2259fe4b76d16338c3b20edd5c65cade0e0ad"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "without_strategy",
+          "EPOCHS": 3,
+          "LIMIT": 0,
+          "MICROBATCH": 1
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "925b8b89891a20634a4fb72ae94a36e0f413964a3fbda4dd2e3110a969e114ff"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.8455284552845529,
+        "tool_mrr": 0.9178184281842817,
+        "strategy_accuracy": 0.9796747967479674
+      },
+      "proxy": {
+        "once": {
+          "sha256": "7c82b0b202a3eaf5622464da4ee367b8bc44f791de69e2badbbbfe45295ab4e7",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9114583333333334,
+            "paired_delta": 0.010416666666666666,
+            "wins": 2,
+            "losses": 0,
+            "ties": 190,
+            "paired_cluster_ci95": [
+              0.0,
+              0.03125
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.4114583333333335,
+            "hints_emitted": 148,
+            "next_actions_changed_by_hints": 31,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "b3e73ea7552811ab1130bea648d3d61b13f4640a7a2daf6f50cc8f27db26c8dd",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9791666666666666,
+            "paired_delta": 0.078125,
+            "wins": 15,
+            "losses": 0,
+            "ties": 177,
+            "paired_cluster_ci95": [
+              0.020833333333333332,
+              0.15104166666666666
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.734375,
+            "hints_emitted": 779,
+            "next_actions_changed_by_hints": 198,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    },
+    "parallel": {
+      "kernel": "denismuradyan/tcin-harrier-270m-parallel/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m-parallel/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 2,
+      "validation_loss": 1.3383083736281032,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "parallel",
+        "effect_supervised": true
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 1.5
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/parallel/checkpoint/model.json": "c4437b5d007eea6d97788e2ea0b5fc31abc1c311ccfce0bfdf8df304e2c2b33c",
+        "output/harrier-270m/parallel/checkpoint/heads.safetensors": "9dc9ece5ad735127e5fd5485c04d40a95eab764df3622c30400fbad463b5df85",
+        "output/harrier-270m/parallel/checkpoint/adapter/adapter_model.safetensors": "b76b729b8cbf4b78a1a97885d148dc58682aab24638450455ecc639ee047874e",
+        "output/harrier-270m/parallel/history.json": "92c088352d0b0a0b0a81e57f076faf7b5bdf9ea62ca99a71e7e5637610ca2d48",
+        "output/harrier-270m/parallel/test.json": "bdcd7a08a9eb76e911b34daf80491d97118a8045908f624172f84bd7390f0b2c",
+        "output/harrier-270m/parallel/run.json": "25098ec82ca3baf1af7dcec8a4b3c5aa414f5e7d4a51ed55c54d99c4ba64a434",
+        "output/harrier-270m/parallel/learning-curves.png": "a6c72d760b333fd548e9b4ddbd1369e13b347c140f84a4d5d92102c463ab809e"
+      },
+      "executed_notebook_sha256": "6f86429d423106b15c97c9c2bc866fefd9037e60ed8e3bd2b008af7dd20e4df7",
+      "source": {
+        "bundle_sha256": "0f3249f98982166d4aca28033838b6817f8a6c1c501e8253b034522cd0915dfd",
+        "wrapper_ast_without_variant_and_payload_sha256": "af6d5f477498a93702925f90912bae87336ff7a259000171ba38339f46603051",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "8917111e6c4aaddc2454636983f8fe0bce9c9d8ca8deab1b696973c53f2c689f",
+          "src/tcin_model/baselines.py": "ec9b1dcfde0ff4936621d84c1bccc8a20cd56044aeb42bd5e2123ed4d3af9420",
+          "src/tcin_model/catalogue.py": "e6b68df87627cdd83207ea5dc0ef9a6b4a93f31aabdb2e68b014b4487ea79f44",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/decision.py": "f9755331bc91bb7f683763f185a30968d17f7896ecb0fd9e297a393c823a81d0",
+          "src/tcin_model/encoder.py": "30854a2492a3768de6be8c936a2e0fb715bbd588fd098e4e16eac10ac6089c79",
+          "src/tcin_model/ensemble.py": "3b392c9bf08391806556b3e99640b50e5e34460e415404f055d71dc1b0eca6d3",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/kaggle_eval.py": "57d5bbed23a04361274cf74a942ff1bf1f0f1099e3ac86a3fb4143c046fd00c9",
+          "src/tcin_model/network.py": "d78d91dfe0a425d9f948ef83acb7543a43b0f27db0578b3cb3a73b8b6417b847",
+          "src/tcin_model/postevaluate.py": "d8bcccdac74209ba4277cb28932134cf7bcb7adf3ead6c955d7b5e4fe5f499aa",
+          "src/tcin_model/predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54",
+          "src/tcin_model/proxy_eval.py": "9f08b2ee09a954019bb8d5d913324193a593727e5490202263c2a0c6e49766c5",
+          "src/tcin_model/report.py": "cfd0580aef0e5f54d5f10462abb56baa54ebb5ff9ab1b09d1b130a0c5efb64b7",
+          "src/tcin_model/train.py": "61880d0f76b930f10320d40c2cc33c52e2bfde58507efd0550388c3a51a9666d",
+          "src/tcin_harness/__init__.py": "cf1bbe4596d8799d45bfd2c46b43f12d8855eb3e57e34612b5cead9e5d9744fc",
+          "src/tcin_harness/actors.py": "6af49837b7ad2bc51b1c9e9e20eccead8ea9e9f377978307539c2ebe97484487",
+          "src/tcin_harness/context.py": "4c5827093da551c28e09d09af73c782dc82005b39afde69af18bd411d3fbf65b",
+          "src/tcin_harness/documents.py": "c09f8feb0ffaf33d103b54e81ad2ec8c0fbd95f3853ce63c914ac7cc5765c673",
+          "src/tcin_harness/evidence.py": "2742ce8bc7e03deec042b445d989c424b8b14361b902521e3bb476f20f442dd5",
+          "src/tcin_harness/orchestration.py": "fb916568e62774a6630dec62e0b52e3c80df85cfdc4f84d4b0af0d646d64bcdc",
+          "src/tcin_harness/policies.py": "170d7e3b5c634935f831d67823a146aa4438d06bced05a2dcc200e8d6c894880",
+          "src/tcin_harness/runtime.py": "428b2f399e153e65201087835453866840b10ecb7b8423bd043d0ca66925ce22",
+          "src/tcin_harness/settings.py": "71c75022fa89648e6b73e6c3fa7bd491e1d5ad118c4e22f665f6081393eb999a",
+          "src/tcin_harness/world.py": "b6574798c2724cfac8dac8f90f18eb8b1e26113fd5874254b62687a59868108b",
+          "testing/bench/collect_branches.py": "0705adcde94f79b491d0c215028ea431da4e1bf46fa65de31df21ebdab472f0a",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "c869deb1dac03addcc7ed6d93ef2259fe4b76d16338c3b20edd5c65cade0e0ad"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "parallel",
+          "EPOCHS": 3,
+          "LIMIT": 0,
+          "MICROBATCH": 1
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "24342865f34847269b00806d905b1159100e84f3fcf2767321a4754e79e895c4"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.6686991869918699,
+        "tool_mrr": 0.834180216802168,
+        "strategy_accuracy": 0.9796747967479674
+      },
+      "proxy": {
+        "once": {
+          "sha256": "9173442ecb95fa2f4f59ac209384cdeaded0aea1646789dbd1b2563bfb6334e2",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9166666666666666,
+            "paired_delta": 0.015625,
+            "wins": 4,
+            "losses": 1,
+            "ties": 187,
+            "paired_cluster_ci95": [
+              0.0,
+              0.036458333333333336
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.5260416666666665,
+            "hints_emitted": 192,
+            "next_actions_changed_by_hints": 60,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "9e3ddbd6e208eaa91946cce29a2246d20baaa4d81a0c1bc3698688ebffeb7214",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9739583333333334,
+            "paired_delta": 0.07291666666666667,
+            "wins": 16,
+            "losses": 2,
+            "ties": 174,
+            "paired_cluster_ci95": [
+              0.020833333333333332,
+              0.13541666666666666
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.984375,
+            "hints_emitted": 957,
+            "next_actions_changed_by_hints": 295,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    },
+    "without_cf": {
+      "kernel": "denismuradyan/tcin-harrier-270m-without-cf/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m-without-cf/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 2,
+      "validation_loss": 1.2285439579788109,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "without_cf",
+        "effect_supervised": false
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 1.5
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/without_cf/checkpoint/model.json": "2dc873ff29f906255c5d568e030fb27b5242bef4c609fe814685b3f77b15276a",
+        "output/harrier-270m/without_cf/checkpoint/heads.safetensors": "759f2de7f1b4e3ac5571ae502474855e09379fe4ac434f049073d886cf305ea0",
+        "output/harrier-270m/without_cf/checkpoint/adapter/adapter_model.safetensors": "12eb43215198410026a79adb3204159bfb70902cc05b59a1326c63fff64249ca",
+        "output/harrier-270m/without_cf/history.json": "6fcfc8339662339b56abfd30d7310cc667d0270816e51b55defcb37c89869469",
+        "output/harrier-270m/without_cf/test.json": "a38eabde5aa19dbc3b67074fdb4b70bc1f63ca1121772aeddff97de488d4efe7",
+        "output/harrier-270m/without_cf/run.json": "a8768775a107ac7e7c6029ba31ebba1345f7ddfd838edb6464768ebc22114544",
+        "output/harrier-270m/without_cf/learning-curves.png": "397218f161b61b2a13cc8cda3a395ec2eea9b4e8604fd12908935ed0c740fbc6"
+      },
+      "executed_notebook_sha256": "4cb4b741b6ed393af417da901ddf3aa374d31ff2aa602e719975e35b2afac02a",
+      "source": {
+        "bundle_sha256": "0f3249f98982166d4aca28033838b6817f8a6c1c501e8253b034522cd0915dfd",
+        "wrapper_ast_without_variant_and_payload_sha256": "af6d5f477498a93702925f90912bae87336ff7a259000171ba38339f46603051",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "8917111e6c4aaddc2454636983f8fe0bce9c9d8ca8deab1b696973c53f2c689f",
+          "src/tcin_model/baselines.py": "ec9b1dcfde0ff4936621d84c1bccc8a20cd56044aeb42bd5e2123ed4d3af9420",
+          "src/tcin_model/catalogue.py": "e6b68df87627cdd83207ea5dc0ef9a6b4a93f31aabdb2e68b014b4487ea79f44",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/decision.py": "f9755331bc91bb7f683763f185a30968d17f7896ecb0fd9e297a393c823a81d0",
+          "src/tcin_model/encoder.py": "30854a2492a3768de6be8c936a2e0fb715bbd588fd098e4e16eac10ac6089c79",
+          "src/tcin_model/ensemble.py": "3b392c9bf08391806556b3e99640b50e5e34460e415404f055d71dc1b0eca6d3",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/kaggle_eval.py": "57d5bbed23a04361274cf74a942ff1bf1f0f1099e3ac86a3fb4143c046fd00c9",
+          "src/tcin_model/network.py": "d78d91dfe0a425d9f948ef83acb7543a43b0f27db0578b3cb3a73b8b6417b847",
+          "src/tcin_model/postevaluate.py": "d8bcccdac74209ba4277cb28932134cf7bcb7adf3ead6c955d7b5e4fe5f499aa",
+          "src/tcin_model/predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54",
+          "src/tcin_model/proxy_eval.py": "9f08b2ee09a954019bb8d5d913324193a593727e5490202263c2a0c6e49766c5",
+          "src/tcin_model/report.py": "cfd0580aef0e5f54d5f10462abb56baa54ebb5ff9ab1b09d1b130a0c5efb64b7",
+          "src/tcin_model/train.py": "61880d0f76b930f10320d40c2cc33c52e2bfde58507efd0550388c3a51a9666d",
+          "src/tcin_harness/__init__.py": "cf1bbe4596d8799d45bfd2c46b43f12d8855eb3e57e34612b5cead9e5d9744fc",
+          "src/tcin_harness/actors.py": "6af49837b7ad2bc51b1c9e9e20eccead8ea9e9f377978307539c2ebe97484487",
+          "src/tcin_harness/context.py": "4c5827093da551c28e09d09af73c782dc82005b39afde69af18bd411d3fbf65b",
+          "src/tcin_harness/documents.py": "c09f8feb0ffaf33d103b54e81ad2ec8c0fbd95f3853ce63c914ac7cc5765c673",
+          "src/tcin_harness/evidence.py": "2742ce8bc7e03deec042b445d989c424b8b14361b902521e3bb476f20f442dd5",
+          "src/tcin_harness/orchestration.py": "fb916568e62774a6630dec62e0b52e3c80df85cfdc4f84d4b0af0d646d64bcdc",
+          "src/tcin_harness/policies.py": "170d7e3b5c634935f831d67823a146aa4438d06bced05a2dcc200e8d6c894880",
+          "src/tcin_harness/runtime.py": "428b2f399e153e65201087835453866840b10ecb7b8423bd043d0ca66925ce22",
+          "src/tcin_harness/settings.py": "71c75022fa89648e6b73e6c3fa7bd491e1d5ad118c4e22f665f6081393eb999a",
+          "src/tcin_harness/world.py": "b6574798c2724cfac8dac8f90f18eb8b1e26113fd5874254b62687a59868108b",
+          "testing/bench/collect_branches.py": "0705adcde94f79b491d0c215028ea431da4e1bf46fa65de31df21ebdab472f0a",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "c869deb1dac03addcc7ed6d93ef2259fe4b76d16338c3b20edd5c65cade0e0ad"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "without_cf",
+          "EPOCHS": 3,
+          "LIMIT": 0,
+          "MICROBATCH": 1
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "7d554bfd70a1a5d908d47b71fcb777b8449c11710d00eb47e66dd5a242bef5e6"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.6626016260162602,
+        "tool_mrr": 0.8323170731707317,
+        "strategy_accuracy": 0.9796747967479674
+      },
+      "proxy": {
+        "once": {
+          "sha256": "580c463d99313c768d9151fd2879b061d1e4093d56117351eff9022d020000d5",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9166666666666666,
+            "paired_delta": 0.015625,
+            "wins": 4,
+            "losses": 1,
+            "ties": 187,
+            "paired_cluster_ci95": [
+              0.0,
+              0.036458333333333336
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.5,
+            "hints_emitted": 192,
+            "next_actions_changed_by_hints": 55,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "fda2a4c3371d6bbe3002d5d7364718aaee3e772f060b8daa85984ba9b369a1ff",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9739583333333334,
+            "paired_delta": 0.07291666666666667,
+            "wins": 16,
+            "losses": 2,
+            "ties": 174,
+            "paired_cluster_ci95": [
+              0.020833333333333332,
+              0.13541666666666666
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 4.09375,
+            "hints_emitted": 978,
+            "next_actions_changed_by_hints": 310,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    },
+    "full": {
+      "kernel": "denismuradyan/tcin-harrier-270m/1",
+      "kernel_url": "https://www.kaggle.com/code/denismuradyan/tcin-harrier-270m/versions/1",
+      "schedule": {
+        "encoder": "harrier-270m",
+        "epochs": 3,
+        "accumulate": 8,
+        "seed": 42,
+        "limit": 0,
+        "head_lr": 0.001,
+        "adapter_lr": 5e-05,
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "nominal_microbatch": 1,
+        "active_microbatch_by_epoch": [
+          1,
+          1,
+          1
+        ],
+        "microbatch_reductions": []
+      },
+      "epoch_selected": 2,
+      "validation_loss": 1.4514428564529542,
+      "runtime": {
+        "python": "3.13.16",
+        "torch": "2.11.0+cu130",
+        "versions": {
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "peft": "0.17.1",
+          "safetensors": "0.8.0"
+        },
+        "gpu": "Tesla T4"
+      },
+      "encoder": {
+        "model_id": "microsoft/harrier-oss-v1-270m",
+        "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+        "quantized": false,
+        "parameters_b": 0.268,
+        "license": "MIT",
+        "context_tokens": 384,
+        "tool_tokens": 128,
+        "width": 128,
+        "cache_size": 8192,
+        "variant": "full",
+        "effect_supervised": true
+      },
+      "temperatures": {
+        "strategy": 2.0,
+        "tools": 1.25
+      },
+      "data_sha256": {
+        "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+        "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+      },
+      "split_counts": {
+        "train": 1704,
+        "validation": 92,
+        "test": 492
+      },
+      "weights_and_artifacts_sha256": {
+        "output/harrier-270m/full/checkpoint/model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+        "output/harrier-270m/full/checkpoint/heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+        "output/harrier-270m/full/checkpoint/adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff",
+        "output/harrier-270m/full/history.json": "40ce3fc86b9d977bcf16c3a38d0dc9f64537f93908a4fbb6fd2c21a85410493a",
+        "output/harrier-270m/full/test.json": "c12d3704a83860e2425b0ec6f668ceec6dd407a4c6296f787c482ae8a70f444f",
+        "output/harrier-270m/full/run.json": "3b5330c7d2581d9fb30dfb54c84cfdfd43a1d0eed6b4acf42b03221b536df9a9",
+        "output/harrier-270m/full/learning-curves.png": "a7bf70b3377685a99a2c0005f242598a48fcb778c7d56ecae59fc51aab7dcb74"
+      },
+      "executed_notebook_sha256": "0391e9778618379c497a202eec02eb9d71ef241cbf250ec379c27a3e63d1c04c",
+      "source": {
+        "bundle_sha256": "fb63d1a8d0f8271490e116310f7ccb7850970834bbe6f018fb257eed5c5d9be8",
+        "wrapper_ast_without_variant_and_payload_sha256": "8a5f37ce116e0608834619b190f2cc218949a90805a0893230e5de67e21dc0d5",
+        "files_sha256": {
+          "src/tcin_model/__init__.py": "c754dc97611965b7577da124ab861d7dabdca872215c01d02afe4e836bbc27ed",
+          "src/tcin_model/data.py": "e76798785dfa862c61095d8e51637e8cafa3f040816d93882c30f104c9135a92",
+          "src/tcin_model/encoder.py": "ca117359fe20e323d7672841f3e0b0a039a5d755f64beaa534ae40c5e19c10f0",
+          "src/tcin_model/evaluate.py": "61484842125b16a3128e0b44f69d79d73fc05a0d599cfdec04fc92d96eb360b7",
+          "src/tcin_model/network.py": "ced32e261841ecb431ac855f8e1da782ad4f5f9c1c7964ac4d353fbfa9b1798b",
+          "src/tcin_model/predict.py": "a267825a9e332bf7c1a0f9666d690caea5199327211a8d164f4274792ec394a2",
+          "src/tcin_model/train.py": "0a10304e097a544da740155a1cefba27b3d3f7adcdc427a4e33aee63913a0825",
+          "configs/encoders.json": "026f75fcd80359c960b48bc742e99c8980bef5b2179ce06cd5364d1d0a85775e",
+          "notebooks/train_tcin.ipynb": "3abadeda9645f61f9b7f09fd029a36e4815274ff51ee9bb9484ccd13f6e95177"
+        },
+        "settings": {
+          "TIER": "harrier-270m",
+          "VARIANT": "full",
+          "EPOCHS": 3,
+          "LIMIT": 0
+        },
+        "origin": "versioned_download",
+        "submitted_notebook_sha256": "f8acd9428d27cb141d7c65a2f871b6c2c499b3c3b24bb47620916ed3db65fdf3"
+      },
+      "test": {
+        "examples": 492,
+        "joint_accuracy": 0.6585365853658537,
+        "tool_mrr": 0.8256387921022067,
+        "strategy_accuracy": 0.9796747967479674
+      },
+      "proxy": {
+        "once": {
+          "sha256": "a070d224fb3bfe1dfad7ac2074887723113f7ce168b6e4392f368ed5de80cdca",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9166666666666666,
+            "paired_delta": 0.015625,
+            "wins": 4,
+            "losses": 1,
+            "ties": 187,
+            "paired_cluster_ci95": [
+              0.0,
+              0.036458333333333336
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.4947916666666665,
+            "hints_emitted": 148,
+            "next_actions_changed_by_hints": 54,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        },
+        "repeat": {
+          "sha256": "72bb0869dadadcaf900842967351b6f1e3eb0ba59ba6e2a2bb58202a60c512a8",
+          "data_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+          "seeds": "heldout-policy-eval-v1",
+          "metrics": {
+            "pairs": 192,
+            "states": 48,
+            "request_clusters": 8,
+            "families": 2,
+            "success_control": 0.9010416666666666,
+            "success_advised": 0.9583333333333334,
+            "paired_delta": 0.057291666666666664,
+            "wins": 15,
+            "losses": 4,
+            "ties": 173,
+            "paired_cluster_ci95": [
+              0.020833333333333332,
+              0.09895833333333333
+            ],
+            "mean_control_tool_calls": 3.3958333333333335,
+            "mean_advised_tool_calls": 3.8802083333333335,
+            "hints_emitted": 714,
+            "next_actions_changed_by_hints": 249,
+            "bootstrap_samples": 2000,
+            "bootstrap_seed": 9702
+          }
+        }
+      }
+    }
+  },
+  "reference_minus_comparator": {
+    "without_diagnosis": {
+      "once": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9166666666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.0,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 192,
+        "losses": 0,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      },
+      "repeat": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.96875,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": -0.010416666666666666,
+        "paired_cluster_ci95": [
+          -0.026041666666666668,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 190,
+        "losses": 2,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": -0.041666666666666664,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": -0.041666666666666664,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      }
+    },
+    "without_strategy": {
+      "once": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9114583333333334,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.005208333333333333,
+        "paired_cluster_ci95": [
+          0.0,
+          0.015625
+        ],
+        "wins": 2,
+        "ties": 189,
+        "losses": 1,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.041666666666666664,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      },
+      "repeat": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9791666666666666,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": -0.020833333333333332,
+        "paired_cluster_ci95": [
+          -0.06770833333333333,
+          0.010416666666666666
+        ],
+        "wins": 2,
+        "ties": 184,
+        "losses": 6,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": -0.041666666666666664,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.041666666666666664,
+          "storage-0-quote": -0.16666666666666666,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      }
+    },
+    "parallel": {
+      "once": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9166666666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.0,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 192,
+        "losses": 0,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      },
+      "repeat": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9739583333333334,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": -0.015625,
+        "paired_cluster_ci95": [
+          -0.046875,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 189,
+        "losses": 3,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": -0.125,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      }
+    },
+    "without_cf": {
+      "once": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9166666666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.0,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 192,
+        "losses": 0,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      },
+      "repeat": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9739583333333334,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": -0.015625,
+        "paired_cluster_ci95": [
+          -0.046875,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 189,
+        "losses": 3,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": -0.125,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      }
+    },
+    "full": {
+      "once": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9166666666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.0,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 192,
+        "losses": 0,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      },
+      "repeat": {
+        "pairs": 192,
+        "request_clusters": 8,
+        "success_control": 0.9583333333333334,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.0,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "ties": 192,
+        "losses": 0,
+        "request_deltas": {
+          "library-0-book": 0.0,
+          "library-0-quote": 0.0,
+          "library-0-no_match": 0.0,
+          "library-0-replace": 0.0,
+          "storage-0-book": 0.0,
+          "storage-0-quote": 0.0,
+          "storage-0-no_match": 0.0,
+          "storage-0-replace": 0.0
+        }
+      }
+    }
+  },
+  "component_changes": {
+    "matched_reference": "All diagnostic, strategy, ranking and effect paths. Trained with the same package as the four simplifications.",
+    "without_diagnosis": "Pass a zero vector in place of the predicted diagnostics to the strategy, rank and effect heads. The critic, its loss and its template output remain active.",
+    "without_strategy": "Zero the strategy embeddings used in both tool and effect scoring. All strategies then have identical tool rankings and effect rows for a given state. The strategy classifier and its supervised loss remain active.",
+    "parallel": "Zero both the diagnostic input to the downstream heads and the strategy embeddings for ranking and effect estimation. The supervised heads and shared state representation still train together.",
+    "without_cf": "Drop both the pairwise intervention preference loss and the measured-effect regression loss. Mark the effect head as unsupervised and always send the selected strategy and tool. Training and sending behavior both change.",
+    "full": "Historical full model, trained using an earlier source package. Its comparison measures run and implementation sensitivity."
+  }
+}

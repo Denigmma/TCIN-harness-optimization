@@ -20,6 +20,8 @@ Across the four full advisors, joint strategy/tool accuracy on 492 held-out stat
 
 External tool rankings depended on the dataset. On 24 observed API-Bank calls the frozen 270M encoder reached MRR 0.523 against 0.036 for the learned ranker. On 35 ToolACE follow-up calls the same comparison gave 0.484 and 0.589. The learned model's ability to accept arbitrary tool schemas is distinct from its accuracy on those schemas. Live OpenRouter outcomes and volunteer preferences are reserved for the separately enabled study. [API-Bank comparison](docs/dense-baseline.md) · [ToolACE comparison](docs/toolace-transfer.md)
 
+The controlled 270M ablations do not establish higher task success from every architectural connection. Removing the strategy embedding from the tool and effect heads increased joint accuracy from 66.3% to 84.6% on the internal split. It solved 188/192 proxy continuations versus 184/192 with the matched full model. The request-cluster interval for the paired success difference includes zero. [Ablation results and training provenance](docs/ablation-results.md)
+
 ## Layout
 
 | Path | Contents |
@@ -74,6 +76,19 @@ python scripts/collect_run.py harrier-270m 1
 ```
 
 The same procedure accepts harrier-0.6b, qwen3-4b and qwen3-8b. Training uses fixed family-level splits, validation selection and post-selection test evaluation. The kernel streams training events and writes an executed notebook, calibration, losses, plots, measured timings, memory and checkpoint files to Kaggle output. The local collector verifies their presence and writes hashes before registering a completed run. [Implementation and measured results](reasoning-stages-of-implementation.md)
+
+## Restore the trained checkpoints
+
+With the Kaggle credentials configured, these commands download the selected adapters, heads, evaluation results and executed notebooks from version 1. Their base weights can be fetched once for offline use. The machine-readable [checkpoint index](testing/bench/results/trained-summary.json) records each relative directory, file hash and base revision.
+
+```sh
+for tier in harrier-270m harrier-0.6b qwen3-4b qwen3-8b
+do
+    python scripts/collect_run.py "$tier" 1
+done
+python scripts/collect_run.py harrier-270m 1 --variant without_strategy
+python scripts/fetch_backbones.py
+```
 
 ## License
 

@@ -2,6 +2,7 @@
   {
     "encoder": "harrier-270m",
     "variant": "full",
+    "model_variant": "full",
     "kernel": "denismuradyan/tcin-harrier-270m/1",
     "gpu": "Tesla T4",
     "selected_epoch": 2,
@@ -9,6 +10,33 @@
     "minutes": 12.65913084455,
     "peak_gpu_gib": 0.879185676574707,
     "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/full/v1/output/harrier-270m/full/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "20cfaf03475aaed10c715d0aa3be381b84d05761811b6b3b90151253387244ed"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5"
+        },
+        "model.json": {
+          "bytes": 429,
+          "sha256": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
     "test": {
       "loss": 1.1167118833476026,
       "strategy_accuracy": 0.9796747967479674,
@@ -41,11 +69,928 @@
       "latency_p50_ms": 61.46961212158203,
       "latency_p95_ms": 66.4732666015625
     },
-    "proxy": {}
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4947916666666665,
+        "hints_emitted": 148,
+        "next_actions_changed_by_hints": 54,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": "harrier-270m",
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 0.0017955300003222874
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.057291666666666664,
+        "wins": 15,
+        "losses": 4,
+        "ties": 173,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.09895833333333333
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.8802083333333335,
+        "hints_emitted": 714,
+        "next_actions_changed_by_hints": 249,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": "harrier-270m",
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 321,
+        "advisor_cache_hits": 616,
+        "novel_context_inference_seconds": 16.123330416999522
+      }
+    }
+  },
+  {
+    "encoder": "harrier-270m",
+    "variant": "matched_reference",
+    "model_variant": "full",
+    "kernel": "denismuradyan/tcin-harrier-270m-matched-reference/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 2,
+    "epochs": 3,
+    "minutes": 11.161722643749995,
+    "peak_gpu_gib": 0.8791861534118652,
+    "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/matched_reference/v1/output/harrier-270m/full/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "e7fab888bae349b8e63047a354bd90934c93f16f161317c7428cf98bf6448225"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "20368ce3e6660a4f0f20db05ea2823e5e9edd9909731f2b610aa7c4f9a98c12e"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "307d50dac07db6644392a2e2a35111bbdd6a238351f52dbae7b62f05fcebd549"
+        },
+        "model.json": {
+          "bytes": 429,
+          "sha256": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
+    "test": {
+      "loss": 1.2193588912941333,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.1353235307709897,
+      "tool_nll": 0.6410513170269885,
+      "tool_recall_at_3": 0.9749322493224932,
+      "tool_mrr": 0.8283488192024777,
+      "tool_ndcg_at_3": 0.8570368901144518,
+      "joint_accuracy": 0.6626016260162602,
+      "strategy_ece": 0.051711055684865004,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.12072366261317156,
+      "supported_policy_states": 48,
+      "supported_policy_advice": 37,
+      "supported_policy_gain": 0.020833333333333332,
+      "examples": 492,
+      "aspect_mae": [
+        0.019431622698903084,
+        0.03453213348984718,
+        0.03268210589885712,
+        0.023990865796804428
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9880952380952381,
+      "latency_p50_ms": 47.54438400268555,
+      "latency_p95_ms": 49.91311264038086
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4947916666666665,
+        "hints_emitted": 148,
+        "next_actions_changed_by_hints": 54,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.25
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 2.7045154009999806
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.057291666666666664,
+        "wins": 15,
+        "losses": 4,
+        "ties": 173,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.09895833333333333
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.8802083333333335,
+        "hints_emitted": 712,
+        "next_actions_changed_by_hints": 242,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.25
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 315,
+        "advisor_cache_hits": 622,
+        "novel_context_inference_seconds": 14.483004510998171
+      }
+    }
+  },
+  {
+    "encoder": "harrier-270m",
+    "variant": "parallel",
+    "model_variant": "parallel",
+    "kernel": "denismuradyan/tcin-harrier-270m-parallel/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 2,
+    "epochs": 3,
+    "minutes": 10.130609882349999,
+    "peak_gpu_gib": 0.8791804313659668,
+    "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/parallel/v1/output/harrier-270m/parallel/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "e7fab888bae349b8e63047a354bd90934c93f16f161317c7428cf98bf6448225"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "b76b729b8cbf4b78a1a97885d148dc58682aab24638450455ecc639ee047874e"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "9dc9ece5ad735127e5fd5485c04d40a95eab764df3622c30400fbad463b5df85"
+        },
+        "model.json": {
+          "bytes": 432,
+          "sha256": "c4437b5d007eea6d97788e2ea0b5fc31abc1c311ccfce0bfdf8df304e2c2b33c"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
+    "test": {
+      "loss": 0.9283469350387653,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.13660618407666925,
+      "tool_nll": 0.45209243911388813,
+      "tool_recall_at_3": 0.9749322493224932,
+      "tool_mrr": 0.834180216802168,
+      "tool_ndcg_at_3": 0.8601183962515352,
+      "joint_accuracy": 0.6686991869918699,
+      "strategy_ece": 0.06487950082959199,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.13689182339391365,
+      "supported_policy_states": 43,
+      "supported_policy_advice": 43,
+      "supported_policy_gain": 0.023255813953488372,
+      "examples": 492,
+      "aspect_mae": [
+        0.01174731831997633,
+        0.020050017163157463,
+        0.0310418289154768,
+        0.017419220879673958
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9880952380952381,
+      "latency_p50_ms": 43.45481491088867,
+      "latency_p95_ms": 46.182960510253906
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.5260416666666665,
+        "hints_emitted": 192,
+        "next_actions_changed_by_hints": 60,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "parallel",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 2.549660311999787
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9739583333333334,
+        "paired_delta": 0.07291666666666667,
+        "wins": 16,
+        "losses": 2,
+        "ties": 174,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.13541666666666666
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.984375,
+        "hints_emitted": 957,
+        "next_actions_changed_by_hints": 295,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "parallel",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 317,
+        "advisor_cache_hits": 640,
+        "novel_context_inference_seconds": 13.639266805000602
+      }
+    }
+  },
+  {
+    "encoder": "harrier-270m",
+    "variant": "without_cf",
+    "model_variant": "without_cf",
+    "kernel": "denismuradyan/tcin-harrier-270m-without-cf/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 2,
+    "epochs": 3,
+    "minutes": 10.440922450583333,
+    "peak_gpu_gib": 0.878626823425293,
+    "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/without_cf/v1/output/harrier-270m/without_cf/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "e7fab888bae349b8e63047a354bd90934c93f16f161317c7428cf98bf6448225"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "12eb43215198410026a79adb3204159bfb70902cc05b59a1326c63fff64249ca"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "759f2de7f1b4e3ac5571ae502474855e09379fe4ac434f049073d886cf305ea0"
+        },
+        "model.json": {
+          "bytes": 435,
+          "sha256": "2dc873ff29f906255c5d568e030fb27b5242bef4c609fe814685b3f77b15276a"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
+    "test": {
+      "loss": 1.0053812788791834,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.12060829358008819,
+      "tool_nll": 0.4873688068038254,
+      "tool_recall_at_3": 0.964769647696477,
+      "tool_mrr": 0.8323170731707317,
+      "tool_ndcg_at_3": 0.850526488599557,
+      "joint_accuracy": 0.6626016260162602,
+      "strategy_ece": 0.0492986206843601,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": null,
+      "supported_policy_states": 0,
+      "supported_policy_advice": 0,
+      "supported_policy_gain": null,
+      "examples": 492,
+      "aspect_mae": [
+        0.019410213455557823,
+        0.02202216349542141,
+        0.029800841584801674,
+        0.023289429023861885
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.7202380952380952,
+      "latency_p50_ms": 44.48756408691406,
+      "latency_p95_ms": 47.00334167480469
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.5,
+        "hints_emitted": 192,
+        "next_actions_changed_by_hints": 55,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_cf",
+            "effect_supervised": false
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 2.5579851010003267
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9739583333333334,
+        "paired_delta": 0.07291666666666667,
+        "wins": 16,
+        "losses": 2,
+        "ties": 174,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.13541666666666666
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 4.09375,
+        "hints_emitted": 978,
+        "next_actions_changed_by_hints": 310,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_cf",
+            "effect_supervised": false
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 316,
+        "advisor_cache_hits": 662,
+        "novel_context_inference_seconds": 13.902843574000485
+      }
+    }
+  },
+  {
+    "encoder": "harrier-270m",
+    "variant": "without_diagnosis",
+    "model_variant": "without_diagnosis",
+    "kernel": "denismuradyan/tcin-harrier-270m-without-diagnosis/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 2,
+    "epochs": 3,
+    "minutes": 10.558634585133337,
+    "peak_gpu_gib": 0.8791861534118652,
+    "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/without_diagnosis/v1/output/harrier-270m/without_diagnosis/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "20cfaf03475aaed10c715d0aa3be381b84d05761811b6b3b90151253387244ed"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "2ac7077921547c35dee176f91426fe8039a7a5a77171da92ea5990a32d551568"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "b250c154f48772869bbd6f697d85f8a6902ad4ccdf4cd3cf0d076e49af19f2ea"
+        },
+        "model.json": {
+          "bytes": 441,
+          "sha256": "ec803ee09b489b1e810d02cad676e41cce44e46a4a94b8d6ebbc390fa5844820"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
+    "test": {
+      "loss": 1.1142335787123994,
+      "strategy_accuracy": 0.9735772357723578,
+      "strategy_nll": 0.13734394509527015,
+      "tool_nll": 0.5300623543351809,
+      "tool_recall_at_3": 0.9759485094850949,
+      "tool_mrr": 0.8263162988772744,
+      "tool_ndcg_at_3": 0.856159721625683,
+      "joint_accuracy": 0.6544715447154471,
+      "strategy_ece": 0.048695509268985526,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.10241849351473825,
+      "supported_policy_states": 48,
+      "supported_policy_advice": 41,
+      "supported_policy_gain": 0.020833333333333332,
+      "examples": 492,
+      "aspect_mae": [
+        0.01892298460006714,
+        0.026482613757252693,
+        0.03889628127217293,
+        0.02963627502322197
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9880952380952381,
+      "latency_p50_ms": 45.47303009033203,
+      "latency_p95_ms": 47.77867889404297
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.5364583333333335,
+        "hints_emitted": 164,
+        "next_actions_changed_by_hints": 62,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_diagnosis",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 2.559466228000133
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.96875,
+        "paired_delta": 0.06770833333333333,
+        "wins": 16,
+        "losses": 3,
+        "ties": 173,
+        "paired_cluster_ci95": [
+          0.026041666666666668,
+          0.11458333333333333
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.9270833333333335,
+        "hints_emitted": 815,
+        "next_actions_changed_by_hints": 264,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_diagnosis",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 331,
+        "advisor_cache_hits": 615,
+        "novel_context_inference_seconds": 15.007547254001452
+      }
+    }
+  },
+  {
+    "encoder": "harrier-270m",
+    "variant": "without_strategy",
+    "model_variant": "without_strategy",
+    "kernel": "denismuradyan/tcin-harrier-270m-without-strategy/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 3,
+    "epochs": 3,
+    "minutes": 11.006190599833333,
+    "peak_gpu_gib": 0.8791804313659668,
+    "trainable_parameters": 717082,
+    "checkpoint": {
+      "directory": "outputs/harrier-270m/without_strategy/v1/output/harrier-270m/without_strategy/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b32bb96157d1533cf0d6bc253a940a08b61640fc0ca7b468fe6d8e8cd3406997"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 966,
+          "sha256": "20cfaf03475aaed10c715d0aa3be381b84d05761811b6b3b90151253387244ed"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 1483472,
+          "sha256": "5fd7212a24e690038ccf8fc766fe95d958f4989051b9d4cc75da0aeea4c4a62b"
+        },
+        "heads.safetensors": {
+          "bytes": 1395848,
+          "sha256": "4dcb30de1ae5431440df8e89720107589bb39d4cb487d91114309df3ee8b6d5e"
+        },
+        "model.json": {
+          "bytes": 440,
+          "sha256": "1c7dabfd01f1dfced58bce122df6144cec6d192d029c9dff1f76731f7796c768"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-270m",
+      "base_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd"
+    },
+    "test": {
+      "loss": 0.8354992401630928,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.1605308863137493,
+      "tool_nll": 0.4159038294784865,
+      "tool_recall_at_3": 0.9474932249322494,
+      "tool_mrr": 0.9178184281842817,
+      "tool_ndcg_at_3": 0.9070006159502555,
+      "joint_accuracy": 0.8455284552845529,
+      "strategy_ece": 0.08064729247878237,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.10623726618036419,
+      "supported_policy_states": 44,
+      "supported_policy_advice": 34,
+      "supported_policy_gain": 0.007575757575757575,
+      "examples": 492,
+      "aspect_mae": [
+        0.009476394392549992,
+        0.024962514638900757,
+        0.020943475887179375,
+        0.022315887734293938
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9880952380952381,
+      "latency_p50_ms": 46.37470626831055,
+      "latency_p95_ms": 49.46103286743164
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9114583333333334,
+        "paired_delta": 0.010416666666666666,
+        "wins": 2,
+        "losses": 0,
+        "ties": 190,
+        "paired_cluster_ci95": [
+          0.0,
+          0.03125
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4114583333333335,
+        "hints_emitted": 148,
+        "next_actions_changed_by_hints": 31,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_strategy",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 2.0
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 2.6950267099998655
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9791666666666666,
+        "paired_delta": 0.078125,
+        "wins": 15,
+        "losses": 0,
+        "ties": 177,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.15104166666666666
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.734375,
+        "hints_emitted": 779,
+        "next_actions_changed_by_hints": 198,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "microsoft/harrier-oss-v1-270m",
+            "revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+            "quantized": false,
+            "parameters_b": 0.268,
+            "license": "MIT",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "without_strategy",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 2.0
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 306,
+        "advisor_cache_hits": 603,
+        "novel_context_inference_seconds": 13.565601172001266
+      }
+    }
   },
   {
     "encoder": "harrier-0.6b",
     "variant": "full",
+    "model_variant": "full",
     "kernel": "denismuradyan/tcin-harrier-0-6b/1",
     "gpu": "Tesla T4",
     "selected_epoch": 3,
@@ -53,6 +998,33 @@
     "minutes": 19.59405386445,
     "peak_gpu_gib": 2.182912826538086,
     "trainable_parameters": 1593626,
+    "checkpoint": {
+      "directory": "outputs/harrier-0.6b/full/v1/output/harrier-0.6b/full/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5182,
+          "sha256": "b2cc34ed4375b5b2f0f3110f297e24612548e65070d3307b1a58d1ff4b22cbd6"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 959,
+          "sha256": "0bcf98d02ddff0089d73d4886db9de457fdaebd22ea5c55ab631c17c77727742"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 4601576,
+          "sha256": "53bb00f9eaf94ad01cb48530bff530f71745d63cedfe62565b37268fcdffba4b"
+        },
+        "heads.safetensors": {
+          "bytes": 1789080,
+          "sha256": "2f96ecf1b6fba4523115469cf671fc5b8b9724c7ce3edf229adb62feae57b57b"
+        },
+        "model.json": {
+          "bytes": 428,
+          "sha256": "60e69d99eeb5d70a38388aa2ee8e00e56029ac610070be90eb0406b6376297d1"
+        }
+      },
+      "base_id": "microsoft/harrier-oss-v1-0.6b",
+      "base_revision": "f9b9dc8d367d443f2479d27aa5d8d2850c0774ee"
+    },
     "test": {
       "loss": 0.7736142959362426,
       "strategy_accuracy": 0.9796747967479674,
@@ -85,6 +1057,409 @@
       "latency_p50_ms": 101.9173812866211,
       "latency_p95_ms": 190.68386840820312
     },
-    "proxy": {}
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4635416666666665,
+        "hints_emitted": 140,
+        "next_actions_changed_by_hints": 39,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": "harrier-0.6b",
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 0.0018646870003067306
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9635416666666666,
+        "paired_delta": 0.0625,
+        "wins": 13,
+        "losses": 1,
+        "ties": 178,
+        "paired_cluster_ci95": [
+          0.010416666666666666,
+          0.125
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.78125,
+        "hints_emitted": 556,
+        "next_actions_changed_by_hints": 185,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": "harrier-0.6b",
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 337,
+        "advisor_cache_hits": 579,
+        "novel_context_inference_seconds": 54.869073403000414
+      }
+    }
+  },
+  {
+    "encoder": "qwen3-4b",
+    "variant": "full",
+    "model_variant": "full",
+    "kernel": "denismuradyan/tcin-qwen3-4b/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 3,
+    "epochs": 3,
+    "minutes": 290.86847164043337,
+    "peak_gpu_gib": 5.338871479034424,
+    "trainable_parameters": 3789082,
+    "checkpoint": {
+      "directory": "outputs/qwen3-4b/full/v1/output/qwen3-4b/full/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5170,
+          "sha256": "e900ad4e38f9a7f775f310ae91b8af1697b9465087eb06d3b84cc7717dcd7ee8"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 953,
+          "sha256": "296836c1a9faa5770241df2190b48867cd279a32db7ca2db68c6f03062648298"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 11814640,
+          "sha256": "5caecbedfc5fcd23887546eb77de2526af03651f554bf494417f8e9eb0e18552"
+        },
+        "heads.safetensors": {
+          "bytes": 3361952,
+          "sha256": "c76f35b273692ff986192013cf9ca2b82c9049bb6fb4a01e1c539d918c2237b0"
+        },
+        "model.json": {
+          "bytes": 424,
+          "sha256": "0ab03902bdf62282f1a42715c054d844c55b23aa24beae05503689372d8a740d"
+        }
+      },
+      "base_id": "Qwen/Qwen3-Embedding-4B",
+      "base_revision": "5cf2132abc99cad020ac570b19d031efec650f2b"
+    },
+    "test": {
+      "loss": 0.6686212060938975,
+      "strategy_accuracy": 0.9898373983739838,
+      "strategy_nll": 0.09528245918293733,
+      "tool_nll": 0.22596741967461823,
+      "tool_recall_at_3": 0.9894986449864498,
+      "tool_mrr": 0.9341124661246613,
+      "tool_ndcg_at_3": 0.9404517842282631,
+      "joint_accuracy": 0.8678861788617886,
+      "strategy_ece": 0.04068239566271867,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.09346468982403168,
+      "supported_policy_states": 46,
+      "supported_policy_advice": 28,
+      "supported_policy_gain": 0.021739130434782608,
+      "examples": 492,
+      "aspect_mae": [
+        0.013317996636033058,
+        0.014085928909480572,
+        0.021931683644652367,
+        0.014250547625124454
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9642857142857143,
+      "latency_p50_ms": 710.177001953125,
+      "latency_p95_ms": 1376.191162109375
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.484375,
+        "hints_emitted": 120,
+        "next_actions_changed_by_hints": 44,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "Qwen/Qwen3-Embedding-4B",
+            "revision": "5cf2132abc99cad020ac570b19d031efec650f2b",
+            "quantized": true,
+            "parameters_b": 4,
+            "license": "Apache-2.0",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 0.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 55.626546758994664
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9479166666666666,
+        "paired_delta": 0.046875,
+        "wins": 10,
+        "losses": 1,
+        "ties": 181,
+        "paired_cluster_ci95": [
+          0.015625,
+          0.08854166666666667
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.5208333333333335,
+        "hints_emitted": 598,
+        "next_actions_changed_by_hints": 155,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "Qwen/Qwen3-Embedding-4B",
+            "revision": "5cf2132abc99cad020ac570b19d031efec650f2b",
+            "quantized": true,
+            "parameters_b": 4,
+            "license": "Apache-2.0",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 0.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 321,
+        "advisor_cache_hits": 547,
+        "novel_context_inference_seconds": 424.16101142901243
+      }
+    }
+  },
+  {
+    "encoder": "qwen3-8b",
+    "variant": "full",
+    "model_variant": "full",
+    "kernel": "denismuradyan/tcin-qwen3-8b/1",
+    "gpu": "Tesla T4",
+    "selected_epoch": 3,
+    "epochs": 3,
+    "minutes": 375.7491057217667,
+    "peak_gpu_gib": 6.810643672943115,
+    "trainable_parameters": 5067034,
+    "checkpoint": {
+      "directory": "outputs/qwen3-8b/full/v1/output/qwen3-8b/full/checkpoint",
+      "files": {
+        "adapter/README.md": {
+          "bytes": 5170,
+          "sha256": "969b8a591877059f51a00e5ab6de8963dc058ba203ca15e0d4e6b3df33298049"
+        },
+        "adapter/adapter_config.json": {
+          "bytes": 953,
+          "sha256": "84f603307ac0b7db608c3cabf6459f8c5db8fdd08a2ba5d77b2f60ffce9d3c85"
+        },
+        "adapter/adapter_model.safetensors": {
+          "bytes": 15353648,
+          "sha256": "0bdfa0519b8587e2a7120773cd6d88228e763cc144860dead472d071eb1cd3ee"
+        },
+        "heads.safetensors": {
+          "bytes": 4934816,
+          "sha256": "3f99e475f1fda72decd8e13e73369018643903682013cfa226e51a0eabf0707e"
+        },
+        "model.json": {
+          "bytes": 424,
+          "sha256": "51b289bd261714ef27747207d416507ee195d98042b0bb526c979aae00829660"
+        }
+      },
+      "base_id": "Qwen/Qwen3-Embedding-8B",
+      "base_revision": "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
+    },
+    "test": {
+      "loss": 0.7812713677786685,
+      "strategy_accuracy": 0.9796747967479674,
+      "strategy_nll": 0.10388429595131003,
+      "tool_nll": 0.3535131183448172,
+      "tool_recall_at_3": 0.9884823848238482,
+      "tool_mrr": 0.9246273712737128,
+      "tool_ndcg_at_3": 0.9367273238474347,
+      "joint_accuracy": 0.8475609756097561,
+      "strategy_ece": 0.03972804879512244,
+      "measured_effect_arms": 240,
+      "effect_support": {
+        "negative": 40,
+        "zero": 194,
+        "positive": 6
+      },
+      "effect_mae": 0.09313335001974742,
+      "supported_policy_states": 46,
+      "supported_policy_advice": 25,
+      "supported_policy_gain": 0.007246376811594202,
+      "examples": 492,
+      "aspect_mae": [
+        0.009733475744724274,
+        0.011691163294017315,
+        0.015181660652160645,
+        0.011928490363061428
+      ],
+      "preference_pairs": 168,
+      "preference_accuracy": 0.9940476190476191,
+      "latency_p50_ms": 1438.03369140625,
+      "latency_p95_ms": 2775.023681640625
+    },
+    "proxy": {
+      "once": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9114583333333334,
+        "paired_delta": 0.010416666666666666,
+        "wins": 2,
+        "losses": 0,
+        "ties": 190,
+        "paired_cluster_ci95": [
+          0.0,
+          0.03125
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4322916666666665,
+        "hints_emitted": 100,
+        "next_actions_changed_by_hints": 31,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "Qwen/Qwen3-Embedding-8B",
+            "revision": "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af",
+            "quantized": true,
+            "parameters_b": 8,
+            "license": "Apache-2.0",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "once",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 48,
+        "advisor_cache_hits": 144,
+        "novel_context_inference_seconds": 108.52998525800285
+      },
+      "repeat": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9375,
+        "paired_delta": 0.036458333333333336,
+        "wins": 7,
+        "losses": 0,
+        "ties": 185,
+        "paired_cluster_ci95": [
+          0.005208333333333333,
+          0.078125
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.7552083333333335,
+        "hints_emitted": 431,
+        "next_actions_changed_by_hints": 116,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702,
+        "method": {
+          "format": 1,
+          "encoder": {
+            "model_id": "Qwen/Qwen3-Embedding-8B",
+            "revision": "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af",
+            "quantized": true,
+            "parameters_b": 8,
+            "license": "Apache-2.0",
+            "context_tokens": 384,
+            "tool_tokens": 128,
+            "width": 128,
+            "cache_size": 8192,
+            "variant": "full",
+            "effect_supervised": true
+          },
+          "temperatures": {
+            "strategy": 2.0,
+            "tools": 1.5
+          }
+        },
+        "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+        "mode": "repeat",
+        "paired_repetitions": 4,
+        "seed_namespace": "heldout-policy-eval-v1",
+        "advisor_unique_calls": 334,
+        "advisor_cache_hits": 578,
+        "novel_context_inference_seconds": 886.1501872079825
+      }
+    }
   }
 ]

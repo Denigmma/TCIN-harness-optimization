@@ -10,6 +10,10 @@ Each row in the report compares the full Harrier 270M checkpoint with a named ab
   --data data --bootstrap 5000 --seed 42 --output outputs/paired-decisions
 ```
 
+## Controlled comparisons between trained variants
+
+The [matched ablation decision table](../testing/bench/results/paired-ablation/paired-decisions.md) uses the full 270M checkpoint trained with the same code as the four simplified variants. The table separates 444 constructed retail observations from 48 service states. Removing the strategy embedding increased retail joint accuracy by 20.72 percentage points and reduced service joint accuracy by 4.17 points. The 95% interval includes zero for the smaller service panel. Rebuild the complete reports, including the data checks and paired downstream outcomes, with `python scripts/study_reports.py --require-complete` in the workspace holding the verified artifacts. [Matched task outcomes](ablation-results.md)
+
 Set the three directory variables to the actual **test** directories collected from Kaggle. Supply only available comparisons. Each directory needs its original `report.json`. Training notebooks record the checkpoint manifest in that report. The multi-checkpoint evaluation notebook records the member names in each report and the manifests in its shared `members.json`. Preserve that directory layout when collecting evaluation outputs.
 
 The command validates each model against every expected test ID and the independently loaded gold strategy, positive tool set, source, family and available tool names. It checks the per-state metrics against the decisions and rankings and checks their means against the adjacent report. It compares both input corpus SHA-256 digests with the evaluator's recorded digests, accounting for Kaggle mount prefixes. Output JSON records the SHA-256 of each predictions file and report, plus the model revision and variant. To verify predictions against a separately recorded checksum, also pass `--sha256 full270=HEX_DIGEST` (repeat for other aliases). An unscored silence policy or a partial report cannot provide these three paired metrics.

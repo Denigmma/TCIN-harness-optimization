@@ -22,7 +22,7 @@ def main():
     parser.add_argument(
         "--require-complete",
         action="store_true",
-        help="Require all four tiers, four 270M ablations and the ensemble.",
+        help="Require all four tiers, the matched control, four ablations and the ensemble.",
     )
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT))
@@ -40,6 +40,7 @@ def main():
                 "without_strategy",
                 "parallel",
                 "without_diagnosis",
+                "matched_reference",
             )
         ),
     }
@@ -79,6 +80,23 @@ def main():
     )
     run("testing/bench/oracle_diagnostic.py")
     run("-m", "testing.bench.compare_policies")
+    if expected <= directories.keys():
+        matched = f"{REFERENCE}-matched_reference"
+        comparisons = []
+        for name in sorted(
+            n for n in expected if n.startswith(REFERENCE + "-") and n != matched
+        ):
+            comparisons.extend(["--compare", f"{name}={members[name]}"])
+        run(
+            "-m",
+            "testing.bench.compare_decisions",
+            "--reference",
+            f"{matched}={members[matched]}",
+            *comparisons,
+            "--output",
+            RESULTS / "paired-ablation",
+        )
+        run("-m", "scripts.ablation_report")
     audit_data = json.loads((RESULTS / "retail-audit-trained.json").read_text())
     report = [
         "# Trained policies on the blind retail audit",
