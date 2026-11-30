@@ -32,7 +32,7 @@ A participant can attach up to two files of 3 MiB each per turn. UTF-8 TXT, Mark
 
 ## Connect trained checkpoints
 
-Set `TCIN_CHECKPOINT_ROOT` to the local directory containing downloaded artifacts. The default is `outputs/`. The server searches for `model.json` manifests with adjacent `heads.safetensors` and an `adapter/` directory. The relative path identifies the TCIN version and is stored with every conversation. Model loading uses `tcin_model.load_advisor` on the inference host. Install the model dependency group there and provision a device that can load the selected encoder. Keep each evaluated checkpoint in its own immutable directory.
+Set `TCIN_CHECKPOINT_ROOT` to the local directory containing downloaded artifacts. The default is `outputs/`. The server searches for `model.json` manifests with adjacent `heads.safetensors`, `adapter/adapter_config.json` and `adapter/adapter_model.safetensors`. The relative path identifies the TCIN version and is stored with every conversation. Model loading uses `tcin_model.load_advisor` on the inference host. On the inference host install the model group with `.venv/bin/python -m pip install -e ".[model]"` and provision a device that can load the selected encoder. Keep each evaluated checkpoint in its own immutable directory.
 
 Paid actors appear only when `TCIN_ENABLE_LIVE=1` and `OPENROUTER_API_KEY` are configured. They require a trained checkpoint. Actor names, pricing and supported input modalities come from `configs/actors.json`. Use the live flag only for an approved run, in a process launched with the correct environment or uvicorn's `--env-file .env`. Keep the service bound to loopback for local checks. If the pilot later uses a tunnel, terminate HTTPS at the trusted proxy and configure uvicorn to accept forwarded headers only from that proxy.
 
@@ -63,7 +63,7 @@ The participant interface renders escaped Markdown and locally bundled KaTeX. Th
 ## Verify the server
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_server.py
+.venv/bin/python -m pytest -q tests/test_server*.py
 ```
 
 For an HTTP and notebook deployment smoke test, also install `nbclient` and `ipykernel`. Run the command from the repository root after installing the constrained pilot dependencies.
@@ -75,7 +75,7 @@ For an HTTP and notebook deployment smoke test, also install `nbclient` and `ipy
 
 This check creates a temporary home, starts the ordinary uvicorn command on loopback, submits five paired turns and a vote, and takes a SQLite snapshot. It then executes the unmodified pilot notebook with a real Jupyter kernel, with internet-based package resolution disabled. Both the original browser cookie and a new device with the recovery code must restore the user's history. The recovered participant continues with a sixth message. The temporary databases and servers are removed at exit. The check requires free loopback ports for uvicorn and Jupyter.
 
-The deployment smoke was verified on 29 November 2026 from a clean Git checkout on macOS arm64 with Python 3.12.14, FastAPI 0.165.0, uvicorn 0.55.0, nbclient 0.11.0 and ipykernel 7.4.0. The clean checkout started with no dotenv file, database, checkpoints or run outputs. Both HTTP processes exited cleanly. All 67 runtime constraints applicable on that platform matched the installed versions. The two remaining platform-specific rows apply to Windows or Emscripten. `pip check`, notebook lint and eight server tests passed. The optional HTTPS tunnel and paid actors were disabled. A simulated tunnel-start failure verifies cleanup of its isolated agent and server.
+The deployment smoke was verified on 29 November 2026 from a clean Git checkout on macOS arm64 with Python 3.12.14, FastAPI 0.165.0, uvicorn 0.55.0, nbclient 0.11.0 and ipykernel 7.4.0. The clean checkout started with no dotenv file, database, checkpoints or run outputs. Both HTTP processes exited cleanly. All 67 runtime constraints applicable on that platform matched the installed versions. The two remaining platform-specific rows apply to Windows or Emscripten. `pip check`, notebook lint and eight server tests passed. On 30 November 2026 the final pilot bundle passed the same HTTP and Jupyter smoke again from an isolated source copy. The local output tree and the Kaggle input index both discovered all six saved checkpoints: the four full backbones and the two 270M ablations. This check fingerprinted the artifacts without loading weights. The archive test also compares the deployed notebook to the current repository sources. The optional HTTPS tunnel and paid actors were disabled. A simulated tunnel-start failure verifies cleanup of its isolated agent and server.
 
 The tests use disposable SQLite files and injected actors. They cover participant isolation and recovery, consent, blind rendering, voting limits, synchronized multi-turn histories, repeat submissions, partial failures, file parsing, export and rejection of cross-origin writes.
 

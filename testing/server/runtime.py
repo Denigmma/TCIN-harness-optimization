@@ -56,9 +56,14 @@ class Runtime:
         if self.checkpoints.is_dir():
             for manifest in sorted(self.checkpoints.rglob("model.json")):
                 folder = manifest.parent
-                if (folder / "heads.safetensors").is_file() and (
-                    folder / "adapter"
-                ).is_dir():
+                if all(
+                    (folder / name).is_file()
+                    for name in (
+                        "heads.safetensors",
+                        "adapter/adapter_config.json",
+                        "adapter/adapter_model.safetensors",
+                    )
+                ):
                     relative = folder.relative_to(self.checkpoints)
                     try:
                         encoder = json.loads(manifest.read_text())["encoder"]

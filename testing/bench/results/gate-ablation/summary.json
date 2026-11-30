@@ -1,0 +1,367 @@
+{
+  "seed_namespace": "heldout-policy-eval-v1",
+  "repetitions": 4,
+  "dtype": "float32",
+  "source_sha256": "fa9b288fd9bb3ab60183a0db93b34da06871df5ba6c606485cefe29dd5d21b53",
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "data_sha256": {
+    "service-world/annotated/records.jsonl": "4e15fcf0bdc73daa33f4b7a4334a1c5f1424d6faf6e8c482fa5863d3806d7c7b",
+    "tau-retail/annotated/records.jsonl": "2745d25ef4850eda3b6511bc28af19afc0de25fc5063aa03a1b316ca9530865b"
+  },
+  "backbone_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+  "hardware": {
+    "model": "AMD EPYC 7B12",
+    "logical_cpus": 4,
+    "affinity_cpus": 4,
+    "cgroup_cpu_max": "400000 100000",
+    "torch_threads": 2,
+    "torch_interop_threads": 1,
+    "linux": "6.18.55+",
+    "python": "3.13.18",
+    "torch": "2.11.0+cpu"
+  },
+  "model_load_seconds": 16.32738173900003,
+  "modes": {
+    "once": {
+      "gated_vs_silence": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.4947916666666665,
+        "hints_emitted": 148,
+        "next_actions_changed_by_hints": 54,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "always_vs_silence": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.015625,
+        "wins": 4,
+        "losses": 1,
+        "ties": 187,
+        "paired_cluster_ci95": [
+          0.0,
+          0.036458333333333336
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.53125,
+        "hints_emitted": 192,
+        "next_actions_changed_by_hints": 61,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "gated_vs_always": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9166666666666666,
+        "success_advised": 0.9166666666666666,
+        "paired_delta": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 192,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_control_tool_calls": 3.53125,
+        "mean_advised_tool_calls": 3.4947916666666665,
+        "hints_emitted": 148,
+        "next_actions_changed_by_hints": 54,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "control_sha256": "7f55d8d6581ff29c2f7e8dcd576e3258023f88cbb9aeb144ea65af8fc915c33e",
+      "different_tool_trajectories": 7,
+      "different_final_answers": 0,
+      "different_environment_effects": 0,
+      "success_pattern_control_gated_always": {
+        "000": 15,
+        "011": 4,
+        "100": 1,
+        "111": 172
+      },
+      "actions": {
+        "gated": {
+          "GATHER/inspect_offer": {
+            "sent": 116,
+            "changed_next_action": 36
+          },
+          "REPLAN/inspect_offer": {
+            "sent": 32,
+            "changed_next_action": 18
+          }
+        },
+        "always": {
+          "GATHER/inspect_offer": {
+            "sent": 116,
+            "changed_next_action": 36
+          },
+          "REPLAN/inspect_offer": {
+            "sent": 32,
+            "changed_next_action": 18
+          },
+          "RETRY/reserve_offer": {
+            "sent": 44,
+            "changed_next_action": 7
+          }
+        }
+      },
+      "by_request": {
+        "library-0-book": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "library-0-no_match": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "library-0-quote": {
+          "pairs": 24,
+          "control": 21,
+          "gated": 21,
+          "always": 21
+        },
+        "library-0-replace": {
+          "pairs": 24,
+          "control": 22,
+          "gated": 22,
+          "always": 22
+        },
+        "storage-0-book": {
+          "pairs": 24,
+          "control": 20,
+          "gated": 21,
+          "always": 21
+        },
+        "storage-0-no_match": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "storage-0-quote": {
+          "pairs": 24,
+          "control": 15,
+          "gated": 17,
+          "always": 17
+        },
+        "storage-0-replace": {
+          "pairs": 24,
+          "control": 23,
+          "gated": 23,
+          "always": 23
+        }
+      }
+    },
+    "repeat": {
+      "gated_vs_silence": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.057291666666666664,
+        "wins": 15,
+        "losses": 4,
+        "ties": 173,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.09895833333333333
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 3.8854166666666665,
+        "hints_emitted": 715,
+        "next_actions_changed_by_hints": 248,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "always_vs_silence": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9010416666666666,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.057291666666666664,
+        "wins": 15,
+        "losses": 4,
+        "ties": 173,
+        "paired_cluster_ci95": [
+          0.020833333333333332,
+          0.09895833333333333
+        ],
+        "mean_control_tool_calls": 3.3958333333333335,
+        "mean_advised_tool_calls": 4.005208333333333,
+        "hints_emitted": 961,
+        "next_actions_changed_by_hints": 308,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "gated_vs_always": {
+        "pairs": 192,
+        "states": 48,
+        "request_clusters": 8,
+        "families": 2,
+        "success_control": 0.9583333333333334,
+        "success_advised": 0.9583333333333334,
+        "paired_delta": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 192,
+        "paired_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_control_tool_calls": 4.005208333333333,
+        "mean_advised_tool_calls": 3.8854166666666665,
+        "hints_emitted": 715,
+        "next_actions_changed_by_hints": 248,
+        "bootstrap_samples": 2000,
+        "bootstrap_seed": 9702
+      },
+      "control_sha256": "7f55d8d6581ff29c2f7e8dcd576e3258023f88cbb9aeb144ea65af8fc915c33e",
+      "different_tool_trajectories": 48,
+      "different_final_answers": 0,
+      "different_environment_effects": 0,
+      "success_pattern_control_gated_always": {
+        "000": 4,
+        "011": 15,
+        "100": 4,
+        "111": 169
+      },
+      "actions": {
+        "gated": {
+          "GATHER/inspect_offer": {
+            "sent": 626,
+            "changed_next_action": 198
+          },
+          "REPLAN/inspect_offer": {
+            "sent": 88,
+            "changed_next_action": 49
+          },
+          "RETRY/inspect_offer": {
+            "sent": 1,
+            "changed_next_action": 1
+          }
+        },
+        "always": {
+          "GATHER/inspect_offer": {
+            "sent": 591,
+            "changed_next_action": 197
+          },
+          "RETRY/reserve_offer": {
+            "sent": 220,
+            "changed_next_action": 49
+          },
+          "REPLAN/inspect_offer": {
+            "sent": 143,
+            "changed_next_action": 57
+          },
+          "RETRY/inspect_offer": {
+            "sent": 7,
+            "changed_next_action": 5
+          }
+        }
+      },
+      "by_request": {
+        "library-0-book": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "library-0-no_match": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "library-0-quote": {
+          "pairs": 24,
+          "control": 21,
+          "gated": 22,
+          "always": 22
+        },
+        "library-0-replace": {
+          "pairs": 24,
+          "control": 22,
+          "gated": 24,
+          "always": 24
+        },
+        "storage-0-book": {
+          "pairs": 24,
+          "control": 20,
+          "gated": 24,
+          "always": 24
+        },
+        "storage-0-no_match": {
+          "pairs": 24,
+          "control": 24,
+          "gated": 24,
+          "always": 24
+        },
+        "storage-0-quote": {
+          "pairs": 24,
+          "control": 15,
+          "gated": 18,
+          "always": 18
+        },
+        "storage-0-replace": {
+          "pairs": 24,
+          "control": 23,
+          "gated": 24,
+          "always": 24
+        }
+      }
+    }
+  },
+  "unique_model_calls": 371,
+  "total_decision_visits": 2283,
+  "initial_candidates": {
+    "send/GATHER/inspect_offer": 29,
+    "send/REPLAN/inspect_offer": 8,
+    "suppress/RETRY/reserve_offer": 11
+  },
+  "total_seconds": 266.281992815,
+  "reference_silent_control_from_harrier_policy_evaluation_v1": "7f55d8d6581ff29c2f7e8dcd576e3258023f88cbb9aeb144ea65af8fc915c33e",
+  "first_different_actions_gated_vs_always": {
+    "once": {
+      "FINAL / reserve_offer": 7
+    },
+    "repeat": {
+      "FINAL / reserve_offer": 22,
+      "read_policy / reserve_offer": 20,
+      "inspect_offer / reserve_offer": 4,
+      "reserve_offer / inspect_offer": 1,
+      "read_policy / inspect_offer": 1
+    }
+  }
+}

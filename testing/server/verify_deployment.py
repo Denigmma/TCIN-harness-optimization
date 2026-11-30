@@ -39,6 +39,7 @@ def sandbox_environment(directory):
         PIP_NO_INDEX="1",
         PIP_DISABLE_PIP_VERSION_CHECK="1",
         PYTHONNOUSERSITE="1",
+        PYTHONPATH=str(ROOT / "src"),
     )
     return env
 

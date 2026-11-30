@@ -14,6 +14,7 @@ PATTERNS = (
     "pyproject.toml",
     "configs/actors.json",
     "configs/encoders.json",
+    "configs/catalogue-retrieval.json",
     "src/tcin_harness/*.py",
     "src/tcin_model/*.py",
     "testing/server/__init__.py",

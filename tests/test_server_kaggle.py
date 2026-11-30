@@ -12,6 +12,7 @@ from zipfile import ZipFile
 from fastapi.testclient import TestClient
 
 from testing.server.app import create_app
+from testing.server.bundle import ROOT, source_bundle
 from testing.server.kaggle import backup_database, checkpoint_index, restore_database
 from testing.server.store import Store
 
@@ -69,6 +70,9 @@ def test_notebook_archive_and_optional_invitation(tmp_path, monkeypatch):
                     }
                 )
     blob = base64.b64decode(namespace["ARCHIVE"])
+    assert blob == source_bundle(ROOT), (
+        "Rebuild notebooks/pilot.ipynb after changing the bundled sources"
+    )
     assert hashlib.sha256(blob).hexdigest() == namespace["ARCHIVE_SHA256"]
     with ZipFile(io.BytesIO(blob)) as bundle:
         names = bundle.namelist()
