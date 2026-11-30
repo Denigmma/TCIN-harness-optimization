@@ -4,18 +4,21 @@ TCIN is an external advisor for a frozen tool-using language model. After a tool
 
 The research question is whether a learned advisor can identify moments where sending a particular hint improves the rest of the task, at an acceptable cost in latency and tokens. Training signals include a measured contrast between sending a hint and remaining silent in a replayable service simulator. Performance on a real LLM requires a separate paired evaluation.
 
-[Architecture and research question](docs/method.md) · [Annotated bibliography](references/bibliography.md) · [Implementation record](reasoning-stages-of-implementation.md)
+[Architecture and research question](docs/method.md) · [Thesis handoff in Russian](docs/thesis-handoff.md) · [Annotated bibliography](references/bibliography.md) · [Implementation record](reasoning-stages-of-implementation.md)
 
 ## Experimental results
 
 | Question | Measurement |
 |---|---|
-| Does feedback change final outcomes? | [Paired proxy rollouts](docs/paired-policies.md) · [Harrier and ensemble on Kaggle](docs/harrier-evaluation.md) · [Single-intervention headroom](docs/internal-evaluation.md) |
+| Does feedback change final outcomes? | [Paired proxy rollouts](docs/paired-policies.md) · [Harrier and ensemble on Kaggle](docs/harrier-evaluation.md) · [Same-weight gate ablation](docs/gate-ablation.md) · [Single-intervention headroom](docs/internal-evaluation.md) |
 | What does the model learn from the labels? | [Training and held-out scores](docs/training-results.md) · [Decision differences by source](testing/bench/results/paired-trained/paired-decisions.md) · [Blinded reference audit](docs/retail-audit-models.md) |
 | Does tool ranking transfer? | [Catalogue expansion](docs/catalogue-transfer.md) · [API-Bank](docs/external-transfer.md) · [Frozen encoder comparison](docs/dense-baseline.md) · [Independent ToolACE study](docs/toolace-transfer.md) |
 | How much does an intervention cost? | [GPU timings](docs/training-results.md) · [Cold and warm CPU measurements](docs/cpu-inference.md) |
+| Do the deployed harnesses deliver real checkpoint feedback? | [Kaggle CPU test of all three frameworks](docs/trained-harness-smoke.md) · [Paired participant pilot](docs/pilot.md) |
 
-The full 270M model raised the fixed proxy actor's success from 90.1% to 95.8% with repeated feedback across 192 matched continuations from eight requests. On 24 external API-Bank prefixes with an observed next call, its marginalized tool ranking had MRR 0.036 versus 0.222 for BM25. The proxy and the external benchmark measure different aspects of the system. Live OpenRouter outcomes and human preference require a separately enabled study.
+Across the four full advisors, joint strategy/tool accuracy on 492 held-out states ranged from 65.9% to 86.8%. Qwen3-Embedding 4B had the highest label agreement and a 710 ms median GPU forward. Harrier 0.6B achieved 84.3% agreement at 102 ms and the highest simulator success among the four full single models, 185/192 against 173/192 for silence. The replay contains eight independent requests. A fixed-weight check on the 270M advisor reduced repeated hints from 961 to 715 while retaining all 184 successful outcomes. [Trained checkpoint comparison](docs/training-results.md) · [Gate intervention](docs/gate-ablation.md)
+
+External tool rankings depended on the dataset. On 24 observed API-Bank calls the frozen 270M encoder reached MRR 0.523 against 0.036 for the learned ranker. On 35 ToolACE follow-up calls the same comparison gave 0.484 and 0.589. The learned model's ability to accept arbitrary tool schemas is distinct from its accuracy on those schemas. Live OpenRouter outcomes and volunteer preferences are reserved for the separately enabled study. [API-Bank comparison](docs/dense-baseline.md) · [ToolACE comparison](docs/toolace-transfer.md)
 
 ## Layout
 

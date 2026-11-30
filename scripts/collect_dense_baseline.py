@@ -4,16 +4,19 @@ import argparse
 import json
 import random
 import shutil
+import sys
 from collections import defaultdict
 from pathlib import Path
 from statistics import fmean
+
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 
 from tcin_model.data import NO_TOOL, load_records
 from testing.bench.cpu_inference import percentile
 from testing.bench.dense_baseline import fit_threshold, summarize
 from testing.bench.external_transfer import registered_inputs
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(path):

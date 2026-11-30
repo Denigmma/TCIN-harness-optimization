@@ -1,0 +1,238 @@
+{
+  "actor": "offline-scripted",
+  "checkpoint_kernel": "denismuradyan/tcin-harrier-270m/1",
+  "checkpoint_sha256": {
+    "model.json": "455186affdced7e64bc37e4f9b391ec7e1531af686d9832af6f711d94e4c390c",
+    "heads.safetensors": "3355e2b2f2e2591811406d8181af7920f033ffcb628b947c65ca915dadce11d5",
+    "adapter/adapter_model.safetensors": "97bd256c181bb4f3e0f5fe3aa597870449d456c10c09a323d09d2efeee80b6ff"
+  },
+  "backbone_revision": "31de22b673913c7d658c0f03f792d77c2dcf8ebd",
+  "selected_epoch": 2,
+  "frameworks": {
+    "openai": "3.60.0",
+    "openai-agents": "0.26.0",
+    "langgraph": "1.2.24"
+  },
+  "device": "cpu",
+  "threads": 2,
+  "results": [
+    {
+      "case": "library-77-book",
+      "seed": 77,
+      "harness": "native",
+      "initial_case_sha256": "b6b2f7581faf767884ed5193d62efad4d37e31ed7bb3145ccac7ded055ad8840",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 6,
+          "feedback_messages": 6,
+          "advisor_seconds": 6.844988034999915,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    {
+      "case": "library-77-book",
+      "seed": 77,
+      "harness": "langgraph",
+      "initial_case_sha256": "b6b2f7581faf767884ed5193d62efad4d37e31ed7bb3145ccac7ded055ad8840",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 6,
+          "feedback_messages": 6,
+          "advisor_seconds": 5.451391226000055,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    {
+      "case": "library-77-book",
+      "seed": 77,
+      "harness": "openai-agents",
+      "initial_case_sha256": "b6b2f7581faf767884ed5193d62efad4d37e31ed7bb3145ccac7ded055ad8840",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 6,
+          "feedback_messages": 6,
+          "advisor_seconds": 5.478149094000003,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "offer_named": true,
+            "total_stated": true,
+            "exact_effects_in_order": true
+          },
+          "tool_calls": 6,
+          "model_calls": 7,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    {
+      "case": "service_credits-10000-total",
+      "seed": 10000,
+      "harness": "native",
+      "initial_case_sha256": "e155a8696c73ba529eeaf88cc90c0a9c1401457b04a782c89d06b93893a71aae",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 4,
+          "feedback_messages": 4,
+          "advisor_seconds": 4.528423195000016,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    {
+      "case": "service_credits-10000-total",
+      "seed": 10000,
+      "harness": "langgraph",
+      "initial_case_sha256": "e155a8696c73ba529eeaf88cc90c0a9c1401457b04a782c89d06b93893a71aae",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 4,
+          "feedback_messages": 4,
+          "advisor_seconds": 3.1965373979999754,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    },
+    {
+      "case": "service_credits-10000-total",
+      "seed": 10000,
+      "harness": "openai-agents",
+      "initial_case_sha256": "e155a8696c73ba529eeaf88cc90c0a9c1401457b04a782c89d06b93893a71aae",
+      "arms": {
+        "advised": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 4,
+          "feedback_messages": 4,
+          "advisor_seconds": 3.2536223500000006,
+          "cost_usd": 0.0
+        },
+        "control": {
+          "success": true,
+          "checks": {
+            "exact_result": true,
+            "both_documents_cited": true,
+            "sources_intact": true
+          },
+          "tool_calls": 4,
+          "model_calls": 5,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "advisor_seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      }
+    }
+  ],
+  "kernel": "denismuradyan/tcin-trained-harness-smoke/1",
+  "trace_sha256": "1e55ceab24e71a46f8a7b7416bc758d95422751cacac0bd0a55e0cc0ebd3f513"
+}

@@ -3,10 +3,15 @@
 import argparse
 import json
 import shutil
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import nbformat
+
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 
 from tcin_model.proxy_eval import experiment, read_traces
 from testing.bench.gate_ablation import (
@@ -17,8 +22,6 @@ from testing.bench.gate_ablation import (
     fingerprint,
     paired,
 )
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(path):

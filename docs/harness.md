@@ -31,6 +31,7 @@ The command always compares its selected intervention with silence. The availabl
 | Intervention | Information the actor sees |
 | --- | --- |
 | checkpoint | Calibrated checkpoint feedback including its learned abstention gate |
+| catalogue-retrieval | Original checkpoint on familiar schemas. A completely new catalogue uses frozen dense retrieval and the preselected internal threshold. [External evaluation](toolace-transfer.md) |
 | ungated | All chosen aspect, strategy and tool fields at every step |
 | critic-only / strategy-only | A single component of the learned feedback with the original gate |
 | scalar-proxy | Mean of TCIN's four aspect scores, with its gate. This is an internal scalar ablation |
