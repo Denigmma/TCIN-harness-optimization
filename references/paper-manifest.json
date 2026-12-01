@@ -89,6 +89,14 @@
       "text_bytes": 40864
     },
     {
+      "stem": "F2LLM-v2-2603.19223",
+      "download_url": "https://arxiv.org/pdf/2603.19223v1",
+      "pages": 29,
+      "pdf_sha256": "a5d2afba041e9ab40dbc9cd669a86840c125b3f7eb284d5c0140c13876a5cb56",
+      "text_sha256": "206b2f0fab127b04c25ad4da01e77970a2241005ad2d6245e9e0319bc21c4b13",
+      "text_bytes": 112800
+    },
+    {
       "stem": "Failure-Makes-Agent-Stronger",
       "download_url": "https://aclanthology.org/2026.findings-acl.618.pdf",
       "pages": 23,
@@ -111,6 +119,14 @@
       "pdf_sha256": "33a4e757c19d6ea8d3cca8958fce8fe405e290272e135c99ee66065c775d5bd1",
       "text_sha256": "e26004588f2ab87b70cff94735dfa9f3e0b4cad551e88660a6ead5b86ff060c8",
       "text_bytes": 88317
+    },
+    {
+      "stem": "Qwen3-Embedding-2506.05176",
+      "download_url": "https://arxiv.org/pdf/2506.05176v3",
+      "pages": 14,
+      "pdf_sha256": "fd45f8821766118a2cc49e27d301a0a34f0f31f5aafb8f4318e7848c7ddbfa33",
+      "text_sha256": "02d37749b3dd43bb1d3277d1441524e432c361f0002be955f1389609aee3a762",
+      "text_bytes": 42486
     },
     {
       "stem": "ReAct",
@@ -233,5 +249,16 @@
       "text_bytes": 131389
     }
   ],
-  "count": 29
+  "count": 31,
+  "model_cards": [
+    {
+      "file": "KaLM-Embedding-Gemma3-12B-2511-model-card.md",
+      "model_id": "tencent/KaLM-Embedding-Gemma3-12B-2511",
+      "revision": "abc75fb06c81986159d6b226281ca3453726250e",
+      "download_url": "https://huggingface.co/tencent/KaLM-Embedding-Gemma3-12B-2511/raw/abc75fb06c81986159d6b226281ca3453726250e/README.md",
+      "sha256": "9310866cfa67c20041e97ff0da30bfc3a1a1989be67c6f03fd92d77076846201",
+      "bytes": 7392
+    }
+  ],
+  "pages_total": 727
 }
