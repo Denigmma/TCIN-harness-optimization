@@ -47,4 +47,4 @@ If context forward or backward raises a PyTorch out-of-memory error, the trainer
 
 ## Capacity decision for the four-size study
 
-Use the full four-tier ladder in the size panel and Harrier 0.6B in the cross-actor panel. The separate audit compares the trained Qwen 4B and 8B checkpoints on identical histories, quantifies truncation, tests unseen APIs and reviews the 12B and 14B alternatives. [Capacity audit and selection criteria](qwen-capacity-v1.md)
+Use the full four-tier ladder in the size panel and Harrier 0.6B in the cross-actor panel. The separate audit compares the trained Qwen 4B and 8B checkpoints on identical histories, quantifies truncation, tests unseen APIs and reviews the 12B and 14B alternatives. [Capacity audit and selection criteria](qwen-capacity-v1.md) · [Raw encoder, context adapter and trained head](qwen-representation-v1.md)

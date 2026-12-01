@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import ExitStack
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -76,7 +77,14 @@ def write_archive(base, files, destination):
         os.fsync(temp.fileno())
         temp.seek(0)
         checksum = hashlib.file_digest(temp, "sha256").hexdigest()
-        os.link(temp.name, destination)
+        try:
+            os.link(temp.name, destination)
+        except FileExistsError:
+            with destination.open("rb") as existing:
+                if hashlib.file_digest(existing, "sha256").hexdigest() != checksum:
+                    raise FileExistsError(
+                        f"{destination} contains a different version; choose a fresh name"
+                    ) from None
     print(f"{checksum}  {destination} ({len(files)} files)")
 
 
@@ -141,6 +149,10 @@ def preflight(output, cuda):
         if k.startswith("package:") and v != "absent"
     )
     (output / "constraints.txt").write_text("\n".join(constraints) + "\n")
+    from testing.bench import journal
+
+    rows = []
+    observed = set()
     for harness, condition, checkpoint in runs:
         command = [
             sys.executable,
@@ -159,9 +171,27 @@ def preflight(output, cuda):
         ]
         if checkpoint:
             command.extend(["--checkpoint", str(checkpoint)])
+        started = time.monotonic()
         subprocess.run(
             command, cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL
         )
+        elapsed = time.monotonic() - started
+        present = set((output / "arms").glob("*/summary-*.json"))
+        (new_summary,) = present - observed
+        observed = present
+        rows.append(
+            {
+                "harness": harness,
+                "condition": condition,
+                "directory": checkpoint.relative_to(ROOT).as_posix()
+                if checkpoint
+                else None,
+                "checkpoint_sha256": journal.checkpoint_hashes(checkpoint),
+                "wall_seconds": elapsed,
+                "summary": read_json(new_summary),
+            }
+        )
+        print(f"{harness} {condition} {checkpoint or ''}: {elapsed:.2f}s", flush=True)
     summaries = [read_json(p) for p in (output / "arms").glob("*/summary-*.json")]
     if len(summaries) != len(runs) or not all(
         s["passed_turns"] == 2
@@ -170,6 +200,16 @@ def preflight(output, cuda):
         for s in summaries
     ):
         raise ValueError(f"Inspect offline receipts under {output}")
+    journal.save(
+        output / "preflight.json",
+        {
+            "cuda": torch.cuda.get_device_name(0) if cuda else None,
+            "corpus_sha256": read_json(ROOT / "data/workbench-v2/manifest.json")[
+                "sha256"
+            ],
+            "arms": rows,
+        },
+    )
     print(f"Passed {len(runs)} offline arms, {2 * len(runs)} turns, $0 actor charges")
 
 

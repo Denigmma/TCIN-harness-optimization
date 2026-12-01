@@ -12,9 +12,9 @@ SLUG = "tcin-qwen-capacity-v1"
 NAME = "qwen-capacity-v1.ipynb"
 
 
-def build():
+def build(slug=SLUG, name=NAME, *, probe=False):
     """Include reviewed source, frozen reference panels and their original licenses."""
-    note = ROOT / "notebooks" / NAME
+    note = ROOT / "notebooks" / name
     files = [
         note,
         ROOT / "testing/bench/qwen_capacity.py",
@@ -22,6 +22,8 @@ def build():
         ROOT / "testing/bench/manifests/qwen-capacity-v1.json",
         ROOT / "LICENSE",
     ]
+    if probe:
+        files.append(ROOT / "testing/bench/qwen_representation.py")
     for folder in ("api-bank", "toolace-transfer"):
         origin = ROOT / "data" / folder
         files.extend(
@@ -46,8 +48,8 @@ def build():
         [
             f"PAYLOAD = {base64.b64encode(src).decode()!r}",
             f"EXPECTED_DIGEST = {hashlib.sha256(src).hexdigest()!r}",
-            f"SOURCE_NOTEBOOK = {'notebooks/' + NAME!r}",
-            f"EXECUTED_NAME = {'executed-' + NAME!r}",
+            f"SOURCE_NOTEBOOK = {'notebooks/' + name!r}",
+            f"EXECUTED_NAME = {'executed-' + name!r}",
             (ROOT / "scripts/kaggle_eval_entry.py").read_text(),
         ]
     )
@@ -63,15 +65,17 @@ def build():
             "metadata": {},
         },
     ]
-    stage = STAGE / SLUG
+    stage = STAGE / slug
     stage.mkdir(exist_ok=True, parents=True)
-    save(stage / NAME, book)
+    save(stage / name, book)
     save(
         stage / "kernel-metadata.json",
         {
-            "id": f"{OWNER}/{SLUG}",
-            "title": "TCIN Qwen Capacity v1",
-            "code_file": NAME,
+            "id": f"{OWNER}/{slug}",
+            "title": "TCIN Qwen Representation v1"
+            if probe
+            else "TCIN Qwen Capacity v1",
+            "code_file": name,
             "language": "python",
             "kernel_type": "notebook",
             "is_private": True,
@@ -79,7 +83,9 @@ def build():
             "enable_internet": True,
             "dataset_sources": [],
             "competition_sources": [],
-            "kernel_sources": [f"{OWNER}/tcin-qwen3-4b", f"{OWNER}/tcin-qwen3-8b"],
+            "kernel_sources": [f"{OWNER}/tcin-qwen3-8b"]
+            if probe
+            else [f"{OWNER}/tcin-qwen3-4b", f"{OWNER}/tcin-qwen3-8b"],
         },
     )
     return stage

@@ -2,6 +2,8 @@
 
 Version 1, 1 December 2026. We compared the released Qwen3-Embedding-4B and Qwen3-Embedding-8B TCIN checkpoints with their original adapters, heads and calibration. The training code, data revisions, selected epochs, per-state test labels and paired proxy continuations were checked against the saved runs. We also registered an external retrieval and context-placement comparison before submitting its Kaggle job. [Frozen evaluation panel](../testing/bench/manifests/qwen-capacity-v1.json) · [Training and proxy audit](../testing/bench/results/qwen-capacity-v1/training.json)
 
+**Decision for the current study.** Keep 4B as the lower-latency large Qwen and 8B as the upper comparison point. The 8B checkpoint has a positive retrieval signal on ToolACE, especially on the nine nontrivial candidate lists, but it does not improve the internal or closed-loop outcomes. Both heads fail the 53-tool transfer case. Training a 12–14B fifth model on the present two-catalogue corpus has weak experimental justification. For a subsequent scale test, first establish a replicated retrieval benefit across independent, genuinely ambiguous catalogues and match the training schedule.
+
 ## The existing checkpoints
 
 The combined test set contains 492 states from 119 distinct requests. Joint accuracy requires both the right strategy and an acceptable top tool. MRR ranks tools under the labelled strategy and includes NO_TOOL. The CIs below are descriptive 95% percentile intervals over 3,000 paired resamples of the original requests. Each retail goal contributes its constructed observations together, and each Service World request contributes its related snapshots together.
@@ -66,6 +68,34 @@ We rank real tools by summing each strategy's conditional tool probability weigh
 The controlled test uses six pairs of distinct read-only instructions in two service domains (12 paired cases, 24 labelled intents). Every pair shares its catalogue and observation history. The reference differs depending on whether the user requests the reservation list, service conditions, details of a specific offer, or the available offers. We move the same directive before, between or after repeated neutral log lines and also evaluate it without filler. The synthetic long examples have 584–586 tokens, short examples 62–64. In a separate frozen-weights diagnostic, the identical middle text is scored at a 1,024-token context limit. The models were trained at 384. Repeated notes and four intent types make this a mechanism test, with limited natural language variation.
 
 Both paired inputs in the 384-token middle condition have the same token IDs after clipping for all 12 cases. Before inference, we hash the retained token IDs and tool schemas and reuse identical inputs once per checkpoint. This measures a deterministic input collision. For the other placements and the expanded window, all paired target distinctions survive tokenization. Correctly choosing both opposing targets requires the ranker to use that surviving distinction.
+
+### External results
+
+| Call-only panel | States / dialogues | MRR 4B / 8B | Difference, MRR [95% paired CI] | Top-1 4B / 8B | Recall@3 4B / 8B |
+|---|---:|---:|---:|---:|---:|
+| API-Bank, 53 tools | 24 / 23 | .0370 / .0372 | +.0003 [−.0063, +.0051] | 0 / 0 of 24 | 0 / 0 of 24 |
+| ToolACE, 3–6 tools | 35 / 35 | .580 / .652 | +.073 [−.029, +.175] | 11 / 14 of 35 | 33 / 35 of 35 |
+| ToolACE, more than three tools | 9 / 9 | .476 / .630 | +.154 [+.019, +.332] | 2 / 3 of 9 | 7 / 9 of 9 |
+
+Table counts list 4B followed by 8B with the same denominator. In the 26 other positive ToolACE cases there are exactly three real candidates, so Recall@3 is guaranteed by construction. The nine-case subgroup is exploratory with a single digit number of independent dialogues. All 24 positive API-Bank contexts fit inside the 384-token input budget. In the separate no-call stratum, native marginalized NO_TOOL was selected correctly on 0/172 API-Bank states by each model and 2/64 ToolACE states by each. A next-tool distribution and the policy's decision to emit advice are different outputs.
+
+### Controlled result
+
+| Placement | Same retained IDs, pairs | Tool MRR 4B / 8B | Top-1 per tier | Pairs with both targets correct, per tier |
+|---|---:|---:|---:|---:|
+| Short context | 0/12 | .446 / .488 | 6/24 | 0/12 |
+| Long, directive at head | 0/12 | .446 / .488 | 6/24 | 0/12 |
+| Long, directive in middle | 12/12 | .446 / .488 | 6/24 | 0/12 |
+| Long, directive at tail | 0/12 | .446 / .488 | 6/24 | 0/12 |
+| Same middle text, 1,024 limit | 0/12 | .446 / .488 | 6/24 | 0/12 |
+
+Both trained marginal rankings placed `inspect_offer` first on every controlled input, including short ones in which the opposing intent remained visible. Reopening the window restores the distinguishing tokens but leaves this top-ranked decision unchanged. Input clipping is a genuine visibility problem in one placement; it is insufficient to explain the trained policy's behavior on the complete panel.
+
+The T4 job scored 415 labelled conditions and 403 distinct visible input/catalogue combinations per checkpoint. Loading weights took 66.4 s for 4B and 148.7 s for 8B, with peak allocated GPU memory of 3.74 and 4.69 GiB. Returned per-state hashes, targets, rank statistics and visible IDs were recomputed locally. [Kaggle version 1](https://www.kaggle.com/code/denismuradyan/tcin-qwen-capacity-v1/versions/1) · [Executed notebook](../notebooks/executed/tcin-qwen-capacity-v1-v1.ipynb) · [External metrics and decisions](../testing/bench/results/qwen-capacity-v1/)
+
+![Paired MRR differences and constraint placement results](qwen-capacity-v1.png)
+
+The independent 8B vector audit recovered the specified opposing intents from both the original and adapted representations in the visible cases. Original cosine achieved .685 MRR on API-Bank, while the learned head achieved .037. The learned head led on ToolACE. These results identify a catalogue-dependent ranking problem and a separate visibility limit; increasing backbone size alone has weak support for the present implementation. [Raw representation and schema probe](qwen-representation-v1.md)
 
 ## Larger candidates
 

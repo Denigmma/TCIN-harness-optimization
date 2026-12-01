@@ -1,0 +1,1226 @@
+[
+  {
+    "group": "library-0",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "library-0/list_reservations/short",
+      "library-0/read_policy/short"
+    ],
+    "original": {
+      "cosine_distance": 0.06710180650135714,
+      "pair_margin": 0.06708391221716126,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.05617771649520975,
+        0.12326162871237101
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.21702267457055985,
+      "pair_margin": 0.10880237418287209,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.030524254153709185,
+        0.0782781200291629
+      ]
+    }
+  },
+  {
+    "group": "library-0",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "library-0/list_reservations/middle",
+      "library-0/read_policy/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.10248672874786324,
+        0.10248672874786324
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.030450918110034142,
+        0.030450918110034142
+      ]
+    }
+  },
+  {
+    "group": "library-0",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "library-0/list_reservations/middle_1024",
+      "library-0/read_policy/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.07690472937554421,
+      "pair_margin": 0.06711431096046816,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0643373462142931,
+        0.13145165717476126
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.13839996477994182,
+      "pair_margin": 0.06075474028092687,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0024800165278322517,
+        0.06323475680875912
+      ]
+    }
+  },
+  {
+    "group": "library-1",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-1/list_reservations/short",
+      "library-1/inspect_offer/short"
+    ],
+    "original": {
+      "cosine_distance": 0.1069345333615606,
+      "pair_margin": 0.21322879777724668,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.10430390807358081,
+        0.10892488970366587
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.2408974627913671,
+      "pair_margin": 0.29548097146596275,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.19369421112465623,
+        0.10178676034130651
+      ]
+    }
+  },
+  {
+    "group": "library-1",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-1/list_reservations/middle",
+      "library-1/inspect_offer/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.010683698381639628,
+        -0.010683698381639628
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.03496655884687372,
+        -0.03496655884687372
+      ]
+    }
+  },
+  {
+    "group": "library-1",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-1/list_reservations/middle_1024",
+      "library-1/inspect_offer/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.118887931844781,
+      "pair_margin": 0.2660812330956408,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.11753256739123208,
+        0.14854866570440872
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.12795554175840948,
+      "pair_margin": 0.17177127012095061,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.1466008481250382,
+        0.025170421995912406
+      ]
+    }
+  },
+  {
+    "group": "library-2",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "library-2/list_reservations/short",
+      "library-2/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.08145393627070444,
+      "pair_margin": 0.1899410282426437,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.038181861237584824,
+        0.15175916700505887
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.25909349964088657,
+      "pair_margin": 0.31490883893638344,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.07781199179712772,
+        0.23709684713925572
+      ]
+    }
+  },
+  {
+    "group": "library-2",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "library-2/list_reservations/middle",
+      "library-2/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0707547527215755,
+        0.0707547527215755
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.044172346402069684,
+        0.044172346402069684
+      ]
+    }
+  },
+  {
+    "group": "library-2",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "library-2/list_reservations/middle_1024",
+      "library-2/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.09317444390619097,
+      "pair_margin": 0.21746465930992653,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.03207763132395658,
+        0.18538702798596995
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.15574728508092162,
+      "pair_margin": 0.2159150310283342,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.011966884591948945,
+        0.20394814643638526
+      ]
+    }
+  },
+  {
+    "group": "library-3",
+    "view": "short",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-3/read_policy/short",
+      "library-3/inspect_offer/short"
+    ],
+    "original": {
+      "cosine_distance": 0.057928125765111346,
+      "pair_margin": 0.14223614178463562,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.13124842806156223,
+        0.010987713723073389
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.1216243411947756,
+      "pair_margin": 0.1526101171793715,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.12921086392446385,
+        0.02339925325490766
+      ]
+    }
+  },
+  {
+    "group": "library-3",
+    "view": "middle",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-3/read_policy/middle",
+      "library-3/inspect_offer/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.11658845239769744,
+        -0.11658845239769744
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.06638719154225586,
+        -0.06638719154225586
+      ]
+    }
+  },
+  {
+    "group": "library-3",
+    "view": "middle_1024",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "library-3/read_policy/middle_1024",
+      "library-3/inspect_offer/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.05371321219533149,
+      "pair_margin": 0.14415925565168575,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.11770963738628382,
+        0.02644961826540193
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.044848526020218576,
+      "pair_margin": 0.056650867869239785,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.08633599664797964,
+        -0.029685128778739855
+      ]
+    }
+  },
+  {
+    "group": "library-4",
+    "view": "short",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "library-4/read_policy/short",
+      "library-4/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.0760788961797693,
+      "pair_margin": 0.09523033955188687,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.01626391302876129,
+        0.07896642652312558
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.19075056270900456,
+      "pair_margin": 0.16424716452110422,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.029235338000234368,
+        0.19348250252133858
+      ]
+    }
+  },
+  {
+    "group": "library-4",
+    "view": "middle",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "library-4/read_policy/middle",
+      "library-4/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.033766044859737665,
+        -0.033766044859737665
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.013532857503264328,
+        0.013532857503264328
+      ]
+    }
+  },
+  {
+    "group": "library-4",
+    "view": "middle_1024",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "library-4/read_policy/middle_1024",
+      "library-4/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.07340253589107673,
+      "pair_margin": 0.12509158440756307,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.0290970558045629,
+        0.09599452860300017
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.1344660673990647,
+      "pair_margin": 0.14177746622571485,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.03187372085719009,
+        0.17365118708290495
+      ]
+    }
+  },
+  {
+    "group": "library-5",
+    "view": "short",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "library-5/inspect_offer/short",
+      "library-5/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.022314047869951947,
+      "pair_margin": 0.05446163870005749,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.04694595488476905,
+        0.10140759358482654
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.10844995418305847,
+      "pair_margin": 0.09814307412676515,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.060055727754705135,
+        0.15819880188147029
+      ]
+    }
+  },
+  {
+    "group": "library-5",
+    "view": "middle",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "library-5/inspect_offer/middle",
+      "library-5/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0887265310778258,
+        0.0887265310778258
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.08205317864889417,
+        0.08205317864889417
+      ]
+    }
+  },
+  {
+    "group": "library-5",
+    "view": "middle_1024",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "library-5/inspect_offer/middle_1024",
+      "library-5/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.04747804498707038,
+      "pair_margin": 0.10332478819549773,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.019364577293739638,
+        0.12268936548923737
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.10941529175595649,
+      "pair_margin": 0.09011587023017453,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.07715326425619973,
+        0.16726913448637426
+      ]
+    }
+  },
+  {
+    "group": "storage-0",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "storage-0/list_reservations/short",
+      "storage-0/read_policy/short"
+    ],
+    "original": {
+      "cosine_distance": 0.13779998635426535,
+      "pair_margin": 0.04157314924273525,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.05374123026593214,
+        0.09531437950866739
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.19643665106532585,
+      "pair_margin": 0.10444381866626684,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.03975415427779183,
+        0.06468966438847501
+      ]
+    }
+  },
+  {
+    "group": "storage-0",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "storage-0/list_reservations/middle",
+      "storage-0/read_policy/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.09150502058403576,
+        0.09150502058403576
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.026126983766682765,
+        0.026126983766682765
+      ]
+    }
+  },
+  {
+    "group": "storage-0",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "read_policy"
+    ],
+    "states": [
+      "storage-0/list_reservations/middle_1024",
+      "storage-0/read_policy/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.123389598648387,
+      "pair_margin": 0.038773961135034285,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0843921370133337,
+        0.12316609814836799
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.14976271107566372,
+      "pair_margin": 0.05061989550869572,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.01164728734434528,
+        0.062267182853041
+      ]
+    }
+  },
+  {
+    "group": "storage-1",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-1/list_reservations/short",
+      "storage-1/inspect_offer/short"
+    ],
+    "original": {
+      "cosine_distance": 0.2097245384302407,
+      "pair_margin": 0.2778748193305216,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.13530824855437817,
+        0.14256657077614343
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.22864147953740088,
+      "pair_margin": 0.32303796536746054,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.19824884978520985,
+        0.1247891155822507
+      ]
+    }
+  },
+  {
+    "group": "storage-1",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-1/list_reservations/middle",
+      "storage-1/inspect_offer/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.04922321956210207,
+        0.04922321956210207
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.004764569486147674,
+        -0.004764569486147674
+      ]
+    }
+  },
+  {
+    "group": "storage-1",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-1/list_reservations/middle_1024",
+      "storage-1/inspect_offer/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.16516623432320438,
+      "pair_margin": 0.28700527367615647,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.09504178262334395,
+        0.19196349105281252
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.14198249337314733,
+      "pair_margin": 0.18093244057812718,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.12548515603847532,
+        0.055447284539651864
+      ]
+    }
+  },
+  {
+    "group": "storage-2",
+    "view": "short",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "storage-2/list_reservations/short",
+      "storage-2/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.1843432761138913,
+      "pair_margin": 0.29183787632902014,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.04959072892237515,
+        0.242247147406645
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.22107882155905378,
+      "pair_margin": 0.28423770192074593,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.033470970927727994,
+        0.25076673099301794
+      ]
+    }
+  },
+  {
+    "group": "storage-2",
+    "view": "middle",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "storage-2/list_reservations/middle",
+      "storage-2/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.16131290962915923,
+        0.16131290962915923
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.10061083098952384,
+        0.10061083098952384
+      ]
+    }
+  },
+  {
+    "group": "storage-2",
+    "view": "middle_1024",
+    "targets": [
+      "list_reservations",
+      "search_offers"
+    ],
+    "states": [
+      "storage-2/list_reservations/middle_1024",
+      "storage-2/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.1346330737708705,
+      "pair_margin": 0.2342957336191568,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.015010105275548136,
+        0.24930583889470492
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.17366089602742038,
+      "pair_margin": 0.20723216094630248,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.025904701815188336,
+        0.23313686276149082
+      ]
+    }
+  },
+  {
+    "group": "storage-3",
+    "view": "short",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-3/read_policy/short",
+      "storage-3/inspect_offer/short"
+    ],
+    "original": {
+      "cosine_distance": 0.06286733230131501,
+      "pair_margin": 0.1466844015854063,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.06785646143740776,
+        0.07882794014799854
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.12390377910149243,
+      "pair_margin": 0.15823826038786415,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.09380739019608098,
+        0.06443087019178317
+      ]
+    }
+  },
+  {
+    "group": "storage-3",
+    "view": "middle",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-3/read_policy/middle",
+      "storage-3/inspect_offer/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.03695288712582612,
+        -0.03695288712582612
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        0.03455482086392375,
+        -0.03455482086392375
+      ]
+    }
+  },
+  {
+    "group": "storage-3",
+    "view": "middle_1024",
+    "targets": [
+      "read_policy",
+      "inspect_offer"
+    ],
+    "states": [
+      "storage-3/read_policy/middle_1024",
+      "storage-3/inspect_offer/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.05970096342529877,
+      "pair_margin": 0.15001289068142398,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.06040699340342204,
+        0.08960589727800194
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.051837117164299965,
+      "pair_margin": 0.070493773789643,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": true,
+      "single_two_choice_credit": 1.0,
+      "target_distractor_margins": [
+        0.06677965501635291,
+        0.003714118773290087
+      ]
+    }
+  },
+  {
+    "group": "storage-4",
+    "view": "short",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "storage-4/read_policy/short",
+      "storage-4/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.07477177366734016,
+      "pair_margin": 0.09286208087710257,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.07829259511801534,
+        0.1711546759951179
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.16013810578661075,
+      "pair_margin": 0.11089032569527091,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.10863741892094103,
+        0.21952774461621194
+      ]
+    }
+  },
+  {
+    "group": "storage-4",
+    "view": "middle",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "storage-4/read_policy/middle",
+      "storage-4/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.07990140264140233,
+        0.07990140264140233
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0711102501819394,
+        0.0711102501819394
+      ]
+    }
+  },
+  {
+    "group": "storage-4",
+    "view": "middle_1024",
+    "targets": [
+      "read_policy",
+      "search_offers"
+    ],
+    "states": [
+      "storage-4/read_policy/middle_1024",
+      "storage-4/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.0815655816110762,
+      "pair_margin": 0.1076696460511476,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.0595205059608519,
+        0.1671901520119995
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.13547755763525907,
+      "pair_margin": 0.12796920296556702,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.07596246557174724,
+        0.20393166853731426
+      ]
+    }
+  },
+  {
+    "group": "storage-5",
+    "view": "short",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "storage-5/inspect_offer/short",
+      "storage-5/search_offers/short"
+    ],
+    "original": {
+      "cosine_distance": 0.025895498305416445,
+      "pair_margin": 0.062212824125020494,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.06391511775924574,
+        0.12612794188426624
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.09198889547182626,
+      "pair_margin": 0.07504646686005956,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.08792938994776178,
+        0.16297585680782134
+      ]
+    }
+  },
+  {
+    "group": "storage-5",
+    "view": "middle",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "storage-5/inspect_offer/middle",
+      "storage-5/search_offers/middle"
+    ],
+    "original": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.12375105389034202,
+        0.12375105389034202
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.0,
+      "pair_margin": 0.0,
+      "correct_pair_assignment": 0.5,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.10581714869245229,
+        0.10581714869245229
+      ]
+    }
+  },
+  {
+    "group": "storage-5",
+    "view": "middle_1024",
+    "targets": [
+      "inspect_offer",
+      "search_offers"
+    ],
+    "states": [
+      "storage-5/inspect_offer/middle_1024",
+      "storage-5/search_offers/middle_1024"
+    ],
+    "original": {
+      "cosine_distance": 0.0577757310748885,
+      "pair_margin": 0.11368932809041976,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.021679989305336766,
+        0.13536931739575653
+      ]
+    },
+    "adapted": {
+      "cosine_distance": 0.10405409848233385,
+      "pair_margin": 0.07440800761129929,
+      "correct_pair_assignment": 1.0,
+      "both_two_choice_correct": false,
+      "single_two_choice_credit": 0.5,
+      "target_distractor_margins": [
+        -0.09950863615052064,
+        0.17391664376181992
+      ]
+    }
+  }
+]

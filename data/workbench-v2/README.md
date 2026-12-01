@@ -14,4 +14,3 @@ The cases cover quotes, reservation changes, invoice auditing, stock reconciliat
 To reproduce the files run `python data/workbench-v2/prepare.py` from the repository root. To validate both checksums and exercise a single silent scenario locally use `python -m testing.bench.run_v2 --actor offline-scripted --harness native --condition silence --case-id code-repair-01 --output outputs/workbench-demo`. The repository supplies the isolated environment and grader. File edits, drafts, bookings and search results exist only in the simulated workspace.
 
 [Project and benchmark runner](https://github.com/Denigmma/TCIN-harness-optimization) · [Kaggle dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
-

@@ -356,7 +356,7 @@ def main():
         "python scripts/pretest_budget.py",
         "```",
         "",
-        "For a subsequently approved study use the selected profile with `--execute --stop-after-block 1 --output runs/study-v2`. Continuing with the same profile, directory and `--resume` reuses recorded cases. [Machine-readable budgets](../testing/bench/results/pretest-budget-v2.json) · [Planned contrasts](../configs/study-v2.json)",
+        "For a subsequently approved study use the selected profile with `--execute --stop-after-block 1 --output runs/study-v2`. Continuing with the same profile, directory and `--resume` reuses recorded cases. [Machine-readable budgets](../testing/bench/results/pretest-budget-v2.json) · [Planned contrasts](../configs/study-v2.json) · [Kaggle host preparation and journal recovery](workbench-kaggle-host.md)",
     ]
     (ROOT / "docs/openrouter-budget-v2.md").write_text("\n".join(lines) + "\n")
 
