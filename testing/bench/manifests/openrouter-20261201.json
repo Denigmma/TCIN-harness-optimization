@@ -1,0 +1,2193 @@
+{
+  "retrieved_utc": "2026-12-01T14:25:44+00:00",
+  "source": "https://openrouter.ai/api/v1/models",
+  "response_sha256": "9aecf44b8317c03afa4333b73f502b5655b637dedef6a0105d992e103f135b5f",
+  "models": {
+    "qwen/qwen4-max": {
+      "pricing": {
+        "prompt": "0.000001425",
+        "completion": "0.000004275",
+        "input_cache_read": "0.00000007125",
+        "input_cache_write": "0.00000178125"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logprobs",
+        "max_tokens",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 1000000,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "weights": null,
+      "endpoints_url": "https://openrouter.ai/api/v1/models/qwen/qwen4-max/endpoints",
+      "endpoints_sha256": "c06c9da630c522b33eadf3a5aca35b871b1fcd2309ebbcc2e9746b646b7ac44e",
+      "tool_routes": [
+        {
+          "tag": "alibaba",
+          "provider": "Alibaba",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000001425",
+            "completion": "0.000004275",
+            "input_cache_read": "0.00000007125",
+            "input_cache_write": "0.00000178125",
+            "discount": 0.05
+          }
+        }
+      ]
+    },
+    "openai/gpt-6.1-terra": {
+      "pricing": {
+        "prompt": "0.000001",
+        "completion": "0.000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000005",
+        "input_cache_write": "0.00000125",
+        "overrides": [
+          {
+            "min_prompt_tokens": 272000,
+            "prompt": "0.000002",
+            "completion": "0.0000075",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025"
+          }
+        ]
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_completion_tokens",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "seed",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "context_length": 1050000,
+      "input_modalities": [
+        "file",
+        "image",
+        "text"
+      ],
+      "weights": null,
+      "endpoints_url": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints",
+      "endpoints_sha256": "81c5699628ba39a877d866612707b65ec679cb8f2894c98d3d72acf1a4ea6ea7",
+      "tool_routes": [
+        {
+          "tag": "google-vertex/global",
+          "provider": "Google",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000001",
+            "completion": "0.000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.00000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.000002",
+                "completion": "0.0000075",
+                "input_cache_read": "0.0000001",
+                "input_cache_write": "0.0000025"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "azure",
+          "provider": "Azure",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000001",
+            "completion": "0.000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.00000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.000002",
+                "completion": "0.0000075",
+                "input_cache_read": "0.0000001",
+                "input_cache_write": "0.0000025"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "openai",
+          "provider": "OpenAI",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000001",
+            "completion": "0.000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.00000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.000002",
+                "completion": "0.0000075",
+                "input_cache_read": "0.0000001",
+                "input_cache_write": "0.0000025"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "pricing": {
+        "prompt": "0.00000002",
+        "completion": "0.0000002",
+        "input_cache_read": "0.000000001"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "min_p",
+        "parallel_tool_calls",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 1048576,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "endpoints_url": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints",
+      "endpoints_sha256": "01ca495000cf47e667461f0dda955906658fdef134b94ec91bb958736ddb3093",
+      "tool_routes": [
+        {
+          "tag": "sail-research/fp4/us",
+          "provider": "Sail Research",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000002",
+            "completion": "0.0000002",
+            "input_cache_read": "0.000000001",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "sail-research/fp4",
+          "provider": "Sail Research",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000002",
+            "completion": "0.0000002",
+            "input_cache_read": "0.000000001",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "wafer/us",
+          "provider": "Wafer",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000036",
+            "completion": "0.0000005",
+            "input_cache_read": "0.00000001",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "ambient/fp4",
+          "provider": "Ambient",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000045",
+            "completion": "0.00000025",
+            "input_cache_read": "0.0000000025",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "pearl-research/fp4",
+          "provider": "Pearl Research",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000005",
+            "completion": "0.0000003",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "particle-ai/us",
+          "provider": "Particle AI",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000005",
+            "completion": "0.0000009",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "tenstorrent/fp8",
+          "provider": "Tenstorrent",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000054",
+            "completion": "0.0000003",
+            "input_cache_read": "0.0000000024",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "morph/fp8",
+          "provider": "Morph",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000059",
+            "completion": "0.00000052",
+            "input_cache_read": "0.000000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "wafer/mxfp4",
+          "provider": "Wafer",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000066",
+            "completion": "0.0000005",
+            "input_cache_read": "0.0000000065",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "baidu/fp8",
+          "provider": "Baidu",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000007476",
+            "completion": "0.00000030171",
+            "input_cache_read": "0.000000001602",
+            "discount": 0.733
+          }
+        },
+        {
+          "tag": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000075",
+            "completion": "0.0000003",
+            "input_cache_read": "0.0000000015",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_days": [
+                  "saturday",
+                  "sunday"
+                ],
+                "prompt": "0.000000075",
+                "completion": "0.0000003",
+                "input_cache_read": "0.0000000015"
+              },
+              {
+                "utc_start": 0,
+                "utc_end": 100,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.000000075",
+                "completion": "0.0000003",
+                "input_cache_read": "0.0000000015"
+              },
+              {
+                "utc_start": 100,
+                "utc_end": 400,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              },
+              {
+                "utc_start": 400,
+                "utc_end": 600,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.000000075",
+                "completion": "0.0000003",
+                "input_cache_read": "0.0000000015"
+              },
+              {
+                "utc_start": 600,
+                "utc_end": 1000,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              },
+              {
+                "utc_start": 1000,
+                "utc_end": 0,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.000000075",
+                "completion": "0.0000003",
+                "input_cache_read": "0.0000000015"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "cloudflare",
+          "provider": "Cloudflare",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000075",
+            "completion": "0.0000003",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "inference-net/us",
+          "provider": "InferenceNet",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000008",
+            "completion": "0.000000635",
+            "input_cache_read": "0.000000008",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "inference-net/fp8",
+          "provider": "InferenceNet",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000008",
+            "completion": "0.000000635",
+            "input_cache_read": "0.000000008",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "streamlake/fp8",
+          "provider": "StreamLake",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000009",
+            "completion": "0.00000036",
+            "input_cache_read": "0.0000000018",
+            "discount": 0.7
+          }
+        },
+        {
+          "tag": "alibaba",
+          "provider": "Alibaba",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000009",
+            "completion": "0.00000036",
+            "input_cache_read": "0.0000000018",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_start": 0,
+                "utc_end": 1400,
+                "prompt": "0.00000018",
+                "completion": "0.00000072",
+                "input_cache_read": "0.0000000036"
+              },
+              {
+                "utc_start": 1400,
+                "utc_end": 0,
+                "prompt": "0.00000009",
+                "completion": "0.00000036",
+                "input_cache_read": "0.0000000018"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "deepinfra/fp8",
+          "provider": "DeepInfra",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000098",
+            "completion": "0.000000294",
+            "input_cache_read": "0.00000000294",
+            "discount": 0.51
+          }
+        },
+        {
+          "tag": "modelrun/fp4",
+          "provider": "ModelRun",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "cohere/fp8",
+          "provider": "Cohere",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000115",
+            "completion": "0.0000004",
+            "input_cache_read": "0.0000000025",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "river",
+          "provider": "River",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000012",
+            "completion": "0.00000048",
+            "input_cache_read": "0.0000000024",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "relace/fp4",
+          "provider": "Relace",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.00000012",
+            "completion": "0.0000005",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "doubleword/fp8",
+          "provider": "Doubleword",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.0000006",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "fireworks/spot",
+          "provider": "Fireworks",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.0000006",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "siliconflow/fp8",
+          "provider": "SiliconFlow",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.0000006",
+            "input_cache_read": "0.000000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "deepseek",
+          "provider": "DeepSeek",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.0000006",
+            "input_cache_read": "0.000000003",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_days": [
+                  "saturday",
+                  "sunday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              },
+              {
+                "utc_start": 0,
+                "utc_end": 100,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              },
+              {
+                "utc_start": 100,
+                "utc_end": 400,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.0000003",
+                "completion": "0.0000012",
+                "input_cache_read": "0.000000006"
+              },
+              {
+                "utc_start": 400,
+                "utc_end": 600,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              },
+              {
+                "utc_start": 600,
+                "utc_end": 1000,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.0000003",
+                "completion": "0.0000012",
+                "input_cache_read": "0.000000006"
+              },
+              {
+                "utc_start": 1000,
+                "utc_end": 0,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000015",
+                "completion": "0.0000006",
+                "input_cache_read": "0.000000003"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "makora/fp8",
+          "provider": "Makora",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.0000008",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "novita/fp8",
+          "provider": "Novita",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000165",
+            "completion": "0.00000066",
+            "input_cache_read": "0.0000000033",
+            "discount": 0.45
+          }
+        },
+        {
+          "tag": "crusoe/fp8",
+          "provider": "Crusoe",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001885",
+            "completion": "0.00000078",
+            "input_cache_read": "0.00000000455",
+            "discount": 0.35
+          }
+        },
+        {
+          "tag": "primeintellect",
+          "provider": "PrimeIntellect",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000194",
+            "completion": "0.0000007",
+            "input_cache_read": "0.000000007",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "digitalocean",
+          "provider": "DigitalOcean",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000195",
+            "completion": "0.00000078",
+            "input_cache_read": "0.0000000039",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "ionstream",
+          "provider": "Ionstream",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000021",
+            "completion": "0.00000062",
+            "input_cache_read": "0.0000000105",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "featherless/fp8",
+          "provider": "Featherless",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000225",
+            "completion": "0.0000009",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "primalabs",
+          "provider": "PrimaLabs",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000024",
+            "completion": "0.00000096",
+            "input_cache_read": "0.0000000048",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "modal",
+          "provider": "Modal",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000025",
+            "completion": "0.000001",
+            "input_cache_read": "0.000000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "krea/fp8",
+          "provider": "Krea",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000029",
+            "completion": "0.00000116",
+            "input_cache_read": "0.0000000068",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "inceptron/fp4",
+          "provider": "Inceptron",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000009",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "google-vertex/global",
+          "provider": "Google",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "coreweave/fp8",
+          "provider": "CoreWeave",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "near-ai",
+          "provider": "Near AI",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "venice/fp8",
+          "provider": "Venice",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.0000000075",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "mistral/fp8",
+          "provider": "Mistral",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000007",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "nebius/fp4",
+          "provider": "Nebius",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "reka",
+          "provider": "Reka",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "together",
+          "provider": "Together",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "fireworks",
+          "provider": "Fireworks",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "baseten",
+          "provider": "BaseTen",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000007",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "parasail/fp8",
+          "provider": "Parasail",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000003",
+            "completion": "0.0000012",
+            "input_cache_read": "0.000000006",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "together/us",
+          "provider": "Together",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.000000375",
+            "completion": "0.0000015",
+            "input_cache_read": "0.0000000075",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "fireworks/us",
+          "provider": "Fireworks",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000045",
+            "completion": "0.0000018",
+            "input_cache_read": "0.000000009",
+            "discount": 0
+          }
+        }
+      ]
+    },
+    "anthropic/claude-haiku-5.5": {
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000001",
+        "input_cache_write": "0.000000125",
+        "input_cache_write_1h": "0.0000002",
+        "overrides": [
+          {
+            "min_prompt_tokens": 100000,
+            "prompt": "0.0000005",
+            "completion": "0.0000025",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.000000625",
+            "input_cache_write_1h": "0.000001"
+          }
+        ]
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_completion_tokens",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "stop",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "context_length": 1000000,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "weights": null,
+      "endpoints_url": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
+      "endpoints_sha256": "bc9e9ca064c762aa2d364bb011323cdbe43e6585ef596c40e5cd1a4741472cd9",
+      "tool_routes": [
+        {
+          "tag": "google-vertex/global",
+          "provider": "Google",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 100000,
+                "prompt": "0.0000005",
+                "completion": "0.0000025",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.000000625",
+                "input_cache_write_1h": "0.000001"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "claude-on-aws",
+          "provider": "Claude Platform on AWS",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 100000,
+                "prompt": "0.0000005",
+                "completion": "0.0000025",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.000000625",
+                "input_cache_write_1h": "0.000001"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "azure/global",
+          "provider": "Azure",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 100000,
+                "prompt": "0.0000005",
+                "completion": "0.0000025",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.000000625",
+                "input_cache_write_1h": "0.000001"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "anthropic",
+          "provider": "Anthropic",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 100000,
+                "prompt": "0.0000005",
+                "completion": "0.0000025",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.000000625",
+                "input_cache_write_1h": "0.000001"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "amazon-bedrock",
+          "provider": "Amazon Bedrock",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 100000,
+                "prompt": "0.0000005",
+                "completion": "0.0000025",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.000000625",
+                "input_cache_write_1h": "0.000001"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "anthropic/claude-sonnet-5.5": {
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "web_search": "0.01",
+        "input_cache_read": "0.0000001",
+        "input_cache_write": "0.0000025",
+        "input_cache_write_1h": "0.000004"
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_completion_tokens",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "stop",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "context_length": 1000000,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "weights": null,
+      "endpoints_url": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints",
+      "endpoints_sha256": "8042ad300cdd6747e8b3033a4dd6778721b2813f9d35717c535f8c3410808614",
+      "tool_routes": [
+        {
+          "tag": "google-vertex/global",
+          "provider": "Google",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000002",
+            "completion": "0.00001",
+            "web_search": "0.01",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "input_cache_write_1h": "0.000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "amazon-bedrock",
+          "provider": "Amazon Bedrock",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000002",
+            "completion": "0.00001",
+            "web_search": "0.01",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "input_cache_write_1h": "0.000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "azure/global",
+          "provider": "Azure",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000002",
+            "completion": "0.00001",
+            "web_search": "0.01",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "input_cache_write_1h": "0.000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "claude-on-aws",
+          "provider": "Claude Platform on AWS",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.000002",
+            "completion": "0.00001",
+            "web_search": "0.01",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "input_cache_write_1h": "0.000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "anthropic",
+          "provider": "Anthropic",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000002",
+            "completion": "0.00001",
+            "web_search": "0.01",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "input_cache_write_1h": "0.000004",
+            "discount": 0
+          }
+        }
+      ]
+    },
+    "openai/gpt-6-luna": {
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000001",
+        "input_cache_write": "0.000000125",
+        "overrides": [
+          {
+            "min_prompt_tokens": 272000,
+            "prompt": "0.0000002",
+            "completion": "0.00000075",
+            "input_cache_read": "0.00000002",
+            "input_cache_write": "0.00000025"
+          }
+        ]
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_completion_tokens",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "seed",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "context_length": 1050000,
+      "input_modalities": [
+        "file",
+        "image",
+        "text"
+      ],
+      "weights": null,
+      "endpoints_url": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
+      "endpoints_sha256": "d510556273b6b2cd61d5a4cd4dde038d6b7550689315b6cac78936c10de2548a",
+      "tool_routes": [
+        {
+          "tag": "google-vertex/global",
+          "provider": "Google",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.0000002",
+                "completion": "0.00000075",
+                "input_cache_read": "0.00000002",
+                "input_cache_write": "0.00000025"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "amazon-bedrock/global",
+          "provider": "Amazon Bedrock",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.0000002",
+                "completion": "0.00000075",
+                "input_cache_read": "0.00000002",
+                "input_cache_write": "0.00000025"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "openai",
+          "provider": "OpenAI",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.0000002",
+                "completion": "0.00000075",
+                "input_cache_read": "0.00000002",
+                "input_cache_write": "0.00000025"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "azure",
+          "provider": "Azure",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.0000005",
+            "web_search": "0.01",
+            "input_cache_read": "0.00000001",
+            "input_cache_write": "0.000000125",
+            "discount": 0,
+            "overrides": [
+              {
+                "min_prompt_tokens": 272000,
+                "prompt": "0.0000002",
+                "completion": "0.00000075",
+                "input_cache_read": "0.00000002",
+                "input_cache_write": "0.00000025"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "qwen/qwen3.8-27b": {
+      "pricing": {
+        "prompt": "0.00000006",
+        "completion": "0.00000196",
+        "input_cache_read": "0.000000059"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_a",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 1024000,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "weights": "Qwen/Qwen3.8-27B",
+      "endpoints_url": "https://openrouter.ai/api/v1/models/qwen/qwen3.8-27b/endpoints",
+      "endpoints_sha256": "d7eb27bf81cdddf7434284b183574767307abdf65472094284d099217221ae35",
+      "tool_routes": [
+        {
+          "tag": "darkbloom/fp4",
+          "provider": "Darkbloom",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000035",
+            "completion": "0.0000015",
+            "input_cache_read": "0.0000000175",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "chutes/fp8",
+          "provider": "Chutes",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000039",
+            "completion": "0.00000125",
+            "input_cache_read": "0.0000000039",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "near-ai/fp8",
+          "provider": "Near AI",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000004",
+            "completion": "0.00000135",
+            "input_cache_read": "0.000000018",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "ionstream/fp8",
+          "provider": "Ionstream",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000004",
+            "completion": "0.00000195",
+            "input_cache_read": "0.00000002",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "modal",
+          "provider": "Modal",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000004",
+            "completion": "0.0000023",
+            "input_cache_read": "0.00000002",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "wafer/fp8",
+          "provider": "Wafer",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000006",
+            "completion": "0.00000196",
+            "input_cache_read": "0.000000059",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "river",
+          "provider": "River",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.000002",
+            "input_cache_read": "0.00000002",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "pearl-research/fp8",
+          "provider": "Pearl Research",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.000002",
+            "input_cache_read": "0.00000002",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "mancer/fp8",
+          "provider": "Mancer 2",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000125",
+            "completion": "0.0000015",
+            "input_cache_read": "0.00000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "tenstorrent/fp8",
+          "provider": "Tenstorrent",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000013",
+            "completion": "0.0000014",
+            "input_cache_read": "0.000000044",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "deepinfra/fp8",
+          "provider": "DeepInfra",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000015",
+            "completion": "0.000001875",
+            "input_cache_read": "0.0000000375",
+            "discount": 0.25
+          }
+        },
+        {
+          "tag": "streamlake",
+          "provider": "StreamLake",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000175",
+            "completion": "0.00000105",
+            "input_cache_read": "0.000000035",
+            "discount": 0.65
+          }
+        },
+        {
+          "tag": "modelrun/fp4",
+          "provider": "ModelRun",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000002",
+            "completion": "0.0000025",
+            "input_cache_read": "0.00000009",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "akashml/fp8",
+          "provider": "AkashML",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000225",
+            "completion": "0.00000198",
+            "input_cache_read": "0.00000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "primeintellect/fp8",
+          "provider": "PrimeIntellect",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000024",
+            "completion": "0.0000022",
+            "input_cache_read": "0.00000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "parasail/fp8",
+          "provider": "Parasail",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000024",
+            "completion": "0.0000022",
+            "input_cache_read": "0.00000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "coreweave/fp8",
+          "provider": "CoreWeave",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000004",
+            "completion": "0.000003",
+            "input_cache_read": "0.00000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "siliconflow/fp8",
+          "provider": "SiliconFlow",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.000000425",
+            "completion": "0.00000255",
+            "input_cache_read": "0.000000085",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "alibaba",
+          "provider": "Alibaba",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000425",
+            "completion": "0.00000255",
+            "input_cache_read": "0.000000085",
+            "input_cache_write": "0.00000053125",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "nebius/fp4",
+          "provider": "Nebius",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000045",
+            "completion": "0.000003",
+            "input_cache_read": "0.0000001",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "cloudflare",
+          "provider": "Cloudflare",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000045",
+            "completion": "0.0000032",
+            "input_cache_read": "0.00000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "reka/fp8",
+          "provider": "Reka",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000045",
+            "completion": "0.0000032",
+            "input_cache_read": "0.00000005",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "cerebras/fp16",
+          "provider": "Cerebras",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000099",
+            "completion": "0.00000149",
+            "input_cache_read": "0.00000099",
+            "discount": 0
+          }
+        }
+      ]
+    },
+    "deepseek/deepseek-v4-pro-0813": {
+      "pricing": {
+        "prompt": "0.000000111",
+        "completion": "0.0000043",
+        "input_cache_read": "0.000000097"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 1048576,
+      "input_modalities": [
+        "text"
+      ],
+      "weights": "deepseek-ai/DeepSeek-V4-Pro-0813",
+      "endpoints_url": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-pro-0813/endpoints",
+      "endpoints_sha256": "e614cf0d7384b070a2cb90420180c2149b8467f3e4048e3324f73ebfcad28776",
+      "tool_routes": [
+        {
+          "tag": "relace/fp4",
+          "provider": "Relace",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000000999",
+            "completion": "0.0000044",
+            "input_cache_read": "0.0000000999",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "wafer/us",
+          "provider": "Wafer",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000111",
+            "completion": "0.0000043",
+            "input_cache_read": "0.000000097",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "wafer/mxfp4",
+          "provider": "Wafer",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000275",
+            "completion": "0.0000043",
+            "input_cache_read": "0.000000274",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "alibaba",
+          "provider": "Alibaba",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000005808",
+            "completion": "0.0000017424",
+            "input_cache_read": "0.00000005808",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_start": 0,
+                "utc_end": 1400,
+                "prompt": "0.000001122",
+                "completion": "0.000003366",
+                "input_cache_read": "0.0000001122"
+              },
+              {
+                "utc_start": 1400,
+                "utc_end": 0,
+                "prompt": "0.0000005808",
+                "completion": "0.0000017424",
+                "input_cache_read": "0.00000005808"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "alibaba/us-east-1",
+          "provider": "Alibaba",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000066",
+            "completion": "0.00000198",
+            "input_cache_read": "0.000000066",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_start": 0,
+                "utc_end": 1400,
+                "prompt": "0.00000132",
+                "completion": "0.00000396",
+                "input_cache_read": "0.000000132"
+              },
+              {
+                "utc_start": 1400,
+                "utc_end": 0,
+                "prompt": "0.00000066",
+                "completion": "0.00000198",
+                "input_cache_read": "0.000000066"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "deepseek",
+          "provider": "DeepSeek",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000066",
+            "completion": "0.00000198",
+            "input_cache_read": "0.000000022",
+            "discount": 0,
+            "overrides": [
+              {
+                "utc_days": [
+                  "saturday",
+                  "sunday"
+                ],
+                "prompt": "0.00000066",
+                "completion": "0.00000198",
+                "input_cache_read": "0.000000022"
+              },
+              {
+                "utc_start": 0,
+                "utc_end": 100,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000066",
+                "completion": "0.00000198",
+                "input_cache_read": "0.000000022"
+              },
+              {
+                "utc_start": 100,
+                "utc_end": 400,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000132",
+                "completion": "0.00000396",
+                "input_cache_read": "0.000000044"
+              },
+              {
+                "utc_start": 400,
+                "utc_end": 600,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000066",
+                "completion": "0.00000198",
+                "input_cache_read": "0.000000022"
+              },
+              {
+                "utc_start": 600,
+                "utc_end": 1000,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000132",
+                "completion": "0.00000396",
+                "input_cache_read": "0.000000044"
+              },
+              {
+                "utc_start": 1000,
+                "utc_end": 0,
+                "utc_days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "prompt": "0.00000066",
+                "completion": "0.00000198",
+                "input_cache_read": "0.000000022"
+              }
+            ]
+          }
+        },
+        {
+          "tag": "pearl-research/fp8",
+          "provider": "Pearl Research",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.0000011",
+            "completion": "0.0000033",
+            "input_cache_read": "0.000000043",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "novita/fp8",
+          "provider": "Novita",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000001254",
+            "completion": "0.000003762",
+            "input_cache_read": "0.0000000418",
+            "discount": 0.05
+          }
+        },
+        {
+          "tag": "deepinfra/fp8",
+          "provider": "DeepInfra",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000013",
+            "completion": "0.0000026",
+            "input_cache_read": "0.0000001",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "coreweave/fp8",
+          "provider": "CoreWeave",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000131",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000044",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "baseten/fp4",
+          "provider": "BaseTen",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000132",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "nebius/fp8",
+          "provider": "Nebius",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.00000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "baidu/fp8",
+          "provider": "Baidu",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000042",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "parasail/fp8",
+          "provider": "Parasail",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000044",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "together",
+          "provider": "Together",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.00000013",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "digitalocean",
+          "provider": "DigitalOcean",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000044",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "siliconflow/fp8",
+          "provider": "SiliconFlow",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000132",
+            "completion": "0.00000396",
+            "input_cache_read": "0.000000044",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "venice",
+          "provider": "Venice",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000165",
+            "completion": "0.00000495",
+            "input_cache_read": "0.000000165",
+            "discount": 0
+          }
+        }
+      ]
+    },
+    "qwen/qwen3.5-9b": {
+      "pricing": {
+        "prompt": "0.000000085",
+        "completion": "0.000000125",
+        "input_cache_read": "0.0000000765"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 262144,
+      "input_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "weights": "Qwen/Qwen3.5-9B",
+      "endpoints_url": "https://openrouter.ai/api/v1/models/qwen/qwen3.5-9b/endpoints",
+      "endpoints_sha256": "ad2e7c3d81c9f0232294bda8dea54b760d60e672f863502cc57836f590a4428c",
+      "tool_routes": [
+        {
+          "tag": "darkbloom/fp4",
+          "provider": "Darkbloom",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000007644",
+            "completion": "0.00000011172",
+            "input_cache_read": "0.00000004",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "primeintellect/bf16",
+          "provider": "PrimeIntellect",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000085",
+            "completion": "0.000000125",
+            "input_cache_read": "0.0000000765",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "siliconflow/fp8",
+          "provider": "SiliconFlow",
+          "status": -2,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.00000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "deepinfra/bf16",
+          "provider": "DeepInfra",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000001",
+            "completion": "0.00000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "together",
+          "provider": "Together",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000017",
+            "completion": "0.00000025",
+            "discount": 0
+          }
+        }
+      ]
+    },
+    "openai/gpt-oss-20b": {
+      "pricing": {
+        "prompt": "0.00000017",
+        "completion": "0.00000036",
+        "input_cache_read": "0.00000009"
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "context_length": 131072,
+      "input_modalities": [
+        "text"
+      ],
+      "weights": "openai/gpt-oss-20b",
+      "endpoints_url": "https://openrouter.ai/api/v1/models/openai/gpt-oss-20b/endpoints",
+      "endpoints_sha256": "ef1b29f64f308c1c7dcba3974ac8d882b4728c05494ef63c3b6065ce15dfeec5",
+      "tool_routes": [
+        {
+          "tag": "darkbloom/fp4",
+          "provider": "Darkbloom",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000017",
+            "completion": "0.000000085",
+            "input_cache_read": "0.0000000085",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "akashml/fp4",
+          "provider": "AkashML",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.000000018",
+            "completion": "0.00000009",
+            "input_cache_read": "0.000000009",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "coreweave/fp4",
+          "provider": "CoreWeave",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000003",
+            "completion": "0.00000013",
+            "input_cache_read": "0.00000003",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "deepinfra/bf16",
+          "provider": "DeepInfra",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000003",
+            "completion": "0.00000014",
+            "input_cache_read": "0.000000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "parasail/fp4",
+          "provider": "Parasail",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000003",
+            "completion": "0.00000015",
+            "input_cache_read": "0.00000002",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "amazon-bedrock/eu-west-1",
+          "provider": "Amazon Bedrock",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000007",
+            "completion": "0.00000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "amazon-bedrock",
+          "provider": "Amazon Bedrock",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000007",
+            "completion": "0.00000015",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "groq",
+          "provider": "Groq",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.00000017",
+            "completion": "0.00000036",
+            "input_cache_read": "0.00000009",
+            "discount": 0
+          }
+        },
+        {
+          "tag": "primeintellect/fp4",
+          "provider": "PrimeIntellect",
+          "status": 0,
+          "pricing": {
+            "prompt": "0.0000002",
+            "completion": "0.0000003",
+            "input_cache_read": "0.00000018",
+            "discount": 0
+          }
+        }
+      ]
+    }
+  }
+}

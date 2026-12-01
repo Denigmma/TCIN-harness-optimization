@@ -1,0 +1,2112 @@
+{
+  "benchmark": "workbench-v2",
+  "corpus_sha256": {
+    "original/cases.jsonl": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+    "annotated/outcomes.jsonl": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401"
+  },
+  "case_ids": [
+    "service-book-01",
+    "service-amend-01",
+    "invoice-audit-01",
+    "stock-reconcile-01",
+    "calendar-book-01",
+    "calendar-reschedule-01",
+    "draft-revise-01",
+    "handoff-01",
+    "code-repair-01",
+    "source-search-01"
+  ],
+  "actor": "offline-scripted",
+  "harness": "native",
+  "tier": "harrier-0.6b",
+  "checkpoint_sha256": {
+    "model.json": "60e69d99eeb5d70a38388aa2ee8e00e56029ac610070be90eb0406b6376297d1",
+    "heads.safetensors": "2f96ecf1b6fba4523115469cf671fc5b8b9724c7ce3edf229adb62feae57b57b",
+    "adapter/adapter_model.safetensors": "53bb00f9eaf94ad01cb48530bff530f71745d63cedfe62565b37268fcdffba4b"
+  },
+  "trained_kernel": "denismuradyan/tcin-harrier-0-6b/1",
+  "selected_epoch": 3,
+  "backbone_revision": "f9b9dc8d367d443f2479d27aa5d8d2850c0774ee",
+  "device": "cpu",
+  "seed": 10000,
+  "input_token_estimator": "o200k_base applied to compact JSON [messages,schemas]",
+  "tiktoken_version": "0.12.0",
+  "turns": [
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "family": "service-book",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 13.946617519999904,
+      "advisor_seconds": 13.944028149000133,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 14137,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "family": "service-book",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 10.733692686999916,
+      "advisor_seconds": 10.732129473999976,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 24717,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "family": "service-amend",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 10.094227226000044,
+      "advisor_seconds": 10.092893426999922,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 14328,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "family": "service-amend",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 14.581341038000005,
+      "advisor_seconds": 14.57915400100012,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 31408,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "family": "invoice-audit",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 12.570462814000052,
+      "advisor_seconds": 12.569098424000003,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 14529,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "family": "invoice-audit",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 10.657526272000041,
+      "advisor_seconds": 10.65602905899982,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 27153,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "family": "stock-reconcile",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 10.79391547800003,
+      "advisor_seconds": 10.792566465999926,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 14461,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "family": "stock-reconcile",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 10.691651971000056,
+      "advisor_seconds": 10.690172123000025,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 27017,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "family": "calendar-book",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 12.416274280000039,
+      "advisor_seconds": 12.415007064000065,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 15308,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "family": "calendar-book",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 14.271642810999992,
+      "advisor_seconds": 14.26950394700009,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 4,
+      "serialized_actor_input_bytes": 34219,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "family": "calendar-reschedule",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 10.339809605000028,
+      "advisor_seconds": 10.338432744000102,
+      "advisor_calls": 3,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 15397,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "family": "calendar-reschedule",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 14.200668812000004,
+      "advisor_seconds": 14.198430146999954,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 34329,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "family": "draft-revise",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 13.780798777999962,
+      "advisor_seconds": 13.778942465,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 19722,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "family": "draft-revise",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 17.722338121999996,
+      "advisor_seconds": 17.719842953000125,
+      "advisor_calls": 5,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 3,
+      "serialized_actor_input_bytes": 44321,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "family": "handoff",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 13.827850366999996,
+      "advisor_seconds": 13.825869273999956,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 4,
+      "serialized_actor_input_bytes": 20879,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "family": "handoff",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 18.025468052000065,
+      "advisor_seconds": 18.022918140999877,
+      "advisor_calls": 5,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 4,
+      "serialized_actor_input_bytes": 47507,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "family": "code-repair",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 15.83544855799994,
+      "advisor_seconds": 15.833351262000065,
+      "advisor_calls": 4,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 14238,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "family": "code-repair",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 17.800780258999907,
+      "advisor_seconds": 17.798057334999953,
+      "advisor_calls": 5,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 33267,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "family": "source-search",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 8.09133706099999,
+      "advisor_seconds": 8.08989846899999,
+      "advisor_calls": 2,
+      "model_calls": 3,
+      "tool_calls": 2,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 9169,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "family": "source-search",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 7.173951353999996,
+      "advisor_seconds": 7.172834706999993,
+      "advisor_calls": 2,
+      "model_calls": 3,
+      "tool_calls": 2,
+      "feedback_messages": 2,
+      "serialized_actor_input_bytes": 19087,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "family": "service-book",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0049283700000160025,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 13373,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "family": "service-book",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.000914855000019088,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 22425,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "family": "service-amend",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0007415800000671879,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 13373,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "family": "service-amend",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0011645800000223971,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 29498,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "family": "invoice-audit",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0007366749999846434,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 13383,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "family": "invoice-audit",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.000905972999930782,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 23715,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "family": "stock-reconcile",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0010154909999755546,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 13315,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "family": "stock-reconcile",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0008766820000118969,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 23579,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "family": "calendar-book",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0008050550000007206,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 14162,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "family": "calendar-book",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0011504179999519693,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 29444,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "family": "calendar-reschedule",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0007669819999591709,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 4,
+      "tool_calls": 3,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 14251,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "family": "calendar-reschedule",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.001441645999989305,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 30127,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "family": "draft-revise",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0009750000000394721,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 18958,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "family": "draft-revise",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0016057729999374715,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 40883,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "family": "handoff",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0009424489999219077,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 18969,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "family": "handoff",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.001461744000039289,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 40249,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "family": "code-repair",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0034778269999833356,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 5,
+      "tool_calls": 4,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 14238,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "family": "code-repair",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0015510800000129166,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 6,
+      "tool_calls": 5,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 33267,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "family": "source-search",
+      "turn": 1,
+      "passed": true,
+      "elapsed_seconds": 0.0008247010000559385,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 3,
+      "tool_calls": 2,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 8599,
+      "cost_usd": 0.0
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "family": "source-search",
+      "turn": 2,
+      "passed": true,
+      "elapsed_seconds": 0.0006995649999907982,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 3,
+      "tool_calls": 2,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 17377,
+      "cost_usd": 0.0
+    }
+  ],
+  "decisions": [
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2512,
+      "local_o200k_tokens": 483
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3257,
+      "local_o200k_tokens": 693
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3744,
+      "local_o200k_tokens": 836
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4624,
+      "local_o200k_tokens": 1105
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5154,
+      "local_o200k_tokens": 1227
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5901,
+      "local_o200k_tokens": 1437
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6390,
+      "local_o200k_tokens": 1580
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 7272,
+      "local_o200k_tokens": 1849
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2512,
+      "local_o200k_tokens": 483
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3257,
+      "local_o200k_tokens": 696
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3935,
+      "local_o200k_tokens": 895
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4624,
+      "local_o200k_tokens": 1111
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5203,
+      "local_o200k_tokens": 1242
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5759,
+      "local_o200k_tokens": 1402
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6248,
+      "local_o200k_tokens": 1548
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6939,
+      "local_o200k_tokens": 1764
+    },
+    {
+      "condition": "checkpoint",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 7259,
+      "local_o200k_tokens": 1853
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2452,
+      "local_o200k_tokens": 489
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3205,
+      "local_o200k_tokens": 702
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3907,
+      "local_o200k_tokens": 906
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4965,
+      "local_o200k_tokens": 1244
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5605,
+      "local_o200k_tokens": 1403
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6360,
+      "local_o200k_tokens": 1616
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 7064,
+      "local_o200k_tokens": 1820
+    },
+    {
+      "condition": "checkpoint",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 8124,
+      "local_o200k_tokens": 2158
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2447,
+      "local_o200k_tokens": 484
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3192,
+      "local_o200k_tokens": 698
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3889,
+      "local_o200k_tokens": 907
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4933,
+      "local_o200k_tokens": 1238
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5583,
+      "local_o200k_tokens": 1405
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6330,
+      "local_o200k_tokens": 1619
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 7029,
+      "local_o200k_tokens": 1828
+    },
+    {
+      "condition": "checkpoint",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 8075,
+      "local_o200k_tokens": 2159
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2741,
+      "local_o200k_tokens": 559
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3486,
+      "local_o200k_tokens": 772
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 4184,
+      "local_o200k_tokens": 975
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4897,
+      "local_o200k_tokens": 1193
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5408,
+      "local_o200k_tokens": 1311
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6155,
+      "local_o200k_tokens": 1524
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6855,
+      "local_o200k_tokens": 1727
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 7570,
+      "local_o200k_tokens": 1945
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 8231,
+      "local_o200k_tokens": 2144
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2742,
+      "local_o200k_tokens": 559
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3491,
+      "local_o200k_tokens": 770
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 4190,
+      "local_o200k_tokens": 976
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4974,
+      "local_o200k_tokens": 1220
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5510,
+      "local_o200k_tokens": 1345
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6261,
+      "local_o200k_tokens": 1556
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6771,
+      "local_o200k_tokens": 1709
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 7557,
+      "local_o200k_tokens": 1953
+    },
+    {
+      "condition": "checkpoint",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 8230,
+      "local_o200k_tokens": 2158
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2726,
+      "local_o200k_tokens": 554
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3280,
+      "local_o200k_tokens": 714
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3981,
+      "local_o200k_tokens": 922
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4478,
+      "local_o200k_tokens": 1053
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 5257,
+      "local_o200k_tokens": 1276
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5852,
+      "local_o200k_tokens": 1419
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6408,
+      "local_o200k_tokens": 1579
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6920,
+      "local_o200k_tokens": 1734
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 7610,
+      "local_o200k_tokens": 1918
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 8367,
+      "local_o200k_tokens": 2134
+    },
+    {
+      "condition": "checkpoint",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 9164,
+      "local_o200k_tokens": 2363
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2744,
+      "local_o200k_tokens": 558
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3489,
+      "local_o200k_tokens": 769
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 4187,
+      "local_o200k_tokens": 978
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4900,
+      "local_o200k_tokens": 1196
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 5559,
+      "local_o200k_tokens": 1395
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 6157,
+      "local_o200k_tokens": 1532
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6904,
+      "local_o200k_tokens": 1743
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 7604,
+      "local_o200k_tokens": 1952
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 8230,
+      "local_o200k_tokens": 2117
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 9010,
+      "local_o200k_tokens": 2360
+    },
+    {
+      "condition": "checkpoint",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 9602,
+      "local_o200k_tokens": 2526
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2008,
+      "local_o200k_tokens": 396
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 2349,
+      "local_o200k_tokens": 489
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 2786,
+      "local_o200k_tokens": 627
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 3291,
+      "local_o200k_tokens": 759
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 3804,
+      "local_o200k_tokens": 923
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4398,
+      "local_o200k_tokens": 1055
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 4741,
+      "local_o200k_tokens": 1148
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 5180,
+      "local_o200k_tokens": 1286
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 5687,
+      "local_o200k_tokens": 1418
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 6373,
+      "local_o200k_tokens": 1656
+    },
+    {
+      "condition": "checkpoint",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 6888,
+      "local_o200k_tokens": 1820
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 1640,
+      "local_o200k_tokens": 311
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3262,
+      "local_o200k_tokens": 746
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 4267,
+      "local_o200k_tokens": 1009
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4952,
+      "local_o200k_tokens": 1162
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6568,
+      "local_o200k_tokens": 1597
+    },
+    {
+      "condition": "checkpoint",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 7567,
+      "local_o200k_tokens": 1864
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2512,
+      "local_o200k_tokens": 483
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3066,
+      "local_o200k_tokens": 640
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3553,
+      "local_o200k_tokens": 783
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4242,
+      "local_o200k_tokens": 999
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4772,
+      "local_o200k_tokens": 1121
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5328,
+      "local_o200k_tokens": 1278
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 5817,
+      "local_o200k_tokens": 1421
+    },
+    {
+      "condition": "silence",
+      "id": "service-book-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6508,
+      "local_o200k_tokens": 1637
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2512,
+      "local_o200k_tokens": 483
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3066,
+      "local_o200k_tokens": 643
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3553,
+      "local_o200k_tokens": 789
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4242,
+      "local_o200k_tokens": 1005
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4821,
+      "local_o200k_tokens": 1136
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5377,
+      "local_o200k_tokens": 1296
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 5866,
+      "local_o200k_tokens": 1442
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6557,
+      "local_o200k_tokens": 1658
+    },
+    {
+      "condition": "silence",
+      "id": "service-amend-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 6877,
+      "local_o200k_tokens": 1747
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2452,
+      "local_o200k_tokens": 489
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3014,
+      "local_o200k_tokens": 649
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3525,
+      "local_o200k_tokens": 800
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4392,
+      "local_o200k_tokens": 1085
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5032,
+      "local_o200k_tokens": 1244
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5596,
+      "local_o200k_tokens": 1404
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6109,
+      "local_o200k_tokens": 1555
+    },
+    {
+      "condition": "silence",
+      "id": "invoice-audit-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6978,
+      "local_o200k_tokens": 1840
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2447,
+      "local_o200k_tokens": 484
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3001,
+      "local_o200k_tokens": 645
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3507,
+      "local_o200k_tokens": 801
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4360,
+      "local_o200k_tokens": 1079
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5010,
+      "local_o200k_tokens": 1246
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5566,
+      "local_o200k_tokens": 1407
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6074,
+      "local_o200k_tokens": 1563
+    },
+    {
+      "condition": "silence",
+      "id": "stock-reconcile-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6929,
+      "local_o200k_tokens": 1841
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2741,
+      "local_o200k_tokens": 559
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3295,
+      "local_o200k_tokens": 719
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3802,
+      "local_o200k_tokens": 869
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4324,
+      "local_o200k_tokens": 1034
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4835,
+      "local_o200k_tokens": 1152
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5391,
+      "local_o200k_tokens": 1312
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 5900,
+      "local_o200k_tokens": 1462
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6424,
+      "local_o200k_tokens": 1627
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-book-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 6894,
+      "local_o200k_tokens": 1773
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2742,
+      "local_o200k_tokens": 559
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3300,
+      "local_o200k_tokens": 717
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3808,
+      "local_o200k_tokens": 870
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4401,
+      "local_o200k_tokens": 1061
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4937,
+      "local_o200k_tokens": 1186
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5497,
+      "local_o200k_tokens": 1344
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6007,
+      "local_o200k_tokens": 1497
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6602,
+      "local_o200k_tokens": 1688
+    },
+    {
+      "condition": "silence",
+      "id": "calendar-reschedule-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 7084,
+      "local_o200k_tokens": 1840
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2726,
+      "local_o200k_tokens": 554
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3280,
+      "local_o200k_tokens": 714
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3790,
+      "local_o200k_tokens": 869
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4287,
+      "local_o200k_tokens": 1000
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 4875,
+      "local_o200k_tokens": 1170
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5470,
+      "local_o200k_tokens": 1313
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 6026,
+      "local_o200k_tokens": 1473
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6538,
+      "local_o200k_tokens": 1628
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 7037,
+      "local_o200k_tokens": 1759
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 7603,
+      "local_o200k_tokens": 1922
+    },
+    {
+      "condition": "silence",
+      "id": "draft-revise-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 8209,
+      "local_o200k_tokens": 2098
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2744,
+      "local_o200k_tokens": 558
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3298,
+      "local_o200k_tokens": 716
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3805,
+      "local_o200k_tokens": 872
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 4327,
+      "local_o200k_tokens": 1037
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 4795,
+      "local_o200k_tokens": 1183
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 5393,
+      "local_o200k_tokens": 1320
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5949,
+      "local_o200k_tokens": 1478
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6458,
+      "local_o200k_tokens": 1634
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 6893,
+      "local_o200k_tokens": 1746
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 7482,
+      "local_o200k_tokens": 1936
+    },
+    {
+      "condition": "silence",
+      "id": "handoff-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 8074,
+      "local_o200k_tokens": 2102
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 2008,
+      "local_o200k_tokens": 396
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 2349,
+      "local_o200k_tokens": 489
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 2786,
+      "local_o200k_tokens": 627
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 4,
+      "input_bytes": 3291,
+      "local_o200k_tokens": 759
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 1,
+      "decision": 5,
+      "input_bytes": 3804,
+      "local_o200k_tokens": 923
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4398,
+      "local_o200k_tokens": 1055
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 4741,
+      "local_o200k_tokens": 1148
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 5180,
+      "local_o200k_tokens": 1286
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 4,
+      "input_bytes": 5687,
+      "local_o200k_tokens": 1418
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 5,
+      "input_bytes": 6373,
+      "local_o200k_tokens": 1656
+    },
+    {
+      "condition": "silence",
+      "id": "code-repair-01",
+      "turn": 2,
+      "decision": 6,
+      "input_bytes": 6888,
+      "local_o200k_tokens": 1820
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 1,
+      "input_bytes": 1640,
+      "local_o200k_tokens": 311
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 2,
+      "input_bytes": 3072,
+      "local_o200k_tokens": 693
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 1,
+      "decision": 3,
+      "input_bytes": 3887,
+      "local_o200k_tokens": 903
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 1,
+      "input_bytes": 4572,
+      "local_o200k_tokens": 1056
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 2,
+      "input_bytes": 5998,
+      "local_o200k_tokens": 1438
+    },
+    {
+      "condition": "silence",
+      "id": "source-search-01",
+      "turn": 2,
+      "decision": 3,
+      "input_bytes": 6807,
+      "local_o200k_tokens": 1652
+    }
+  ],
+  "kernel": "denismuradyan/tcin-workbench-acceptance/1",
+  "executed_notebook_sha256": "cf8e75d90a8a86dce9eebed5c23ecb7c1133039e37c759cb5bf925bef71460e9",
+  "aggregate": {
+    "silence": {
+      "turns": 20,
+      "passed": 20,
+      "elapsed_seconds": 0.026986445999909847,
+      "advisor_seconds": 0.0,
+      "advisor_calls": 0,
+      "model_calls": 90,
+      "tool_calls": 70,
+      "feedback_messages": 0,
+      "serialized_actor_input_bytes": 433185,
+      "cost_usd": 0.0,
+      "median_input_bytes": 4808.0,
+      "sum_o200k_tokens": 104674,
+      "median_o200k_tokens": 1150.0
+    },
+    "checkpoint": {
+      "turns": 20,
+      "passed": 20,
+      "elapsed_seconds": 257.55580306499996,
+      "advisor_seconds": 257.5191596310001,
+      "advisor_calls": 70,
+      "model_calls": 90,
+      "tool_calls": 70,
+      "feedback_messages": 48,
+      "serialized_actor_input_bytes": 475193,
+      "cost_usd": 0.0,
+      "median_input_bytes": 5191.5,
+      "sum_o200k_tokens": 116334,
+      "median_o200k_tokens": 1260.0
+    }
+  }
+}

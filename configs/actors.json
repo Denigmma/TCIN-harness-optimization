@@ -1,6 +1,6 @@
 {
   "source": "https://openrouter.ai/api/v1/models",
-  "checked": "2026-11-29",
+  "checked": "2026-12-01",
   "base_url": "https://openrouter.ai/api/v1",
   "actors": [
     {
@@ -53,16 +53,18 @@
       "label": "DeepSeek: DeepSeek V4.1 Flash 1017",
       "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017",
       "tier": "efficient",
-      "parameters_b": null,
+      "parameters_b": 552,
       "context_length": 1048576,
-      "input_usd_per_million": 0.15,
-      "output_usd_per_million": 0.6,
+      "input_usd_per_million": 0.02,
+      "output_usd_per_million": 0.2,
       "input_modalities": [
         "text",
         "image"
       ],
       "supports_seed": true,
-      "supports_temperature": true
+      "supports_temperature": true,
+      "parameter_note": "8B input / 16B output active",
+      "parameter_source": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017"
     },
     {
       "id": "anthropic/claude-haiku-5.5",
@@ -79,7 +81,25 @@
         "file"
       ],
       "supports_seed": false,
-      "supports_temperature": false
+      "supports_temperature": false,
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000001",
+        "input_cache_write": "0.000000125",
+        "input_cache_write_1h": "0.0000002",
+        "overrides": [
+          {
+            "min_prompt_tokens": 100000,
+            "prompt": "0.0000005",
+            "completion": "0.0000025",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.000000625",
+            "input_cache_write_1h": "0.000001"
+          }
+        ]
+      }
     },
     {
       "id": "anthropic/claude-sonnet-5.5",
@@ -96,7 +116,15 @@
         "file"
       ],
       "supports_seed": false,
-      "supports_temperature": false
+      "supports_temperature": false,
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "web_search": "0.01",
+        "input_cache_read": "0.0000001",
+        "input_cache_write": "0.0000025",
+        "input_cache_write_1h": "0.000004"
+      }
     },
     {
       "id": "openai/gpt-6-luna",
@@ -130,22 +158,26 @@
         "video"
       ],
       "supports_seed": true,
-      "supports_temperature": true
+      "supports_temperature": true,
+      "parameter_note": "dense",
+      "parameter_source": "https://huggingface.co/Qwen/Qwen3.8-27B"
     },
     {
       "id": "deepseek/deepseek-v4-pro-0813",
       "label": "DeepSeek: DeepSeek V4 Pro 0813",
       "url": "https://openrouter.ai/deepseek/deepseek-v4-pro-0813",
       "tier": "reference",
-      "parameters_b": null,
+      "parameters_b": 1600,
       "context_length": 1048576,
-      "input_usd_per_million": 0.0999,
-      "output_usd_per_million": 5.0,
+      "input_usd_per_million": 0.111,
+      "output_usd_per_million": 4.3,
       "input_modalities": [
         "text"
       ],
       "supports_seed": true,
-      "supports_temperature": true
+      "supports_temperature": true,
+      "parameter_note": "49B active (base architecture; 0813 adds DSpark)",
+      "parameter_source": "https://arxiv.org/abs/2606.19348"
     },
     {
       "id": "qwen/qwen3.5-9b",
@@ -154,30 +186,34 @@
       "tier": "compact",
       "parameters_b": 9,
       "context_length": 262144,
-      "input_usd_per_million": 0.078,
-      "output_usd_per_million": 0.114,
+      "input_usd_per_million": 0.085,
+      "output_usd_per_million": 0.125,
       "input_modalities": [
         "text",
         "image",
         "video"
       ],
       "supports_seed": true,
-      "supports_temperature": true
+      "supports_temperature": true,
+      "parameter_note": "nominal",
+      "parameter_source": "https://huggingface.co/Qwen/Qwen3.5-9B"
     },
     {
       "id": "openai/gpt-oss-20b",
       "label": "OpenAI: gpt-oss-20b",
       "url": "https://openrouter.ai/openai/gpt-oss-20b",
       "tier": "medium",
-      "parameters_b": 20,
+      "parameters_b": 21,
       "context_length": 131072,
-      "input_usd_per_million": 0.075,
-      "output_usd_per_million": 0.3,
+      "input_usd_per_million": 0.17,
+      "output_usd_per_million": 0.36,
       "input_modalities": [
         "text"
       ],
       "supports_seed": true,
-      "supports_temperature": true
+      "supports_temperature": true,
+      "parameter_note": "3.6B active",
+      "parameter_source": "https://huggingface.co/openai/gpt-oss-20b"
     }
   ],
   "harnesses": [
@@ -192,6 +228,16 @@
     {
       "id": "openai-agents",
       "label": "OpenAI Agents SDK"
+    },
+    {
+      "id": "claude-agent-sdk",
+      "label": "Claude Code (Claude Agent SDK)",
+      "actor_prefixes": [
+        "anthropic/"
+      ],
+      "offline_actor": "offline-scripted",
+      "optional_package": "claude_agent_sdk",
+      "protocol": "anthropic-messages"
     }
   ]
 }

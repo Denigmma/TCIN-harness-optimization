@@ -1,0 +1,112 @@
+{
+  "benchmark": "data/workbench-v2/original/cases.jsonl",
+  "outcomes": "data/workbench-v2/annotated/outcomes.jsonl",
+  "registry_snapshot": "testing/bench/manifests/openrouter-20261201.json",
+  "repetition_seed": 10000,
+  "case_subset_salt": "tcin-study-v2-pre-live",
+  "turn_call_limit": 12,
+  "assumptions": {
+    "short": {
+      "calls_per_turn": 3,
+      "input_tokens_per_call": 1500,
+      "output_tokens_per_call": 90,
+      "feedback_input_increment": 100,
+      "claude_extra_input_per_call": 700
+    },
+    "central": {
+      "calls_per_turn": 5,
+      "input_tokens_per_call": 3000,
+      "output_tokens_per_call": 220,
+      "feedback_input_increment": 200,
+      "claude_extra_input_per_call": 1400
+    },
+    "long": {
+      "calls_per_turn": 9,
+      "input_tokens_per_call": 6500,
+      "output_tokens_per_call": 600,
+      "feedback_input_increment": 450,
+      "claude_extra_input_per_call": 4000
+    }
+  },
+  "full_models": [
+    "harrier-270m",
+    "harrier-0.6b",
+    "qwen3-4b",
+    "qwen3-8b"
+  ],
+  "designs": [
+    {
+      "name": "actor-size-and-provider",
+      "actors": [
+        "qwen/qwen3.5-9b",
+        "qwen/qwen3.8-27b",
+        "deepseek/deepseek-v4.1-flash-1017",
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-haiku-5.5"
+      ],
+      "harnesses": [
+        "native"
+      ],
+      "conditions": [
+        "harrier-0.6b"
+      ],
+      "per_family": 8
+    },
+    {
+      "name": "same-actor-across-frameworks",
+      "actors": [
+        "anthropic/claude-haiku-5.5"
+      ],
+      "harnesses": [
+        "native",
+        "langgraph",
+        "openai-agents",
+        "claude-agent-sdk"
+      ],
+      "conditions": [
+        "harrier-0.6b"
+      ],
+      "per_family": 8
+    },
+    {
+      "name": "advisor-scale-and-architecture",
+      "actors": [
+        "qwen/qwen3.5-9b"
+      ],
+      "harnesses": [
+        "native"
+      ],
+      "conditions": [
+        "harrier-270m/matched_reference",
+        "harrier-270m/without_strategy",
+        "harrier-0.6b",
+        "qwen3-4b",
+        "qwen3-8b"
+      ],
+      "per_family": 8
+    },
+    {
+      "name": "high-capability-cross-check",
+      "actors": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "harnesses": [
+        "native",
+        "claude-agent-sdk"
+      ],
+      "conditions": [
+        "harrier-0.6b"
+      ],
+      "per_family": 2
+    }
+  ],
+  "primary_contrast": {
+    "actor": "qwen/qwen3.5-9b",
+    "harness": "native",
+    "treatment": "harrier-0.6b",
+    "comparison": "silence",
+    "outcome": "paired difference in two-turn complete-task success over 80 preselected cases",
+    "interval": "95 percent family-cluster bootstrap",
+    "secondary": "All remaining actor, harness, size and ablation contrasts are exploratory."
+  }
+}

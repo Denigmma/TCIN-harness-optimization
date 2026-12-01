@@ -59,8 +59,13 @@ function selected() {
 function status(message) {
   $("message-status").textContent = message;
 }
+function supportsActor(harness, actorId) {
+  return !harness.actor_prefixes || actorId === harness.offline_actor ||
+    harness.actor_prefixes.some((prefix) => actorId.startsWith(prefix));
+}
 function advisorOptions() {
   const actor = $("actor").value;
+  options("harness", state.user.catalog.harnesses.filter((h) => supportsActor(h, actor)));
   options(
     "advisor",
     state.user.catalog.advisors.filter(
@@ -83,7 +88,6 @@ async function refresh() {
   ) {
     $("actor").value = state.chat.actor;
   }
-  options("harness", catalog.harnesses);
   advisorOptions();
   $("local-label").textContent =
     catalog.actors.length === 1 && catalog.actors[0].id === "offline-scripted"
@@ -91,7 +95,7 @@ async function refresh() {
       : "";
   $("mini-progress").replaceChildren(
     ...catalog.harnesses.map((h) => {
-      const combinations = catalog.actors.flatMap((actor) =>
+      const combinations = catalog.actors.filter((actor) => supportsActor(h, actor.id)).flatMap((actor) =>
         catalog.advisors
           .filter((v) => actor.id === "offline-scripted" || v.id !== "demo")
           .map((v) => [actor.id, v.id]),
@@ -181,6 +185,7 @@ function show() {
   const n = turns.filter((t) => t.status === "done").length;
   const pending = last && last.status !== "done";
   for (const key of ["actor", "harness", "advisor"]) {
+    if (key === "harness") advisorOptions();
     if (chat) {
       if (![...$(key).options].some((o) => o.value === chat[key]))
         $(key).add(new Option(chat[key] + " · недоступно", chat[key]));
@@ -339,7 +344,7 @@ $("progress-open").onclick = () => {
   for (const actor of catalog.actors)
     for (const h of catalog.harnesses)
       for (const v of catalog.advisors) {
-        if (actor.id !== "offline-scripted" && v.id === "demo") continue;
+        if (!supportsActor(h, actor.id) || (actor.id !== "offline-scripted" && v.id === "demo")) continue;
         const matches = chats.filter(
           (c) =>
             c.actor === actor.id && c.harness === h.id && c.advisor === v.id,

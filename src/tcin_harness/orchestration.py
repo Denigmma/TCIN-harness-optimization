@@ -6,6 +6,7 @@ import asyncio
 from typing import TypedDict
 from uuid import uuid4
 
+from .claude import claude_sdk
 from .runtime import Session
 
 
@@ -142,4 +143,9 @@ def agents_sdk(session: Session) -> None:
     )
 
 
-RUNNERS = {"native": native, "langgraph": langgraph, "openai-agents": agents_sdk}
+RUNNERS = {
+    "native": native,
+    "langgraph": langgraph,
+    "openai-agents": agents_sdk,
+    "claude-agent-sdk": claude_sdk,
+}

@@ -221,6 +221,10 @@ def create_app(database=None, runtime=None):
         ):
             if value not in {r["id"] for r in cfg[group]}:
                 raise HTTPException(422, "Эта конфигурация недоступна.")
+        from tcin_harness.actors import supports_actor
+
+        if not supports_actor(data.harness, data.actor, cfg):
+            raise HTTPException(422, "Эта модель не поддерживается выбранным харнесом.")
         if data.actor != "offline-scripted" and data.advisor == "demo":
             raise HTTPException(
                 422, "Для теста через OpenRouter выберите обученную TCIN."

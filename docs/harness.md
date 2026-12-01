@@ -12,7 +12,7 @@ python testing/bench/run_pairs.py --harness langgraph --catalogue transfer --out
 python testing/bench/run_pairs.py --harness openai-agents --suite documents --output outputs/document-smoke
 ```
 
-The native harness uses a bounded tool loop. LangGraph builds a StateGraph with actor and tool-execution nodes. The OpenAI Agents SDK uses Runner, Agent and FunctionTool together with a Model adapter. Each framework receives the same actor messages through the common transport and dispatches the same finite tool functions. This design measures the intervention in three orchestration systems while controlling the actor interface. It does not benchmark vendor-specific prompt construction, hosted tools, memory or agent planning defaults. See the [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api) and [Agents SDK runner guide](https://openai.github.io/openai-agents-python/running_agents/).
+The native harness uses a bounded tool loop. LangGraph builds a StateGraph with actor and tool-execution nodes. The OpenAI Agents SDK uses Runner, Agent and FunctionTool together with a Model adapter. The three v1 adapters share the actor interface and expose identical tool operations. The fourth implementation uses the Claude Agent SDK with the actual Claude Code CLI, the same tool state through MCP and a Messages transport. The study retains the CLI's instructions and measures its wire traffic separately. [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api) · [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/running_agents/) · [Claude Code implementation](claude-agent-sdk.md)
 
 ## Tasks and outcomes
 
@@ -54,20 +54,7 @@ python testing/bench/audit_harnesses.py --packet-root data/document-packets --ou
 
 ## Live actor selection
 
-The actor snapshot was taken on 2026-11-29. It includes endpoints advertising function-calling support. Known 9B, 20B and 27B models supply the size-controlled tier. For proprietary or unspecified sizes, the group follows advertised service class and observed price. The registry also stores context length, accepted modalities and API controls. Prices in the table are USD per million input and output tokens. Cost depends on both columns and the task's input/output ratio. See the [public model catalog](https://openrouter.ai/api/v1/models) and [OpenRouter API documentation](https://openrouter.ai/docs/api/reference/overview).
-
-| Model | Group | Advertised B | Input USD | Output USD |
-| --- | --- | ---: | ---: | ---: |
-| [qwen/qwen3.8-27b](https://openrouter.ai/qwen/qwen3.8-27b) | medium | 27 | 0.06 | 1.96 |
-| [openai/gpt-oss-20b](https://openrouter.ai/openai/gpt-oss-20b) | medium | 20 | 0.075 | 0.3 |
-| [qwen/qwen3.5-9b](https://openrouter.ai/qwen/qwen3.5-9b) | compact | 9 | 0.078 | 0.114 |
-| [deepseek/deepseek-v4-pro-0813](https://openrouter.ai/deepseek/deepseek-v4-pro-0813) | reference | unspecified | 0.0999 | 5.0 |
-| [anthropic/claude-haiku-5.5](https://openrouter.ai/anthropic/claude-haiku-5.5) | efficient | unspecified | 0.1 | 0.5 |
-| [openai/gpt-6-luna](https://openrouter.ai/openai/gpt-6-luna) | efficient | unspecified | 0.1 | 0.5 |
-| [deepseek/deepseek-v4.1-flash-1017](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017) | efficient | unspecified | 0.15 | 0.6 |
-| [openai/gpt-6.1-terra](https://openrouter.ai/openai/gpt-6.1-terra) | reference | unspecified | 1.0 | 5.0 |
-| [qwen/qwen4-max](https://openrouter.ai/qwen/qwen4-max) | reference | unspecified | 1.425 | 4.275 |
-| [anthropic/claude-sonnet-5.5](https://openrouter.ai/anthropic/claude-sonnet-5.5) | reference | unspecified | 2.0 | 10.0 |
+The December 1 snapshot selects ten tool-capable actors. The OpenAI Agents SDK, LangGraph and native loop accept all ten. Claude Agent SDK runs the actual Claude Code executable and uses the first-party Anthropic route on OpenRouter for Haiku and Sonnet. Those two actors use the same provider in the three other frameworks. Claude Code retains its native wrapper, protocol and MCP tool naming, which affect the framework comparison. The four-harness study uses Workbench v2. [Model IDs, token rates and budget](openrouter-budget-v2.md) · [Grading and fixtures](workbench-v2.md) · [Claude Code integration](claude-agent-sdk.md)
 
 The live study is deliberately separate from the offline checks. After the checkpoint and test budget have been approved, load the environment into the process and enable the integration. These commands show the entry points for future runs.
 
@@ -117,16 +104,9 @@ The regression cohort contains three distant English/Russian constraints behind 
 
 ## Matrix preflight and wire audit
 
-The checked-in matrix selects ten actors, three harnesses and four suite configurations. Its one-seed default contains 120 cells and 900 matched pairs. Planning runs entirely offline. It reads the registry and calls neither an actor nor a checkpoint loader.
+Run `python -m testing.bench.plan_v2 --dry-run --profile recommended` from the repository root to regenerate the case assignments, eligible actors, shared controls and budget for the current study. The first balanced block contains one scenario from each family for its assigned conditions. The planner records the full study and the independent histories for every arm. [Complete, reduced and first-block estimates](openrouter-budget-v2.md)
 
-```sh
-python testing/bench/run_matrix.py --dry-run --plan-file outputs/plans/full-matrix.json
-python testing/bench/run_matrix.py --dry-run --actors qwen/qwen3.5-9b openai/gpt-oss-20b \
-  --harnesses native langgraph --suites service-standard documents \
-  --checkpoints outputs/selected-checkpoint --seeds 3 --plan-file outputs/plans/compact-study.json
-```
-
-The complete matrix has a ceiling of 21,600 actor calls. Its catalogue-price estimate assumes six actor calls per episode, 1,500 input tokens and 150 output tokens per call. At the recorded rates this gives about USD 12.82. Actual spend can be much higher. The plan file records each cell, its estimate and its request ceilings. Use the same arguments with `--execute`, an explicitly enabled environment and a fresh `--output` after approving a specific plan. The runner checks all checkpoint paths before the first paid job. It saves the exact plan, runs cells sequentially and stops if a cell fails. An LLM-critic run also budgets up to 24 critic requests per advised episode.
+The original one-seed v1 specification used three frameworks, four suite configurations, 120 cells and 900 pairs per checkpoint. Its historical USD 12.82 estimate used the November 29 token rates, six actor calls per episode and 1,500 input / 150 output tokens per call. The v1 runner remains available for earlier experiments. Its current dry run reads the updated registry.
 
 Wire-level regression tests record the raw HTTP request bodies serialized by the real OpenAI client against an in-process responder. With fixed provider call IDs, the control and abstaining advisor produce byte-identical requests at both actor turns in all three harnesses. The second request contains three correctly associated tool responses, including an unavailable tool. Unknown names are returned as environment errors in their original positions. A batch that would exceed the remaining tool budget receives a response for every pending ID and ends before any action in that batch executes. Provider-assigned IDs and stochastic outputs may differ across live calls.
 
@@ -139,3 +119,5 @@ The participant service samples one persistent A/B mapping per conversation and 
 Each cell records the actor, data, code, checkpoint digests and a receipt for each attempted arm. The runner writes an in-progress marker before contacting the actor and replaces it with the outcome when the arm finishes. Use the original command with the same output path and add `--resume` after a process or network interruption. On the matrix command retain `--execute`. The same mechanism works with the offline actor.
 
 An acknowledged branch is reused verbatim. An arm that was in flight when the process stopped has an unknown outcome and possibly unknown billing. The runner records that pair as missing, counts any known costs and advances without repeating the request. The matrix stops if a new cell reports infrastructure failures. A resume can continue with later cells, and its final summary retains failed counts. A second process cannot use the same experiment directory concurrently. These journaled runs support the local macOS and Kaggle Linux environments. The JSONL and summary can be reconstructed from the per-case receipts. Earlier run folders without a cell manifest remain readable for analysis.
+
+The fourth runner uses the official Claude Agent SDK with native Anthropic Messages, MCP dispatch, model eligibility and measured loopback receipts. [Claude Code integration](claude-agent-sdk.md)

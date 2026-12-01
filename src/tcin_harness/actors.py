@@ -21,6 +21,70 @@ def catalog() -> dict:
     return json.loads(Path(path).read_text())
 
 
+def supports_actor(harness_id: str, actor_id: str, registry=None) -> bool:
+    """Check a registered harness and its explicitly supported model providers."""
+    registry = catalog() if registry is None else registry
+    if not any(actor["id"] == actor_id for actor in registry["actors"]):
+        return False
+    harness = next((h for h in registry["harnesses"] if h["id"] == harness_id), None)
+    if harness is None:
+        return False
+    prefixes = harness.get("actor_prefixes")
+    return (
+        prefixes is None
+        or actor_id == harness.get("offline_actor")
+        or actor_id.startswith(tuple(prefixes))
+    )
+
+
+def upstream_route(actor_id: str) -> dict:
+    """Pin the two shared Claude actors to the same Anthropic endpoint in both protocols."""
+    if actor_id in {"anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5"}:
+        return {"provider": {"only": ["anthropic"], "allow_fallbacks": False}}
+    return {}
+
+
+def usage_estimate(entry, total_input, output, cached=0, written=0, written_1h=0):
+    """Estimate usage from catalogued unit prices when the provider omits its charge."""
+    pricing = entry.get("pricing", {})
+    for tier in sorted(
+        pricing.get("overrides", []), key=lambda t: t["min_prompt_tokens"]
+    ):
+        if total_input >= tier["min_prompt_tokens"]:
+            pricing = {**pricing, **tier}
+    input_rate = float(pricing.get("prompt", entry["input_usd_per_million"] / 1e6))
+    output_rate = float(
+        pricing.get("completion", entry["output_usd_per_million"] / 1e6)
+    )
+    read_rate = float(
+        pricing.get(
+            "input_cache_read",
+            entry.get("cache_read_usd_per_million", input_rate * 1e6) / 1e6,
+        )
+    )
+    write_rate = float(
+        pricing.get(
+            "input_cache_write",
+            entry.get("cache_write_usd_per_million", input_rate * 1e6) / 1e6,
+        )
+    )
+    write_1h_rate = float(pricing.get("input_cache_write_1h", write_rate))
+    if not (
+        0 <= written_1h <= written
+        and 0 <= cached
+        and cached + written <= total_input
+        and output >= 0
+    ):
+        raise ValueError("Inconsistent provider token accounting")
+    return (
+        (total_input - cached - written) * input_rate
+        + cached * read_rate
+        + (written - written_1h) * write_rate
+        + written_1h * write_1h_rate
+        + output * output_rate
+    )
+
+
 @dataclass
 class Completion:
     """One assistant decision and its provider-reported or estimated usage."""
@@ -133,6 +197,10 @@ class FixtureActor:
             json.loads(m["content"]) for m in messages[start:] if m["role"] == "tool"
         ]
         names = {schema["name"] for schema in schemas}
+        if any(n.startswith("desk_") for n in names):
+            from .workbench_fixture import decide
+
+            return decide(messages, events)
         if "list_documents" in names and (
             "search_offers" not in names
             or isinstance(messages[start]["content"], list)
@@ -219,6 +287,8 @@ class OpenRouterActor:
     def decide(self, messages: list, schemas: list) -> Completion:
         """Preserve tool arguments, usage and replay fields returned by the provider."""
         kwargs = {"seed": self.seed} if self.entry.get("supports_seed") else {}
+        if route := upstream_route(self.entry["id"]):
+            kwargs["extra_body"] = route
         if self.entry.get("supports_temperature"):
             kwargs["temperature"] = 0
         if schemas:
@@ -251,10 +321,18 @@ class OpenRouterActor:
             raise RuntimeError("Provider omitted usage data")
         usage = response.usage
         reported = getattr(usage, "cost", None)
+        details = getattr(usage, "prompt_tokens_details", None)
         estimate = (
-            usage.prompt_tokens * self.entry["input_usd_per_million"]
-            + usage.completion_tokens * self.entry["output_usd_per_million"]
-        ) / 1e6
+            usage_estimate(
+                self.entry,
+                usage.prompt_tokens,
+                usage.completion_tokens,
+                getattr(details, "cached_tokens", 0) or 0,
+                getattr(details, "cache_write_tokens", 0) or 0,
+            )
+            if reported is None
+            else float(reported)
+        )
         return Completion(
             msg,
             usage.prompt_tokens,

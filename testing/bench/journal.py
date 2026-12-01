@@ -13,6 +13,23 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def sync_directory(path):
+    """Persist directory entries as well as file contents after renaming a billing receipt."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def durable_directory(path):
+    """Publish new run directories before marking any outbound turn in flight."""
+    if not path.is_dir():
+        durable_directory(path.parent)
+        path.mkdir(exist_ok=True)
+        sync_directory(path.parent)
+
+
 def atomic_write(path, text):
     """Publish a complete receipt on the same filesystem under the caller's lock."""
     temp = path.with_name(path.name + ".tmp")
@@ -21,6 +38,7 @@ def atomic_write(path, text):
         stream.flush()
         os.fsync(stream.fileno())
     temp.replace(path)
+    sync_directory(path.parent)
 
 
 def save(path, value):
@@ -31,7 +49,7 @@ def save(path, value):
 @contextmanager
 def run_lock(folder):
     """Prevent two local processes from placing provider calls for the same run."""
-    folder.mkdir(parents=True, exist_ok=True)
+    durable_directory(folder)
     with (folder / ".run.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

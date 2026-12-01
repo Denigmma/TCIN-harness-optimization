@@ -14,7 +14,7 @@ The research question is whether a learned advisor can identify moments where se
 | What does the model learn from the labels? | [Training and held-out scores](docs/training-results.md) · [Decision differences by source](testing/bench/results/paired-trained/paired-decisions.md) · [Blinded reference audit](docs/retail-audit-models.md) |
 | Does tool ranking transfer? | [Catalogue expansion](docs/catalogue-transfer.md) · [API-Bank](docs/external-transfer.md) · [Frozen encoder comparison](docs/dense-baseline.md) · [Independent ToolACE study](docs/toolace-transfer.md) |
 | How much does an intervention cost? | [GPU timings](docs/training-results.md) · [Cold and warm CPU measurements](docs/cpu-inference.md) |
-| Do the deployed harnesses deliver real checkpoint feedback? | [Kaggle CPU test of all three frameworks](docs/trained-harness-smoke.md) · [Paired participant pilot](docs/pilot.md) |
+| Do the deployed harnesses deliver real checkpoint feedback? | [Original three-framework Kaggle CPU test](docs/trained-harness-smoke.md) · [Paired participant pilot](docs/pilot.md) |
 
 Across the four full advisors, joint strategy/tool accuracy on 492 held-out states ranged from 65.9% to 86.8%. Qwen3-Embedding 4B had the highest label agreement and a 710 ms median GPU forward. Harrier 0.6B achieved 84.3% agreement at 102 ms and the highest simulator success among the four full single models, 185/192 against 173/192 for silence. The replay contains eight independent requests. A fixed-weight check on the 270M advisor reduced repeated hints from 961 to 715 while retaining all 184 successful outcomes. [Trained checkpoint comparison](docs/training-results.md) · [Gate intervention](docs/gate-ablation.md)
 
@@ -27,7 +27,7 @@ The controlled 270M ablations do not establish higher task success from every ar
 | Path | Contents |
 |---|---|
 | src/tcin_model | Encoder adapters, dynamic tool attention, diagnostic and intervention heads, calibration, training and inference |
-| src/tcin_harness | Native, LangGraph and OpenAI Agents SDK loops with a common OpenRouter transport |
+| src/tcin_harness | Native, LangGraph, OpenAI Agents SDK and Claude Agent SDK with OpenRouter transports |
 | configs | Pinned backbone revisions and versioned actor choices with provider pricing |
 | data | Source cards, preparation scripts, annotation prompts, local originals and labels |
 | testing/bench | Branch collector and outcome-graded paired benchmark |
@@ -36,6 +36,10 @@ The controlled 270M ablations do not establish higher task success from every ar
 | scripts | Kaggle packaging, dataset restoration and versioned result collection |
 | outputs | Local downloaded model weights, plots, metrics and run manifests; excluded from Git |
 
+## Pretest decision, December 2026
+
+The proposed primary comparison uses Harrier 0.6B. The size panel includes 270M, 0.6B, 4B and 8B on the same actor and tasks. Workbench v2 adds 80 two-turn cases in ten families. A common control is reused within each actor, framework, case and seed. The estimated cost of the selected study is $20.05 for 16,800 actor calls under the central traffic assumptions. A live success rate remains to be measured. [Model capacity audit](docs/qwen-capacity-v1.md) · [Benchmark coverage and grader audit](docs/workbench-v2.md) · [Claude Code integration](docs/claude-agent-sdk.md) · [Trained 0.6B runtime check](docs/workbench-acceptance.md) · [Current actor prices, power and study budget](docs/openrouter-budget-v2.md)
+
 ## Install
 
 From a checkout with Python 3.11 or 3.12, create a virtual environment and install the project. The code runs from the repository root so that configs and study assets are available.
@@ -43,13 +47,13 @@ From a checkout with Python 3.11 or 3.12, create a virtual environment and insta
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[cloud,test]'
+python -m pip install -e '.[cloud,test,claude]'
 cp -n .env.example .env
 python scripts/restore_data.py
 python -m pytest
 ```
 
-Dataset restoration uses an authenticated Kaggle CLI with access to the private dataset. Model inference additionally requires `pip install -e '.[model]'`. A 4B or 8B quantized checkpoint is intended for a CUDA environment. The learned artifact consists of the adapter and TCIN heads together with a pinned base model. For offline deployment, `python scripts/fetch_backbones.py` downloads the released base snapshots under outputs/backbones and verifies their LFS digests. The loader discovers the appropriate local revision automatically. Run records contain the effective precision and GPU. [Backbone selection and architecture](docs/encoders.md) · [Dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
+Dataset restoration uses the Kaggle CLI and verifies every file against the versioned release manifest. Model inference additionally requires `pip install -e '.[model]'`. A 4B or 8B quantized checkpoint is intended for a CUDA environment. The learned artifact consists of the adapter and TCIN heads together with a pinned base model. For offline deployment, `python scripts/fetch_backbones.py` downloads the released base snapshots under outputs/backbones and verifies their LFS digests. The loader discovers the appropriate local revision automatically. Run records contain the effective precision and GPU. [Backbone selection and architecture](docs/encoders.md) · [Dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization)
 
 ## Offline evaluation and participant site
 
@@ -58,15 +62,15 @@ python testing/bench/run_pairs.py --harness native --output runs/native-example
 .venv/bin/uvicorn testing.server.app:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
 
-The fixture actor can exercise all three framework integrations without a provider. Open the participant site at http://127.0.0.1:8000. Each conversation compares separate histories with shared participant inputs and a hidden assignment. The site asks for a preference from turn five through turn ten, stores criterion-level feedback, and restores progress for returning participants. Synthetic fixtures and demo feedback are identified in the interface. Use the study with live actors only after choosing the models, budget and checkpoints.
+The fixture actor exercises the four framework integrations offline. Claude Code runs against a local Messages responder. Open the participant site at http://127.0.0.1:8000. Each conversation compares separate histories with shared participant inputs and a hidden assignment. The site asks for a preference from turn five through turn ten, stores criterion-level feedback, and restores progress for returning participants. Synthetic fixtures and demo feedback are identified in the interface. Use the study with live actors only after choosing the models, budget and checkpoints.
 
-Use `python testing/bench/run_matrix.py --dry-run` to inspect the proposed live matrix and price assumptions without sending a request. The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
+Use `python -m testing.bench.plan_v2 --profile recommended --dry-run` to inspect the proposed Workbench v2 study. Profiles `full-four` and `all-nine` enumerate all compatible combinations. The actor catalogue in configs/actors.json contains the exact OpenRouter identifiers. For a separately approved live run, configure OPENROUTER_API_KEY, enable TCIN_ENABLE_LIVE and pass a trained checkpoint. Preserve paired inputs, budgets and independent branch states. Cost estimates depend on provider accounting and the recorded price snapshot. [Actor catalogue](configs/actors.json) · [Harnesses and measurements](docs/harness.md) · [Participant study](docs/pilot.md)
 
 ![Paired participant workspace showing two blinded conversations after five turns](docs/pilot-preview.png)
 
 ## Kaggle GPU training
 
-The [versioned data release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/5) contains two training sources, a document task suite and two external transfer panels from API-Bank and ToolACE. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
+The [versioned data release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/6) contains two training sources, a document task suite, two external transfer panels from API-Bank and ToolACE, and the frozen Workbench v2 study. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
 
 ```sh
 python scripts/prepare_kaggle.py harrier-270m

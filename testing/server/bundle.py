@@ -134,6 +134,7 @@ with ZipFile(io.BytesIO(payload)) as bundle:
 if INSTALL_PACKAGES:
     spec = tomllib.loads((PROJECT / "pyproject.toml").read_text())["project"]
     packages = list(spec["dependencies"])
+    packages.extend(spec["optional-dependencies"]["claude"])
     if ENABLE_LIVE or USE_TRAINED:
         packages.extend(spec["optional-dependencies"]["model"])
     if OPEN_TUNNEL:

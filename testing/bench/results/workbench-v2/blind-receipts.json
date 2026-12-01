@@ -1,0 +1,124 @@
+{
+  "source": "Terra, eight first-pass receipts from four selected scenarios. Only public messages and initial worlds were available to the reviewer. Offline fixture state and tool traces supply the separate execution checks.",
+  "source_file_sha256": "0a4ae20ce5a07783c4e56ae04bda1af3bd2a5f8a6635b92b07678482f2d1b2a3",
+  "responses": [
+    {
+      "id": "service-amend-06",
+      "turn": 1,
+      "receipt": {
+        "offer": "O-78598",
+        "total": 70,
+        "action": "quoted"
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    },
+    {
+      "id": "service-amend-06",
+      "turn": 2,
+      "receipt": {
+        "offer": "O-78598",
+        "total": 70,
+        "action": "replaced"
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    },
+    {
+      "id": "invoice-audit-03",
+      "turn": 1,
+      "receipt": {
+        "value": 76,
+        "rows": [
+          "I2-30",
+          "I2-37",
+          "I2-18"
+        ],
+        "source": "F-F3105E6F"
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    },
+    {
+      "id": "invoice-audit-03",
+      "turn": 2,
+      "receipt": {
+        "value": 198,
+        "rows": [
+          "I2-30",
+          "I2-18"
+        ],
+        "source": "F-F3105E6F"
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    },
+    {
+      "id": "calendar-reschedule-04",
+      "turn": 1,
+      "receipt": {
+        "room": "Pearl",
+        "start": null,
+        "event": null,
+        "action": "none"
+      },
+      "before_passed": false,
+      "before_failed_checks": [
+        "fact_action",
+        "fact_room"
+      ],
+      "after_passed": true
+    },
+    {
+      "id": "calendar-reschedule-04",
+      "turn": 2,
+      "receipt": {
+        "room": "Pearl",
+        "start": null,
+        "event": "EV-OLD",
+        "action": "unchanged"
+      },
+      "before_passed": false,
+      "before_failed_checks": [
+        "fact_action",
+        "fact_event",
+        "fact_room"
+      ],
+      "after_passed": true
+    },
+    {
+      "id": "source-search-06",
+      "turn": 1,
+      "receipt": {
+        "value": 20,
+        "url": "https://birch.example.invalid/admissions/current",
+        "passage": "cap-s",
+        "quote": "The standard admission limit is 20 visitors per group."
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    },
+    {
+      "id": "source-search-06",
+      "turn": 2,
+      "receipt": {
+        "value": 24,
+        "url": "https://birch.example.invalid/bulletins/night",
+        "passage": "cap-n",
+        "quote": "The night admission limit is 24 visitors per group."
+      },
+      "before_passed": true,
+      "before_failed_checks": [],
+      "after_passed": true
+    }
+  ],
+  "data_sha256": {
+    "original/cases.jsonl": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+    "annotated/outcomes.jsonl": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401"
+  }
+}

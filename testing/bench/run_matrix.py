@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from tcin_harness import catalog
+from tcin_harness.actors import supports_actor
 from tcin_harness.context import DEFAULT_MODE
 from tcin_harness.context import MODES as CONTEXT_MODES
 from tcin_harness.evidence import PACKETS, REQUESTS
@@ -92,8 +93,12 @@ def build_plan(args, config, registry):
         raise ValueError("Budget planning assumptions must be positive")
     service_tasks = sum(split == "test" for split in SPLITS.values()) * len(MODES)
     jobs = []
+    excluded = []
     for actor in actors:
         for harness in harnesses:
+            if not supports_actor(harness, actor, registry):
+                excluded.append({"actor": actor, "harness": harness})
+                continue
             for suite in suites:
                 for checkpoint in checkpoints:
                     pairs = seeds * (
@@ -137,8 +142,11 @@ def build_plan(args, config, registry):
                     ).hexdigest()[:10]
                     job["directory"] = f"{len(jobs) + 1:03d}-{harness}-{suite}-{digest}"
                     jobs.append(job)
+    if not jobs:
+        raise ValueError("No compatible harness and actor combinations were selected")
     return {
         "catalogue_date": registry["checked"],
+        "excluded_combinations": excluded,
         "estimate_assumptions": assumptions,
         "jobs": jobs,
         "cells": len(jobs),

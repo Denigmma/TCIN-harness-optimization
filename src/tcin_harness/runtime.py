@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 
 from . import documents
-from .actors import FixtureActor, OpenRouterActor, catalog
+from .actors import FixtureActor, OpenRouterActor, catalog, supports_actor
 from .context import DEFAULT_MODE, MODES, observable_context
 from .world import execute, make_case, tool_schemas
 
@@ -63,16 +63,20 @@ class Session:
         attachments,
         seed,
         context_mode,
+        harness_id="native",
     ):
         registry = catalog()
         entry = next((a for a in registry["actors"] if a["id"] == actor_id), None)
         if not entry:
             raise ValueError(f"Unknown actor {actor_id}")
-        self.actor = (
-            FixtureActor()
-            if actor_id == "offline-scripted"
-            else OpenRouterActor(entry, registry["base_url"], seed)
-        )
+        if not supports_actor(harness_id, actor_id, registry):
+            raise ValueError(f"{harness_id} does not support {actor_id}")
+        self.actor_entry = entry
+        self.actor = None
+        if actor_id == "offline-scripted":
+            self.actor = FixtureActor()
+        elif harness_id != "claude-agent-sdk":
+            self.actor = OpenRouterActor(entry, registry["base_url"], seed)
         self.history = (
             copy.deepcopy(history)
             if history
@@ -92,7 +96,11 @@ class Session:
             else {**make_case()["world"], "catalogue": "pilot"}
         )
         variant = self.state.get("catalogue", "standard")
-        if variant in ("pilot", "documents"):
+        if variant == "workbench-v2":
+            from . import workbench
+
+            self.schemas = workbench.schemas(self.state)
+        elif variant in ("pilot", "documents"):
             documents.attach(self.state, attachments or [])
             self.schemas = documents.schemas()
             if variant == "pilot":
@@ -126,12 +134,34 @@ class Session:
         if self.metrics["model_calls"] >= 12:
             raise TurnBudgetExceeded("Actor exhausted the twelve-decision turn budget.")
         before = time.perf_counter()
+        if self.state.get("catalogue") == "workbench-v2":
+            # This counts local serialized bytes, independent of provider token accounting.
+            size = len(
+                json.dumps(
+                    [self.history, self.schemas],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode()
+            )
+            self.metrics["serialized_actor_input_bytes"] = (
+                self.metrics.get("serialized_actor_input_bytes", 0) + size
+            )
         completion = self.actor.decide(self.history, self.schemas)
+        return self.record_decision(completion, time.perf_counter() - before)
+
+    def record_decision(self, completion, seconds: float) -> dict:
+        """Store a measured provider decision from either supported wire protocol."""
         self.metrics["model_calls"] += 1
         self.metrics["input_tokens"] += completion.input_tokens
         self.metrics["output_tokens"] += completion.output_tokens
         self.metrics["cost_usd"] += completion.cost
         self.metrics["billed_cost_calls"] += int(completion.billed)
+        cost_kind = (
+            "provider_reported_cost_usd" if completion.billed else "estimated_cost_usd"
+        )
+        self.metrics[cost_kind] = self.metrics.get(cost_kind, 0.0) + completion.cost
+        if callback := getattr(self, "usage_callback", None):
+            callback(dict(self.metrics))
         self.last = completion.message
         outgoing = self.last.get("tool_calls") or []
         call_ids = [c.get("id") for c in outgoing]
@@ -157,7 +187,7 @@ class Session:
         self.trace.append(
             {
                 "event": "actor",
-                "seconds": time.perf_counter() - before,
+                "seconds": seconds,
                 "calls": [c["function"]["name"] for c in calls],
                 "input_tokens": completion.input_tokens,
                 "output_tokens": completion.output_tokens,
@@ -194,7 +224,11 @@ class Session:
             args = json.loads(arguments)
         except (TypeError, ValueError):
             args = None
-        if (
+        if self.state.get("catalogue") == "workbench-v2":
+            from . import workbench
+
+            obs = workbench.execute(self.state, name, args)
+        elif (
             self.state.get("catalogue") in ("pilot", "documents")
             and name in documents.PARAMS
         ):
@@ -263,6 +297,7 @@ def run_turn(
     attachments: list | None = None,
     seed: int = 0,
     capture_errors: bool = False,
+    usage_callback: Callable | None = None,
     context_mode: str = DEFAULT_MODE,
 ) -> dict:
     """Run one bounded user turn without mutating caller-owned state or history."""
@@ -279,7 +314,9 @@ def run_turn(
         attachments=attachments,
         seed=seed,
         context_mode=context_mode,
+        harness_id=harness_id,
     )
+    s.usage_callback = usage_callback
     try:
         RUNNERS[harness_id](s)
     except TurnBudgetExceeded as exc:

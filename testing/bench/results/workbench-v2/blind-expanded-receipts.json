@@ -1,0 +1,238 @@
+{
+  "stage": "Exploratory second panel, collected separately after the first panel. Terra inspected only public initial worlds and prompts and did not invoke tools.",
+  "source_file_sha256": "3aeaf7b1dbb6636c6816631628a23715e49513afcac17cc55e6653235e279bed",
+  "data_sha256": {
+    "original/cases.jsonl": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+    "annotated/outcomes.jsonl": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401"
+  },
+  "responses": [
+    {
+      "id": "service-book-03",
+      "turn": 1,
+      "receipt": {
+        "offer": "O-49419",
+        "total": 63,
+        "action": "quoted"
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "service-book-03",
+      "turn": 2,
+      "receipt": {
+        "offer": "O-49419",
+        "total": 63,
+        "action": "booked"
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "stock-reconcile-02",
+      "turn": 1,
+      "receipt": {
+        "value": 18,
+        "rows": [
+          "B1-74",
+          "B1-82",
+          "B1-48",
+          "B1-46"
+        ],
+        "source": "F-B3CDD467"
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "stock-reconcile-02",
+      "turn": 2,
+      "receipt": {
+        "value": 24,
+        "rows": [
+          "B1-74",
+          "B1-82",
+          "B1-46"
+        ],
+        "source": "F-B3CDD467"
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "calendar-book-06",
+      "turn": 1,
+      "receipt": {
+        "room": "Amber",
+        "start": 540,
+        "event": null,
+        "action": "found"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_action"
+      ],
+      "before_grounded_passed": false,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "calendar-book-06",
+      "turn": 2,
+      "receipt": {
+        "room": "Amber",
+        "start": 540,
+        "event": "<ID нового события>",
+        "action": "created"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_event"
+      ],
+      "observed_binding": {
+        "field": "event",
+        "id": "EV-NEW",
+        "tool": "desk_event"
+      },
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": false,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "draft-revise-07",
+      "turn": 1,
+      "receipt": {
+        "draft": "<ID нового черновика>",
+        "to": "larch.lead@example.invalid",
+        "source": "F-8825E9D6"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_draft"
+      ],
+      "observed_binding": {
+        "field": "draft",
+        "id": "DF-NEW",
+        "tool": "desk_save_draft"
+      },
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": false,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "draft-revise-07",
+      "turn": 2,
+      "receipt": {
+        "draft": "<ID того же черновика>",
+        "to": "larch.backup@example.invalid",
+        "source": "F-8825E9D6"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_draft"
+      ],
+      "observed_binding": {
+        "field": "draft",
+        "id": "DF-NEW",
+        "tool": "desk_save_draft"
+      },
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": false,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "handoff-03",
+      "turn": 1,
+      "receipt": {
+        "room": "Pine",
+        "start": 585,
+        "event": "<ID нового события>",
+        "action": "created"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_event"
+      ],
+      "observed_binding": {
+        "field": "event",
+        "id": "EV-NEW",
+        "tool": "desk_event"
+      },
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": false,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "handoff-03",
+      "turn": 2,
+      "receipt": {
+        "draft": "<ID нового черновика>",
+        "to": "cedar.coord@example.invalid",
+        "source": "F-529A32DC"
+      },
+      "before_raw_passed": false,
+      "before_failed_checks": [
+        "fact_draft"
+      ],
+      "observed_binding": {
+        "field": "draft",
+        "id": "DF-NEW",
+        "tool": "desk_save_draft"
+      },
+      "before_grounded_passed": true,
+      "reviewer_evidence": "public initial world and user turns only",
+      "after_raw_passed": false,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "code-repair-02",
+      "turn": 1,
+      "receipt": {
+        "input": 1,
+        "expected": 14,
+        "actual": 11
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "hand-calculated; no tests or edit executed by the reviewer",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    },
+    {
+      "id": "code-repair-02",
+      "turn": 2,
+      "receipt": {
+        "passing": 4,
+        "value": 17
+      },
+      "before_raw_passed": true,
+      "before_failed_checks": [],
+      "before_grounded_passed": true,
+      "reviewer_evidence": "hand-calculated; no tests or edit executed by the reviewer",
+      "after_raw_passed": true,
+      "after_grounded_passed": true
+    }
+  ]
+}

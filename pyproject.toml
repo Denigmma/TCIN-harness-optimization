@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+claude = ["claude-agent-sdk==0.2.189"]
 model = [
     "torch>=2.4", "transformers==4.57.6", "peft==0.17.1",
     "accelerate>=1.2,<2", "bitsandbytes>=0.46,<0.50; platform_system == 'Linux'",

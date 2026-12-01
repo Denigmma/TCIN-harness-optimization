@@ -4,6 +4,7 @@ import gc
 import json
 import os
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 from threading import Lock
 
@@ -46,6 +47,11 @@ class Runtime:
         )
         config = {
             **config,
+            "harnesses": [
+                h
+                for h in config["harnesses"]
+                if not h.get("optional_package") or find_spec(h["optional_package"])
+            ],
             "actors": [
                 row
                 for row in config["actors"]

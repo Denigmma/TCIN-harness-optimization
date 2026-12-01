@@ -12,6 +12,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from tcin_harness import catalog, run_turn
+from tcin_harness.actors import supports_actor
 from tcin_harness.context import DEFAULT_MODE
 from tcin_harness.context import MODES as CONTEXT_MODES
 from tcin_harness.evidence import (
@@ -263,6 +264,8 @@ def main():
         "--resume", action="store_true", help="Continue this exact saved cohort"
     )
     args = parser.parse_args()
+    if not supports_actor(args.harness, args.actor, registry):
+        parser.error("The selected harness does not support this actor in the study")
     if args.actor != "offline-scripted" and os.getenv("TCIN_ENABLE_LIVE") != "1":
         parser.error("Live runs require TCIN_ENABLE_LIVE=1")
     intervention = args.intervention or ("checkpoint" if args.checkpoint else "fixture")

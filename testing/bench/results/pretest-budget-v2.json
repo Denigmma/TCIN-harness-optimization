@@ -1,0 +1,538 @@
+{
+  "profiles": {
+    "recommended": {
+      "profile": "recommended",
+      "price_date": "2026-12-01",
+      "cases_in_benchmark": 80,
+      "turns_per_case": 2,
+      "actor_harness_pairs": 10,
+      "actor_harness_conditions": 24,
+      "silence_episodes": 680,
+      "advised_episodes": 1000,
+      "matched_comparisons": 1000,
+      "episodes": 1680,
+      "user_turns": 3360,
+      "max_actor_decisions": 40320,
+      "scenarios": {
+        "short": {
+          "requests": 10080,
+          "input_tokens": 16560000,
+          "output_tokens": 907200,
+          "usd": 5.7369
+        },
+        "central": {
+          "requests": 16800,
+          "input_tokens": 55200000,
+          "output_tokens": 3696000,
+          "usd": 20.0531
+        },
+        "long": {
+          "requests": 30240,
+          "input_tokens": 219060000,
+          "output_tokens": 18144000,
+          "usd": 85.1101
+        }
+      },
+      "separate_control_per_checkpoint": {
+        "short": {
+          "requests": 12000,
+          "input_tokens": 19440000,
+          "output_tokens": 1080000,
+          "usd": 6.0033
+        },
+        "central": {
+          "requests": 20000,
+          "input_tokens": 64800000,
+          "output_tokens": 4400000,
+          "usd": 20.9571
+        },
+        "long": {
+          "requests": 36000,
+          "input_tokens": 256500000,
+          "output_tokens": 21600000,
+          "usd": 88.7245
+        }
+      },
+      "first_block": {
+        "episodes": 240,
+        "requests": 2400,
+        "input_tokens": 8040000,
+        "output_tokens": 528000,
+        "usd": 5.4466
+      },
+      "by_actor": {
+        "anthropic/claude-haiku-5.5": {
+          "requests": 6400,
+          "input_tokens": 22080000,
+          "output_tokens": 1408000,
+          "usd": 2.912
+        },
+        "anthropic/claude-sonnet-5.5": {
+          "requests": 800,
+          "input_tokens": 3040000,
+          "output_tokens": 176000,
+          "usd": 7.84
+        },
+        "deepseek/deepseek-v4.1-flash-1017": {
+          "requests": 1600,
+          "input_tokens": 4960000,
+          "output_tokens": 352000,
+          "usd": 0.1696
+        },
+        "openai/gpt-6.1-terra": {
+          "requests": 1600,
+          "input_tokens": 4960000,
+          "output_tokens": 352000,
+          "usd": 6.72
+        },
+        "qwen/qwen3.5-9b": {
+          "requests": 4800,
+          "input_tokens": 15200000,
+          "output_tokens": 1056000,
+          "usd": 1.424
+        },
+        "qwen/qwen3.8-27b": {
+          "requests": 1600,
+          "input_tokens": 4960000,
+          "output_tokens": 352000,
+          "usd": 0.9875
+        }
+      },
+      "central_endpoint_sensitivity_usd": {
+        "minimum": 19.5549,
+        "median": 21.2992,
+        "maximum": 28.6205
+      },
+      "fixture_path_sensitivity": {
+        "requests": 15408,
+        "usd": 10.1875,
+        "output_tokens_per_call": 220,
+        "o200k_per_native_byte": 0.24163809919549384,
+        "estimated_advice_tokens_per_call": 129.55555555555554,
+        "estimated_claude_wrapper_tokens_per_call": 610.9577700058867
+      },
+      "illustrative_t4_advisor_hours": 0.496,
+      "inputs": {
+        "seed": 10000,
+        "config_sha256": "35111853861012d8436e330b4c30aab1bfa6d354ffc355c6d57bfa24fdf39b50",
+        "cases_sha256": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+        "outcomes_sha256": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401",
+        "registry_sha256": "c4917a250a6ddf317c1f3ddd4947426b05e30cb2d9a793f2af33bae87168b582",
+        "prices_sha256": "a214f19cfe627b84dc6d9f0b0c57d652d1b4f0641fb41800d8df9d8824d56f62",
+        "excluded_actor_harness_pairs": []
+      }
+    },
+    "full-four": {
+      "profile": "full-four",
+      "price_date": "2026-12-01",
+      "cases_in_benchmark": 80,
+      "turns_per_case": 2,
+      "actor_harness_pairs": 32,
+      "actor_harness_conditions": 160,
+      "silence_episodes": 2560,
+      "advised_episodes": 10240,
+      "matched_comparisons": 10240,
+      "episodes": 12800,
+      "user_turns": 25600,
+      "max_actor_decisions": 307200,
+      "scenarios": {
+        "short": {
+          "requests": 76800,
+          "input_tokens": 124704000,
+          "output_tokens": 6912000,
+          "usd": 89.0855
+        },
+        "central": {
+          "requests": 128000,
+          "input_tokens": 415680000,
+          "output_tokens": 28160000,
+          "usd": 311.6971
+        },
+        "long": {
+          "requests": 230400,
+          "input_tokens": 1638144000,
+          "output_tokens": 138240000,
+          "usd": 1313.7349
+        }
+      },
+      "separate_control_per_checkpoint": {
+        "short": {
+          "requests": 122880,
+          "input_tokens": 195840000,
+          "output_tokens": 11059200,
+          "usd": 140.5423
+        },
+        "central": {
+          "requests": 204800,
+          "input_tokens": 652800000,
+          "output_tokens": 45056000,
+          "usd": 492.0672
+        },
+        "long": {
+          "requests": 368640,
+          "input_tokens": 2571264000,
+          "output_tokens": 221184000,
+          "usd": 2075.0507
+        }
+      },
+      "first_block": {
+        "episodes": 1600,
+        "requests": 16000,
+        "input_tokens": 51960000,
+        "output_tokens": 3520000,
+        "usd": 38.9621
+      },
+      "by_actor": {
+        "anthropic/claude-haiku-5.5": {
+          "requests": 16000,
+          "input_tokens": 56160000,
+          "output_tokens": 3520000,
+          "usd": 7.376
+        },
+        "anthropic/claude-sonnet-5.5": {
+          "requests": 16000,
+          "input_tokens": 56160000,
+          "output_tokens": 3520000,
+          "usd": 147.52
+        },
+        "deepseek/deepseek-v4-pro-0813": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 15.5611
+        },
+        "deepseek/deepseek-v4.1-flash-1017": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 1.2864
+        },
+        "openai/gpt-6-luna": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 5.112
+        },
+        "openai/gpt-6.1-terra": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 51.12
+        },
+        "openai/gpt-oss-20b": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 7.3968
+        },
+        "qwen/qwen3.5-9b": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 3.5532
+        },
+        "qwen/qwen3.8-27b": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 7.4496
+        },
+        "qwen/qwen4-max": {
+          "requests": 12000,
+          "input_tokens": 37920000,
+          "output_tokens": 2640000,
+          "usd": 65.322
+        }
+      },
+      "central_endpoint_sensitivity_usd": {
+        "minimum": 301.9821,
+        "median": 359.2788,
+        "maximum": 430.8588
+      },
+      "fixture_path_sensitivity": {
+        "requests": 117440,
+        "usd": 160.3496,
+        "output_tokens_per_call": 220,
+        "o200k_per_native_byte": 0.24163809919549384,
+        "estimated_advice_tokens_per_call": 129.55555555555554,
+        "estimated_claude_wrapper_tokens_per_call": 610.9577700058867
+      },
+      "illustrative_t4_advisor_hours": 11.794,
+      "inputs": {
+        "seed": 10000,
+        "config_sha256": "35111853861012d8436e330b4c30aab1bfa6d354ffc355c6d57bfa24fdf39b50",
+        "cases_sha256": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+        "outcomes_sha256": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401",
+        "registry_sha256": "c4917a250a6ddf317c1f3ddd4947426b05e30cb2d9a793f2af33bae87168b582",
+        "prices_sha256": "a214f19cfe627b84dc6d9f0b0c57d652d1b4f0641fb41800d8df9d8824d56f62",
+        "excluded_actor_harness_pairs": [
+          [
+            "deepseek/deepseek-v4-pro-0813",
+            "claude-agent-sdk"
+          ],
+          [
+            "deepseek/deepseek-v4.1-flash-1017",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-6-luna",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-6.1-terra",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-oss-20b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen3.5-9b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen3.8-27b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen4-max",
+            "claude-agent-sdk"
+          ]
+        ]
+      }
+    },
+    "all-nine": {
+      "profile": "all-nine",
+      "price_date": "2026-12-01",
+      "cases_in_benchmark": 80,
+      "turns_per_case": 2,
+      "actor_harness_pairs": 32,
+      "actor_harness_conditions": 320,
+      "silence_episodes": 2560,
+      "advised_episodes": 23040,
+      "matched_comparisons": 23040,
+      "episodes": 25600,
+      "user_turns": 51200,
+      "max_actor_decisions": 614400,
+      "scenarios": {
+        "short": {
+          "requests": 153600,
+          "input_tokens": 250944000,
+          "output_tokens": 13824000,
+          "usd": 179.0019
+        },
+        "central": {
+          "requests": 256000,
+          "input_tokens": 836480000,
+          "output_tokens": 56320000,
+          "usd": 626.1643
+        },
+        "long": {
+          "requests": 460800,
+          "input_tokens": 3297024000,
+          "output_tokens": 276480000,
+          "usd": 2638.6886
+        }
+      },
+      "separate_control_per_checkpoint": {
+        "short": {
+          "requests": 276480,
+          "input_tokens": 440640000,
+          "output_tokens": 24883200,
+          "usd": 316.2201
+        },
+        "central": {
+          "requests": 460800,
+          "input_tokens": 1468800000,
+          "output_tokens": 101376000,
+          "usd": 1107.1512
+        },
+        "long": {
+          "requests": 829440,
+          "input_tokens": 5785344000,
+          "output_tokens": 497664000,
+          "usd": 4668.864
+        }
+      },
+      "first_block": {
+        "episodes": 3200,
+        "requests": 32000,
+        "input_tokens": 104560000,
+        "output_tokens": 7040000,
+        "usd": 78.2705
+      },
+      "by_actor": {
+        "anthropic/claude-haiku-5.5": {
+          "requests": 32000,
+          "input_tokens": 112960000,
+          "output_tokens": 7040000,
+          "usd": 14.816
+        },
+        "anthropic/claude-sonnet-5.5": {
+          "requests": 32000,
+          "input_tokens": 112960000,
+          "output_tokens": 7040000,
+          "usd": 296.32
+        },
+        "deepseek/deepseek-v4-pro-0813": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 31.1755
+        },
+        "deepseek/deepseek-v4.1-flash-1017": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 2.5824
+        },
+        "openai/gpt-6-luna": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 10.272
+        },
+        "openai/gpt-6.1-terra": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 102.72
+        },
+        "openai/gpt-oss-20b": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 14.8752
+        },
+        "qwen/qwen3.5-9b": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 7.1472
+        },
+        "qwen/qwen3.8-27b": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 14.928
+        },
+        "qwen/qwen4-max": {
+          "requests": 24000,
+          "input_tokens": 76320000,
+          "output_tokens": 5280000,
+          "usd": 131.328
+        }
+      },
+      "central_endpoint_sensitivity_usd": {
+        "minimum": 606.6413,
+        "median": 721.9512,
+        "maximum": 865.9344
+      },
+      "fixture_path_sensitivity": {
+        "requests": 234880,
+        "usd": 322.3455,
+        "output_tokens_per_call": 220,
+        "o200k_per_native_byte": 0.24163809919549384,
+        "estimated_advice_tokens_per_call": 129.55555555555554,
+        "estimated_claude_wrapper_tokens_per_call": 610.9577700058867
+      },
+      "illustrative_t4_advisor_hours": 12.954,
+      "inputs": {
+        "seed": 10000,
+        "config_sha256": "35111853861012d8436e330b4c30aab1bfa6d354ffc355c6d57bfa24fdf39b50",
+        "cases_sha256": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+        "outcomes_sha256": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401",
+        "registry_sha256": "c4917a250a6ddf317c1f3ddd4947426b05e30cb2d9a793f2af33bae87168b582",
+        "prices_sha256": "a214f19cfe627b84dc6d9f0b0c57d652d1b4f0641fb41800d8df9d8824d56f62",
+        "excluded_actor_harness_pairs": [
+          [
+            "deepseek/deepseek-v4-pro-0813",
+            "claude-agent-sdk"
+          ],
+          [
+            "deepseek/deepseek-v4.1-flash-1017",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-6-luna",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-6.1-terra",
+            "claude-agent-sdk"
+          ],
+          [
+            "openai/gpt-oss-20b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen3.5-9b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen3.8-27b",
+            "claude-agent-sdk"
+          ],
+          [
+            "qwen/qwen4-max",
+            "claude-agent-sdk"
+          ]
+        ]
+      }
+    }
+  },
+  "assumptions": {
+    "short": {
+      "calls_per_turn": 3,
+      "input_tokens_per_call": 1500,
+      "output_tokens_per_call": 90,
+      "feedback_input_increment": 100,
+      "claude_extra_input_per_call": 700
+    },
+    "central": {
+      "calls_per_turn": 5,
+      "input_tokens_per_call": 3000,
+      "output_tokens_per_call": 220,
+      "feedback_input_increment": 200,
+      "claude_extra_input_per_call": 1400
+    },
+    "long": {
+      "calls_per_turn": 9,
+      "input_tokens_per_call": 6500,
+      "output_tokens_per_call": 600,
+      "feedback_input_increment": 450,
+      "claude_extra_input_per_call": 4000
+    }
+  },
+  "independent_paired_power_q20": {
+    "80": {
+      "0.05": 0.1145,
+      "0.1": 0.4368,
+      "0.15": 0.8555
+    },
+    "20": {
+      "0.05": 0.0103,
+      "0.1": 0.0318,
+      "0.15": 0.0847
+    }
+  },
+  "traffic_fixture": {
+    "scripted_actor_calls_per_turn": 4.5875,
+    "scripted_tool_calls_per_case": 7.175,
+    "scripted_cases": 80
+  },
+  "primary_contrast": {
+    "actor": "qwen/qwen3.5-9b",
+    "harness": "native",
+    "treatment": "harrier-0.6b",
+    "comparison": "silence",
+    "outcome": "paired difference in two-turn complete-task success over 80 preselected cases",
+    "interval": "95 percent family-cluster bootstrap",
+    "secondary": "All remaining actor, harness, size and ablation contrasts are exploratory."
+  },
+  "normal_approx_pairs_80_percent_power_q20": {
+    "0.03": 1742,
+    "0.05": 626,
+    "0.1": 155
+  }
+}

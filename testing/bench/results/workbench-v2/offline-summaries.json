@@ -1,0 +1,609 @@
+{
+  "benchmark": "workbench-v2",
+  "data_sha256": {
+    "original/cases.jsonl": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+    "annotated/outcomes.jsonl": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401"
+  },
+  "arms": {
+    "native": {
+      "fixture": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 574,
+          "feedback_messages": 574,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 0.041190784715581685,
+          "serialized_actor_input_bytes": 3798764
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      },
+      "silence": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 0.030135622015222907,
+          "serialized_actor_input_bytes": 3568584
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      }
+    },
+    "langgraph": {
+      "fixture": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 574,
+          "feedback_messages": 574,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 0.42425954283680767,
+          "serialized_actor_input_bytes": 3798764
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      },
+      "silence": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 0.4066751559730619,
+          "serialized_actor_input_bytes": 3568584
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      }
+    },
+    "openai-agents": {
+      "fixture": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 574,
+          "feedback_messages": 574,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 1.3818382522149477,
+          "serialized_actor_input_bytes": 3798764
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      },
+      "silence": {
+        "expected_cases": 80,
+        "recorded_cases": 80,
+        "status_counts": {
+          "completed": 80
+        },
+        "known_task_outcomes": 80,
+        "successful_cases": 80,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 160,
+        "completed_turns": 160,
+        "response_formats": {
+          "json": 160
+        },
+        "passed_turns": 160,
+        "observed_metrics": {
+          "model_calls": 734,
+          "tool_calls": 574,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 1.3302403840352781,
+          "serialized_actor_input_bytes": 3568584
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "calendar-reschedule": {
+            "passed": 8,
+            "known": 8
+          },
+          "code-repair": {
+            "passed": 8,
+            "known": 8
+          },
+          "draft-revise": {
+            "passed": 8,
+            "known": 8
+          },
+          "handoff": {
+            "passed": 8,
+            "known": 8
+          },
+          "invoice-audit": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-amend": {
+            "passed": 8,
+            "known": 8
+          },
+          "service-book": {
+            "passed": 8,
+            "known": 8
+          },
+          "source-search": {
+            "passed": 8,
+            "known": 8
+          },
+          "stock-reconcile": {
+            "passed": 8,
+            "known": 8
+          }
+        }
+      }
+    },
+    "claude-agent-sdk": {
+      "fixture": {
+        "expected_cases": 10,
+        "recorded_cases": 10,
+        "status_counts": {
+          "completed": 10
+        },
+        "known_task_outcomes": 10,
+        "successful_cases": 10,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 20,
+        "completed_turns": 20,
+        "response_formats": {
+          "json": 20
+        },
+        "passed_turns": 20,
+        "observed_metrics": {
+          "model_calls": 90,
+          "tool_calls": 70,
+          "advisor_calls": 70,
+          "feedback_messages": 70,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 19.442789124062983,
+          "serialized_actor_input_bytes": 689553
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 1,
+            "known": 1
+          },
+          "calendar-reschedule": {
+            "passed": 1,
+            "known": 1
+          },
+          "code-repair": {
+            "passed": 1,
+            "known": 1
+          },
+          "draft-revise": {
+            "passed": 1,
+            "known": 1
+          },
+          "handoff": {
+            "passed": 1,
+            "known": 1
+          },
+          "invoice-audit": {
+            "passed": 1,
+            "known": 1
+          },
+          "service-amend": {
+            "passed": 1,
+            "known": 1
+          },
+          "service-book": {
+            "passed": 1,
+            "known": 1
+          },
+          "source-search": {
+            "passed": 1,
+            "known": 1
+          },
+          "stock-reconcile": {
+            "passed": 1,
+            "known": 1
+          }
+        }
+      },
+      "silence": {
+        "expected_cases": 10,
+        "recorded_cases": 10,
+        "status_counts": {
+          "completed": 10
+        },
+        "known_task_outcomes": 10,
+        "successful_cases": 10,
+        "task_success_rate": 1.0,
+        "acknowledged_partial_turns": 0,
+        "episodes_with_uncertain_final_billing": 0,
+        "observed_turn_receipts": 20,
+        "completed_turns": 20,
+        "response_formats": {
+          "json": 20
+        },
+        "passed_turns": 20,
+        "observed_metrics": {
+          "model_calls": 90,
+          "tool_calls": 70,
+          "advisor_calls": 0,
+          "feedback_messages": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "billed_cost_calls": 0,
+          "provider_reported_cost_usd": 0,
+          "estimated_cost_usd": 0.0,
+          "elapsed_seconds": 19.987997459917096,
+          "serialized_actor_input_bytes": 660741
+        },
+        "family_success": {
+          "calendar-book": {
+            "passed": 1,
+            "known": 1
+          },
+          "calendar-reschedule": {
+            "passed": 1,
+            "known": 1
+          },
+          "code-repair": {
+            "passed": 1,
+            "known": 1
+          },
+          "draft-revise": {
+            "passed": 1,
+            "known": 1
+          },
+          "handoff": {
+            "passed": 1,
+            "known": 1
+          },
+          "invoice-audit": {
+            "passed": 1,
+            "known": 1
+          },
+          "service-amend": {
+            "passed": 1,
+            "known": 1
+          },
+          "service-book": {
+            "passed": 1,
+            "known": 1
+          },
+          "source-search": {
+            "passed": 1,
+            "known": 1
+          },
+          "stock-reconcile": {
+            "passed": 1,
+            "known": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -71,8 +71,8 @@ def restore(version):
             time.sleep(2**attempt)
         (release,) = work.glob("*.zip")
         unpack(release, work)
-        manifest = json.loads(next(work.rglob("manifest.json")).read_text())
-        if expected != manifest:
+        manifests = [json.loads(p.read_text()) for p in work.rglob("manifest.json")]
+        if sum(m == expected for m in manifests) != 1:
             raise ValueError("Downloaded data differs from the pinned project release")
         for name in datasets:
             archives = list(work.rglob(name + ".zip"))

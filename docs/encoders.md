@@ -44,3 +44,7 @@ Training defaults to one context per backbone forward with an optimizer update a
 A microbatch shares one context forward, deduplicates the frozen schema embeddings, and applies each example's heads to its own ordered tool set. Token positions derive from the attention mask for either padding direction. Each loss is weighted by the actual number of states in its optimizer group, including the final incomplete group. Validation and test latency measurements still use one state at a time.
 
 If context forward or backward raises a PyTorch out-of-memory error, the trainer discards all gradients of the current optimizer group, restores its starting random states and reruns every example at the next smaller size (8, 4, 2, 1). The first size that fits is retained for later groups. Each reduction immediately updates `run.json` with its epoch, first example, group length and old/new sizes. An OOM at one state or during the optimizer step is surfaced. No measured GPU speedup is assumed from the CPU equivalence checks.
+
+## Capacity decision for the four-size study
+
+Use the full four-tier ladder in the size panel and Harrier 0.6B in the cross-actor panel. The separate audit compares the trained Qwen 4B and 8B checkpoints on identical histories, quantifies truncation, tests unseen APIs and reviews the 12B and 14B alternatives. [Capacity audit and selection criteria](qwen-capacity-v1.md)

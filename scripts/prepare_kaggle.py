@@ -56,13 +56,13 @@ def prepare_dataset():
     )
     shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
     payload_hashes = {
-        str(p.relative_to(src)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(src.glob("*/*/**/*"))
+        str(p.relative_to(dest)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(dest.glob("*/*/**/*"))
         if p.is_file()
-        and p.relative_to(src).parts[1] in {"original", "annotated"}
+        and p.relative_to(dest).parts[1] in {"original", "annotated"}
         and "__pycache__" not in p.parts
     }
-    previous = json.loads((src / "release-v4.json").read_text())
+    previous = json.loads((src / "release-v5.json").read_text())
     if any(payload_hashes.get(p) != h for p, h in previous["payload_sha256"].items()):
         raise ValueError(
             "The transfer release must preserve every previous data payload"
@@ -84,6 +84,19 @@ def prepare_dataset():
         != external["transfer_sha256"]
     ):
         raise ValueError("ToolACE frozen evaluation panel differs from its manifest")
+    bench = src / "workbench-v2"
+    workbench = json.loads((bench / "manifest.json").read_text())
+    if (
+        workbench["cases"] != 80
+        or len(workbench["families"]) != 10
+        or workbench["turns_per_case"] != 2
+    ):
+        raise ValueError("The study expects 80 two-turn cases across ten families")
+    for filename, checksum in workbench["sha256"].items():
+        if hashlib.sha256((bench / filename).read_bytes()).hexdigest() != checksum:
+            raise ValueError(
+                f"Workbench v2 payload differs from its manifest: {filename}"
+            )
     save(
         dest / "manifest.json",
         {
@@ -98,6 +111,9 @@ def prepare_dataset():
             "toolace_transfer_states": external["counts"]["no_call_sampled"]
             + external["counts"]["call_sampled"],
             "toolace_upstream": external["revision"],
+            "workbench_v2_cases": workbench["cases"],
+            "workbench_v2_families": workbench["families"],
+            "workbench_v2_turns_per_case": workbench["turns_per_case"],
         },
     )
     save(

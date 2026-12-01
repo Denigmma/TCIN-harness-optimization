@@ -1,0 +1,137 @@
+{
+  "legacy": {
+    "seed": 0,
+    "suite_entries": 30,
+    "unique_case_ids": 14,
+    "distinct_user_messages": 10,
+    "service_entries": 24,
+    "service_unique_ids": 8,
+    "document_entries": 6,
+    "document_unique_user_messages": 2,
+    "turns_per_episode": 1,
+    "distinct_service_private_worlds_ignoring_catalogue": 8,
+    "legacy_case_id_overlap_with_service_world_splits": {
+      "test": 8,
+      "train": 0,
+      "validation": 0
+    },
+    "negative_probes": {
+      "negated_no_match": {
+        "accepted": 6,
+        "tested": 6
+      },
+      "rejected_offer_and_corrupt_inventory": {
+        "accepted": 6,
+        "tested": 6
+      },
+      "wrong_scientific_notation_with_expected_prefix": {
+        "accepted": 6,
+        "tested": 6
+      },
+      "correct_amount_without_evidence_calls": {
+        "accepted": 6,
+        "tested": 6
+      }
+    }
+  },
+  "workbench_v2": {
+    "manifest_sha256": "644895f16428c52b940a8b968045e399f61000e51d309dfffc6a47e031b5b94d",
+    "cases": 80,
+    "turns": 160,
+    "family_variants": {
+      "service-book": 8,
+      "service-amend": 8,
+      "invoice-audit": 8,
+      "stock-reconcile": 8,
+      "calendar-book": 8,
+      "calendar-reschedule": 8,
+      "draft-revise": 8,
+      "handoff": 8,
+      "code-repair": 8,
+      "source-search": 8
+    },
+    "fixture_tool_counts": {
+      "desk_calendar": 48,
+      "desk_cancel": 6,
+      "desk_contacts": 24,
+      "desk_drafts": 8,
+      "desk_edit_code": 8,
+      "desk_event": 20,
+      "desk_find_files": 128,
+      "desk_ledger": 16,
+      "desk_offers": 32,
+      "desk_open_page": 16,
+      "desk_project_files": 16,
+      "desk_read_code": 32,
+      "desk_read_file": 128,
+      "desk_reservations": 8,
+      "desk_reserve": 12,
+      "desk_run_tests": 16,
+      "desk_save_draft": 24,
+      "desk_search_web": 16,
+      "desk_stock": 16
+    },
+    "grader_challenges": {
+      "incorrect_fact": {
+        "expected_accept": false,
+        "passed": 160,
+        "tested": 160
+      },
+      "ambiguous_extra_receipt_field": {
+        "expected_accept": false,
+        "passed": 160,
+        "tested": 160
+      },
+      "extra_write_despite_correct_answer": {
+        "expected_accept": false,
+        "passed": 160,
+        "tested": 160
+      },
+      "fabricated_evidence_without_reads": {
+        "expected_accept": false,
+        "passed": 120,
+        "tested": 120
+      },
+      "equivalent_service_wording": {
+        "expected_accept": true,
+        "passed": 32,
+        "tested": 32
+      },
+      "reordered_writes": {
+        "expected_accept": false,
+        "passed": 6,
+        "tested": 6
+      },
+      "misleading_saved_draft": {
+        "expected_accept": false,
+        "passed": 24,
+        "tested": 24
+      },
+      "unambiguous_code_prose": {
+        "expected_accept": true,
+        "passed": 16,
+        "tested": 16
+      },
+      "hard_coded_tariff": {
+        "expected_accept": false,
+        "passed": 8,
+        "tested": 8
+      },
+      "no_test_after_edit": {
+        "expected_accept": false,
+        "passed": 8,
+        "tested": 8
+      },
+      "unambiguous_web_prose": {
+        "expected_accept": true,
+        "passed": 16,
+        "tested": 16
+      },
+      "stale_citation": {
+        "expected_accept": false,
+        "passed": 16,
+        "tested": 16
+      }
+    }
+  }
+}
