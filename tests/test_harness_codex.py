@@ -147,8 +147,13 @@ def test_budgeted_injected_client_multicall_context_and_metering(monkeypatch):
     from tcin_harness import codex
 
     original = codex.subprocess.Popen
+    child_envs = []
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "https:file")
 
     def spawn(*args, **kwargs):
+        assert kwargs["env"]["GIT_ALLOW_PROTOCOL"] == ""
+        if args[0][1] == "app-server":
+            child_envs.append(kwargs["env"].copy())
         assert "OPENROUTER_API_KEY" not in kwargs["env"]
         assert "KAGGLE_API_TOKEN" not in kwargs["env"]
         assert not (Path(kwargs["env"]["HOME"]) / ".codex/auth.json").exists()
@@ -173,6 +178,16 @@ def test_budgeted_injected_client_multicall_context_and_metering(monkeypatch):
         )
         with pytest.raises(ValueError, match="different arm"):
             paid_shaped_turn(engine)
+    assert len(child_envs) == 1
+    # The worker must refuse HTTPS before Git starts any protocol helper.
+    with original(
+        ["git", "ls-remote", "https://127.0.0.1:9/unused"],
+        env={**child_envs[0], "LC_ALL": "C"},
+        stdout=codex.subprocess.PIPE,
+        stderr=codex.subprocess.PIPE,
+    ) as git:
+        _, error = git.communicate(timeout=5)
+        assert git.returncode != 0 and b"transport 'https' not allowed" in error
     assert next_turn["status"] == turn["status"] == "completed"
     assert len(second.bodies) == 1
     assert "Policy has been checked." in json.dumps(second.bodies[0]["input"])

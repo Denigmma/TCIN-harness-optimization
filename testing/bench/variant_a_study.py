@@ -580,6 +580,15 @@ def register_runtime(study, current, repair=None):
         "scripts/remote_advisor_kaggle.py",
         "testing/bench/manifests/variant-a-gate65-siblings.json",
     }
+    codex_adapter = "src/tcin_harness/codex.py"
+    if (
+        before["sources"].get(codex_adapter)
+        == "36fa5239678f3d8247c0c5f982486fecb78c92e424dc32caada89992c768dd92"
+        and current["sources"].get(codex_adapter)
+        == "50bc777d85fe1167f5df1e099efc1732ccaa0aeb51085b1cc2b0e566cede57f5"
+    ):
+        # This verified edit disables marketplace Git only inside the benchmark worker.
+        allowed.add(codex_adapter)
     if (
         not repair
         or before["design"] != current["design"]

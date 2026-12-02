@@ -182,6 +182,9 @@ enabled = false
             "HOME": str(home),
             "TMPDIR": str(tmp),
             "PATH": "/usr/bin:/bin",
+            # Private benchmark workers use only the registered loopback provider.
+            # Block the CLI marketplace's background Git transport and its checkout.
+            "GIT_ALLOW_PROTOCOL": "",
             "TZ": "UTC",
             "LANG": "C.UTF-8",
             "TCIN_LOOPBACK_TOKEN": token,
