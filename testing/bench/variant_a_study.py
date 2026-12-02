@@ -126,6 +126,7 @@ def preflight(study, design):
         "tests/test_bench_resume.py",
         "tests/test_variant_a_study.py",
         "tests/test_variant_a_recovery.py",
+        "tests/test_variant_a_retry_gate.py",
     ]
     clean = {
         k: v

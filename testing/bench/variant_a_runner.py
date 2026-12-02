@@ -286,7 +286,11 @@ def _prepare_recovery(
     retry_turn = None
     reconciled = False
     if proof:
-        pass  # The exact unissued ordinal will be checked against the restored body.
+        # A reserved original can have its single physical retry blocked before send.
+        if proof.get("retry_source_request_id") is not None:
+            if not retry_rejected_429:
+                return receipt, None
+            retry_turn = turn
     elif problem == "AwaitingOtherBilling":
         return receipt, None
     elif problem == "AdvisorTimeout":

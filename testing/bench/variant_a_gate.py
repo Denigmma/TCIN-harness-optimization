@@ -53,6 +53,73 @@ class GuardedClient:
         return self.client.post_responses(body)
 
 
+SCOPE_FIELDS = ("episode_id", "turn", "harness_id", "condition", "actor_id", "phase")
+
+
+def _retry_source(db, scope, rows, ordinal, receipt, event, audit_id):
+    """Prove the only eligible send is a physical replacement of this rejected decision."""
+    if len(rows) != ordinal or not rows or rows[-1]["ordinal"] != ordinal:
+        return None
+    physical = db.execute(
+        """SELECT * FROM paid_requests WHERE
+        (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?) ORDER BY id""",
+        tuple(scope[k] for k in SCOPE_FIELDS),
+    ).fetchall()
+    effective = {abs(r["ordinal"]): r for r in physical}
+    if set(effective) != set(range(1, ordinal + 1)):
+        return None
+    columns = ("id", "ordinal", "endpoint", "payload_sha256", "status")
+    if any(
+        any(saved[k] != effective[i][k] for k in columns)
+        for i, saved in enumerate(rows, 1)
+    ):
+        return None
+    source = effective[ordinal]
+    if (
+        source["ordinal"] != ordinal
+        or not billing._retryable(db, source)
+        or any(effective[i]["status"] != "settled" for i in range(1, ordinal))
+        or source["payload_sha256"] != event["payload_sha256"]
+        or source["endpoint"] != event["endpoint"]
+        or set(event["blocking_request_ids"]).intersection(r["id"] for r in physical)
+    ):
+        return None
+    prior = receipt.get("recovery", [])
+    if not prior:
+        return None
+    last = prior[-1]
+    if not (
+        last.get("turn") == scope["turn"]
+        and last.get("problem") in {"PaidError", "AwaitingOtherBilling"}
+        and last.get("last_request_id") == source["id"]
+        and last.get("last_ordinal") == ordinal
+        and last.get("payload_sha256") == source["payload_sha256"]
+    ):
+        return None
+    established = db.execute(
+        "SELECT id FROM paid_audits WHERE request_id=? AND event=? AND id<? LIMIT 1",
+        (source["id"], source["status"], audit_id),
+    ).fetchone()
+    if not established:
+        return None
+    # The named blockers must really have been open at the denial boundary. A financial
+    # source is distinct from these blockers and has already become retry-eligible.
+    for blocker in event["blocking_request_ids"]:
+        later = db.execute(
+            """SELECT 1 FROM paid_audits WHERE request_id=? AND id>?
+            AND event IN ('settled','rejected','quarantined_429') LIMIT 1""",
+            (blocker, audit_id),
+        ).fetchone()
+        earlier = db.execute(
+            """SELECT 1 FROM paid_audits WHERE request_id=? AND id<?
+            AND event='reserve' LIMIT 1""",
+            (blocker, audit_id),
+        ).fetchone()
+        if not (later and earlier):
+            return None
+    return source["id"]
+
+
 def no_send_proof(study, scope, receipt, rows):
     """Accept a typed durable denial or a fingerprinted receipt from the original incident."""
     turns = receipt["turns"]
@@ -60,16 +127,26 @@ def no_send_proof(study, scope, receipt, rows):
         return None
     failed = turns[-1]
     ordinal = failed.get("metrics", {}).get("model_calls", -1) + 1
-    if ordinal != len(rows) + 1 or any(r["status"] != "settled" for r in rows):
+    new_ordinal = ordinal == len(rows) + 1 and all(
+        r["status"] == "settled" for r in rows
+    )
+    retry_candidate = (
+        failed.get("error_class") == "AwaitingOtherBilling"
+        and ordinal == len(rows)
+        and ordinal > 0
+    )
+    if not (new_ordinal or retry_candidate):
         return None
     dbpath = Path(study) / "billing.sqlite3"
     with sqlite3.connect(dbpath.resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
         if failed.get("error_class") == "AwaitingOtherBilling":
             selected = db.execute(
                 """SELECT id,details_json FROM paid_audits WHERE event='scope_no_send'
                 AND json_extract(details_json,'$.episode_id')=? AND json_extract(details_json,'$.turn')=?
-                AND json_extract(details_json,'$.ordinal')=? ORDER BY id DESC LIMIT 1""",
+                AND json_extract(details_json,'$.ordinal')=? AND request_id IS NULL ORDER BY id DESC LIMIT 1""",
                 (scope["episode_id"], scope["turn"], ordinal),
             ).fetchone()
             if not selected:
@@ -80,6 +157,14 @@ def no_send_proof(study, scope, receipt, rows):
             ):
                 return None
             blockers = event["blocking_request_ids"]
+            if (
+                not isinstance(blockers, list)
+                or any(type(i) is not int or i <= 0 for i in blockers)
+                or len(set(blockers)) != len(blockers)
+                or event.get("scope_key")
+                != journal.digest([*(scope[k] for k in SCOPE_FIELDS), ordinal])
+            ):
+                return None
             states = [
                 r[0]
                 for r in db.execute(
@@ -92,12 +177,24 @@ def no_send_proof(study, scope, receipt, rows):
                 for state in states
             ):
                 return None
+            retry_source = None
+            if retry_candidate:
+                retry_source = _retry_source(
+                    db, scope, rows, ordinal, receipt, event, selected["id"]
+                )
+                if retry_source is None:
+                    return None
             return {
                 "ordinal": ordinal,
                 "payload_sha256": event["payload_sha256"],
                 "endpoint": event["endpoint"],
                 "digest_kind": event["endpoint"],
                 "source_audit_id": selected["id"],
+                **(
+                    {"retry_source_request_id": retry_source}
+                    if retry_source is not None
+                    else {}
+                ),
             }
         if failed.get("error_class") != "PaidError" or not INCIDENT.exists():
             return None

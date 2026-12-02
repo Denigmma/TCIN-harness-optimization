@@ -1,0 +1,190 @@
+"""Attest a denied physical retry without dispatching a request or contacting an API."""
+
+import json
+import sqlite3
+
+import pytest
+
+from tcin_harness import paid_transport as billing
+from testing.bench import journal
+from testing.bench.variant_a_gate import SCOPE_FIELDS, no_send_proof
+
+SCOPE = {
+    "episode_id": "variant-a-v1/ordinary/actor/codex-cli/silence/test-07",
+    "turn": 1,
+    "harness_id": "codex-cli",
+    "condition": "silence",
+    "actor_id": "actor",
+    "phase": "ordinary",
+}
+SHA = journal.digest("the immutable second payload")
+
+
+def insert(db, request_id, episode, ordinal, status, digest):
+    db.execute(
+        """INSERT INTO paid_requests(id,episode_id,turn,harness_id,condition,actor_id,phase,ordinal,
+        endpoint,route_tag,payload_sha256,request_bytes,input_bound,output_bound,reserved_pico,status,
+        cost_pico,error_code,created_utc) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            request_id,
+            episode,
+            1,
+            "codex-cli",
+            "silence",
+            "actor",
+            "ordinary",
+            ordinal,
+            "responses",
+            "provider",
+            digest,
+            20,
+            200,
+            600,
+            20000,
+            status,
+            None if status == "quarantined_429" else 0,
+            "unexpected_http_429" if status == "quarantined_429" else None,
+            1,
+        ),
+    )
+
+
+def audit(db, request, event, detail=None):
+    return db.execute(
+        "INSERT INTO paid_audits(request_id,event,details_json,created_utc) VALUES (?,?,?,1)",
+        (request, event, json.dumps(detail or {})),
+    ).lastrowid
+
+
+@pytest.fixture
+def incident(tmp_path):
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        db.executescript(billing._SCHEMA)
+        insert(db, 180, SCOPE["episode_id"], 1, "settled", journal.digest("first"))
+        insert(db, 186, SCOPE["episode_id"], 2, "quarantined_429", SHA)
+        for k, event in [
+            (180, "reserve"),
+            (180, "settled"),
+            (186, "reserve"),
+            (186, "unknown"),
+            (186, "quarantined_429"),
+        ]:
+            audit(db, k, event)
+        for other in (191, 192):
+            insert(
+                db,
+                other,
+                f"sibling-{other}",
+                1,
+                "quarantined_429",
+                journal.digest(other),
+            )
+            audit(db, other, "reserve")
+            audit(db, other, "unknown")
+        info = {
+            **SCOPE,
+            "ordinal": 2,
+            "endpoint": "responses",
+            "payload_sha256": SHA,
+            "blocking_request_ids": [191, 192],
+            "scope_key": journal.digest([*(SCOPE[k] for k in SCOPE_FIELDS), 2]),
+        }
+        gate = audit(db, None, "scope_no_send", info)
+        for other in (191, 192):
+            audit(db, other, "quarantined_429")
+        db.row_factory = sqlite3.Row
+        rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM paid_requests WHERE episode_id=? ORDER BY id",
+                (SCOPE["episode_id"],),
+            )
+        ]
+    receipt = {
+        "status": "infrastructure_error",
+        "problem": "AwaitingOtherBilling",
+        "turns": [
+            {
+                "status": "infrastructure_error",
+                "error_class": "AwaitingOtherBilling",
+                "metrics": {"model_calls": 1},
+            }
+        ],
+        "recovery": [
+            {
+                "turn": 1,
+                "problem": "PaidError",
+                "last_ordinal": 2,
+                "last_request_id": 186,
+                "payload_sha256": SHA,
+            }
+        ],
+    }
+    return tmp_path, receipt, rows, gate, info
+
+
+def test_only_the_original_unissued_retry_is_attested(incident):
+    study, receipt, rows, gate, _ = incident
+    expected = {
+        "ordinal": 2,
+        "source_audit_id": gate,
+        "retry_source_request_id": 186,
+        "endpoint": "responses",
+        "digest_kind": "responses",
+        "payload_sha256": SHA,
+    }
+    assert no_send_proof(study, SCOPE, receipt, rows) == expected
+    with sqlite3.connect(study / "billing.sqlite3") as db:
+        assert db.execute("select count(*) from paid_requests").fetchone()[0] == 4
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "source",
+        "digest",
+        "prefix",
+        "scope",
+        "prior_route",
+        "already_replaced",
+        "duplicate_blocker",
+        "uncleared",
+        "foreign_id",
+        "source_is_blocker",
+        "stale_closed",
+    ],
+)
+def test_changed_identity_or_unavailable_retry_fails_closed(incident, defect):
+    study, receipt, rows, gate, event = incident
+    with sqlite3.connect(study / "billing.sqlite3") as db:
+        if defect == "source":
+            receipt["recovery"][-1]["last_request_id"] = 191
+        elif defect == "digest":
+            event["payload_sha256"] = journal.digest("new payload")
+        elif defect == "prefix":
+            rows[0]["payload_sha256"] = journal.digest("different first call")
+        elif defect == "scope":
+            event["actor_id"] = "another"
+        elif defect == "prior_route":
+            db.execute(
+                "UPDATE paid_requests SET endpoint='chat/completions' WHERE id=186"
+            )
+        elif defect == "already_replaced":
+            insert(db, 193, SCOPE["episode_id"], -2, "quarantined_429", SHA)
+        elif defect == "duplicate_blocker":
+            event["blocking_request_ids"] = [191, 191]
+        elif defect == "uncleared":
+            db.execute("UPDATE paid_requests SET status='unknown' WHERE id=192")
+        elif defect == "foreign_id":
+            event["blocking_request_ids"] = [9000]
+        elif defect == "source_is_blocker":
+            event["blocking_request_ids"] = [186]
+        elif defect == "stale_closed":
+            db.execute(
+                "DELETE FROM paid_audits WHERE request_id=192 AND event='quarantined_429'"
+            )
+        db.execute(
+            "UPDATE paid_audits SET details_json=? WHERE id=?",
+            (json.dumps(event), gate),
+        )
+    assert no_send_proof(study, SCOPE, receipt, rows) is None
