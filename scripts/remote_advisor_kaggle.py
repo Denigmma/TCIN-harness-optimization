@@ -21,6 +21,18 @@ from tcin_harness.remote_advisor import (
 )
 
 SLUG = "tcin-variant-a-remote-advisor"
+PREDICTION_SOURCES = (
+    "data.py",
+    "network.py",
+    "encoder.py",
+    "decision.py",
+    "predict.py",
+)
+PREDICTION_HASH = "0d7b7608a5836ee000591635df183bebaef8a0b8046f7d3fd9420cb7d5023b1b"
+
+
+class SubmissionRefused(RuntimeError):
+    """No new Kaggle session was created, so the input lease can be returned."""
 
 
 def create_stage(config, path):
@@ -41,7 +53,21 @@ def create_stage(config, path):
             "Model registration differs from the remote inference protocol"
         )
     verify_weights({tier: row["files"] for tier, row in models.items()})
-    cfg = {**config, "models": models, "protocol": PROTOCOL}
+    predictor_source = {
+        name: hashlib.sha256((ROOT / "src/tcin_model" / name).read_bytes()).hexdigest()
+        for name in PREDICTION_SOURCES
+    }
+    if (
+        hashlib.sha256(canonical(predictor_source).encode()).hexdigest()
+        != PREDICTION_HASH
+    ):
+        raise ValueError("The study's registered prediction implementation has changed")
+    cfg = {
+        **config,
+        "models": models,
+        "protocol": PROTOCOL,
+        "predictor_source": PREDICTION_HASH,
+    }
     if cfg["mode"] == "warm" and not re.fullmatch(
         r"https://[a-z0-9-]+\.trycloudflare\.com", cfg["url"]
     ):
@@ -58,14 +84,7 @@ def create_stage(config, path):
             "remote_advisor_worker.py",
         ):
             z.write(ROOT / "src/tcin_harness" / file, "tcin_harness/" + file)
-        for file in (
-            "__init__.py",
-            "data.py",
-            "network.py",
-            "encoder.py",
-            "decision.py",
-            "predict.py",
-        ):
+        for file in ("__init__.py", *PREDICTION_SOURCES):
             z.write(ROOT / "src/tcin_model" / file, "tcin_model/" + file)
         z.writestr("remote.json", canonical(cfg))
     buf = blob.getvalue()

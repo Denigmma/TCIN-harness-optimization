@@ -20,7 +20,13 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.remote_advisor_batch import dispatch_batches, reconcile_batch
-from scripts.remote_advisor_kaggle import ROOT, SLUG, create_stage
+from scripts.remote_advisor_kaggle import (
+    PREDICTION_HASH,
+    ROOT,
+    SLUG,
+    SubmissionRefused,
+    create_stage,
+)
 from scripts.remote_advisor_verify import smoke_report
 from tcin_harness.remote_advisor import (
     DEFAULT_QUEUE,
@@ -50,6 +56,13 @@ def atomic(path, value):
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, path)
+
+
+def publish_warm(current, session_dir, state):
+    """Keep immutable session identities available when the next version becomes current."""
+    session_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    atomic(session_dir / "controller.json", state)
+    atomic(current, state)
 
 
 def restricted_environment():
@@ -254,8 +267,48 @@ def smoke_items(nonce=""):
     return items
 
 
+def quota_snapshot():
+    """Read the accelerator allowance and whether account-level overage billing is enabled."""
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.kernels.types.kernels_api_service import (
+        ApiGetAcceleratorQuotaStatisticsRequest,
+    )
+
+    api = KaggleApi()
+    api.authenticate()
+    with api.build_kaggle_client() as client:
+        response = client.kernels.kernels_api_client.get_accelerator_quota_statistics(
+            ApiGetAcceleratorQuotaStatisticsRequest()
+        )
+    quota = response.gpu_quota
+    used = quota.time_used.total_seconds()
+    reserved = quota.time_reserved.total_seconds()
+    allowed = quota.total_time_allowed.total_seconds()
+    return {
+        "observed_at": time.time(),
+        "used_seconds": used,
+        "reserved_seconds": reserved,
+        "allowed_seconds": allowed,
+        "reported_unreserved_seconds": max(0, allowed - used - reserved),
+        "minimum_seconds": quota.minimum_time_allowed.total_seconds(),
+        "pay_to_scale": quota.is_pay_to_scale_enabled,
+        "reset": response.quota_refresh_time.isoformat(),
+    }
+
+
 def submit(stage, seconds):
     """Require a confirmed version number; a quota or admission reply is not a launch."""
+    try:
+        quota = quota_snapshot()
+    except Exception as error:
+        raise SubmissionRefused(
+            "Kaggle quota could not be verified before submission"
+        ) from error
+    atomic(stage.parent / "quota-at-submission.json", quota)
+    if quota["pay_to_scale"] is not False:
+        raise SubmissionRefused(
+            "Free-only inference requires Kaggle pay-to-scale to be disabled"
+        )
     reply = kaggle(
         "kernels",
         "push",
@@ -267,7 +320,13 @@ def submit(stage, seconds):
         str(seconds),
     )
     info = reply.stdout + "\n" + reply.stderr
-    match = re.search(r"version\s+(\d+)", info, re.IGNORECASE)
+    if "Kernel push error:" in info:
+        raise SubmissionRefused(
+            "Kaggle refused the private GPU submission: " + info[-650:]
+        )
+    match = re.search(
+        r"\bkernel version\s+(\d+)\s+successfully pushed\b", info, re.IGNORECASE
+    )
     if reply.returncode or not match:
         raise RuntimeError(
             "Private GPU submission lacks a confirmed version: " + info[-1300:]
@@ -340,10 +399,14 @@ def warm(args, q, second_wave=None):
         }
         stage = home / "stage"
         create_stage(cfg, stage)
-        atomic(active, {**meta, "phase": "submitting"})
-        version = submit(stage, args.max_seconds + 900)
-        meta.update(version=version, phase="submitted")
-        atomic(active, meta)
+        publish_warm(active, home, {**meta, "phase": "submitting"})
+        try:
+            version = submit(stage, args.max_seconds + 900)
+        except SubmissionRefused:
+            publish_warm(active, home, {**meta, "phase": "failed"})
+            raise
+        meta.update(version=version, phase="submitted", submitted_at=time.time())
+        publish_warm(active, home, meta)
         print(f"Submitted private GPU version {version}; queue {q.home}", flush=True)
         started = time.monotonic()
         while time.monotonic() - started < args.max_seconds + args.queue_seconds + 1000:
@@ -353,6 +416,17 @@ def warm(args, q, second_wave=None):
                 time.sleep(8)
                 continue
             text = (status.stdout + status.stderr).lower()
+            status_match = re.search(r"kernelworkerstatus\.([a-z]+)", text)
+            if (
+                status.returncode == 0
+                and status_match
+                and status_match[1] != meta.get("kaggle_status")
+            ):
+                meta["kaggle_status"] = status_match[1]
+                meta["status_changed_at"] = time.time()
+                if status_match[1] == "running":
+                    meta["first_running_at"] = time.time()
+                publish_warm(active, home, meta)
             if status.returncode == 0 and "complete" in text:
                 break
             if status.returncode == 0 and any(
@@ -369,8 +443,12 @@ def warm(args, q, second_wave=None):
                     broker.attest(peer)
                     log_reader.close()
                     log_reader = None
-                    meta.update(phase="attested", worker_public=broker.peer)
-                    atomic(active, meta)
+                    meta.update(
+                        phase="attested",
+                        worker_public=broker.peer,
+                        attested_at=time.time(),
+                    )
+                    publish_warm(active, home, meta)
                     print(
                         "Worker attestation verified via the pinned private Kaggle log",
                         flush=True,
@@ -382,8 +460,9 @@ def warm(args, q, second_wave=None):
                     log_reader.close()
                     log_reader = None
             if broker.last_seen:
-                atomic(
+                publish_warm(
                     active,
+                    home,
                     {
                         **meta,
                         "phase": "connected",
@@ -413,9 +492,16 @@ def warm(args, q, second_wave=None):
         if out.returncode:
             raise RuntimeError("Could not retrieve verified final GPU receipt")
         receipt = read_receipt(home, session)
-        atomic(
+        publish_warm(
             active,
-            {**meta, "phase": "complete", "counts": q.status(), "receipt": receipt},
+            home,
+            {
+                **meta,
+                "phase": "complete",
+                "completed_at": time.time(),
+                "counts": q.status(),
+                "receipt": receipt,
+            },
         )
         print("Closed GPU session:", q.status(), flush=True)
     finally:
@@ -439,6 +525,8 @@ def read_receipt(home, session):
     if value["session"] != session or value["protocol"] != PROTOCOL:
         raise ValueError("GPU receipt identity mismatch")
     verify_weights(value["sha256"])
+    if "predictor_source" in value and value["predictor_source"] != PREDICTION_HASH:
+        raise ValueError("GPU receipt prediction implementation mismatch")
     return value
 
 
@@ -486,7 +574,11 @@ def recover_warm(q, version=None):
     else:
         old["phase"] = "failed"
     q.release(old["session"])
-    atomic(path, {**old, "version": version, "counts": q.status()})
+    publish_warm(
+        path,
+        q.home / "sessions" / old["session"],
+        {**old, "version": version, "counts": q.status()},
+    )
 
 
 def main():
@@ -540,32 +632,13 @@ def main():
 
     q = AdvisorQueue(args.queue_dir)
     if args.command == "quota":
-        from kaggle.api.kaggle_api_extended import KaggleApi
-        from kagglesdk.kernels.types.kernels_api_service import (
-            ApiGetAcceleratorQuotaStatisticsRequest,
-        )
-
-        api = KaggleApi()
-        api.authenticate()
-        with api.build_kaggle_client() as client:
-            response = (
-                client.kernels.kernels_api_client.get_accelerator_quota_statistics(
-                    ApiGetAcceleratorQuotaStatisticsRequest()
-                )
-            )
-        quota = response.gpu_quota
-        print(
-            canonical(
-                {
-                    "used_seconds": quota.time_used.total_seconds(),
-                    "reserved_seconds": quota.time_reserved.total_seconds(),
-                    "allowed_seconds": quota.total_time_allowed.total_seconds(),
-                    "minimum_seconds": quota.minimum_time_allowed.total_seconds(),
-                    "pay_to_scale": quota.is_pay_to_scale_enabled,
-                    "reset": response.quota_refresh_time.isoformat(),
-                }
-            )
-        )
+        snapshot = canonical(quota_snapshot())
+        with (q.home / "quota-samples.jsonl").open("a") as audit:
+            fcntl.flock(audit, fcntl.LOCK_EX)
+            audit.write(snapshot + "\n")
+            audit.flush()
+            os.fsync(audit.fileno())
+        print(snapshot)
     elif args.command == "ready":
         if not (q.home / "current.json").exists():
             raise SystemExit("No attested GPU worker")

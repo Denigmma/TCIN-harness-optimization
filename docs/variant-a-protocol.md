@@ -20,6 +20,8 @@ The controller writes each turn and case to `runs/variant-a-v1/arms/<actor>/<har
 
 Receipts are replaced atomically. At each block boundary the controller verifies a local archive with the SQLite backup interface, file checksums and CRC validation. The backup recovery test opens a fresh copy and reproduces the per-cell spend. The `status` and reporting commands run without generating any paid traffic.
 
+Each ordinary episode also has a deterministic ID in `outcomes.sqlite3`. Its episode and turn tables provide status, family, grade, usage and a reference to the complete local trajectory. On restart the controller rebuilds the index from the saved receipts. It checks row consistency before publishing each block's paired report. The authoritative financial record is `billing.sqlite3`, which also covers interrupted or rate-limited sends.
+
 ```sh
 .venv/bin/python -m testing.bench.variant_a_design
 .venv/bin/python -m testing.bench.variant_a_study status

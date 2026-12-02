@@ -251,6 +251,32 @@ def test_unattended_batch_drain_flushes_small_wave(tmp_path, monkeypatch):
     assert sizes == [1] and q.status() == {"done": 1}
 
 
+def test_submission_is_free_only_and_demands_explicit_admission(tmp_path, monkeypatch):
+    from scripts import remote_advisor as controller
+    from scripts.remote_advisor_kaggle import SubmissionRefused
+
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    paid = True
+    monkeypatch.setattr(controller, "quota_snapshot", lambda: {"pay_to_scale": paid})
+    reply = "Kernel push error: Maximum batch GPU session count"
+    calls = []
+
+    def cli(*args):
+        calls.append(args)
+        return SimpleNamespace(stdout=reply, stderr="", returncode=0)
+
+    monkeypatch.setattr(controller, "kaggle", cli)
+    with pytest.raises(SubmissionRefused, match="pay-to-scale"):
+        controller.submit(stage, 300)
+    assert not calls
+    paid = False
+    with pytest.raises(SubmissionRefused, match="Maximum batch"):
+        controller.submit(stage, 300)
+    reply = "Kernel version 7 successfully pushed. Please check progress."
+    assert controller.submit(stage, 300) == 7
+
+
 def test_warm_recovery_protects_active_and_releases_terminal(tmp_path, monkeypatch):
     from scripts import remote_advisor as controller
 

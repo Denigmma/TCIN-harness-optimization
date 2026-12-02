@@ -6,7 +6,7 @@ import re
 import time
 from copy import copy
 
-from scripts.remote_advisor_kaggle import create_stage
+from scripts.remote_advisor_kaggle import SubmissionRefused, create_stage
 from tcin_harness.remote_advisor import canonical
 
 
@@ -15,6 +15,13 @@ def reconcile_batch(
 ):
     """Resume the pinned batch first; submit only genuinely new groups of records."""
     journal = queue.home / "batch.json"
+
+    def save(state):
+        destination = queue.home / "batches" / state["session"]
+        destination.mkdir(parents=True, exist_ok=True)
+        persist(destination / "controller.json", state)
+        persist(journal, state)
+
     old = json.loads(journal.read_bytes()) if journal.exists() else {}
     if old.get("phase") in {"submitting", "submitted"}:
         batch = old
@@ -25,7 +32,7 @@ def reconcile_batch(
                 )
             batch["version"] = args.recover_version
             batch["phase"] = "submitted"
-            persist(journal, batch)
+            save(batch)
     else:
         ready = queue.status().get("pending", 0)
         if ready == 0 or ready < args.min_batch and not args.flush:
@@ -50,10 +57,16 @@ def reconcile_batch(
             "sha256": digest,
             "mode": "batch",
         }
-        persist(journal, batch)
-        batch["version"] = launch(stage, args.max_seconds + 900)
+        save(batch)
+        try:
+            batch["version"] = launch(stage, args.max_seconds + 900)
+        except SubmissionRefused:
+            queue.release(batch["owner"])
+            batch["phase"] = "failed"
+            save(batch)
+            raise
         batch["phase"] = "submitted"
-        persist(journal, batch)
+        save(batch)
     pin = f"{handle}/{batch['version']}"
     deadline = time.monotonic() + args.max_seconds + args.queue_seconds + 900
     while time.monotonic() < deadline:
@@ -65,7 +78,7 @@ def reconcile_batch(
             v in state for v in ("error", "cancelled", "canceled", "failed")
         ):
             batch["phase"] = "failed"
-            persist(journal, batch)
+            save(batch)
             queue.release(batch["owner"])
             raise RuntimeError("Private batch failed; the same inputs remain pending")
         time.sleep(20)
@@ -97,7 +110,7 @@ def reconcile_batch(
         raise ValueError("Pinned batch does not contain all requested state IDs")
     queue.finish(batch["owner"], values)
     batch["phase"] = "complete"
-    persist(journal, batch)
+    save(batch)
     print(
         "Verified private batch",
         batch["version"],

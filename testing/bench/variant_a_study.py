@@ -304,7 +304,11 @@ def snapshot(study, tag):
         root = Path(path)
         private = root / "state.zip"
         with ZipFile(private, "w", ZIP_DEFLATED, compresslevel=3) as archive:
-            for db in (study / "billing.sqlite3", study / "advisor/remote.sqlite3"):
+            for db in (
+                study / "billing.sqlite3",
+                study / "advisor/remote.sqlite3",
+                study / "outcomes.sqlite3",
+            ):
                 if not db.is_file():
                     continue
                 backup_db = root / db.name
@@ -342,6 +346,8 @@ def snapshot(study, tag):
 
 def run_block(study, design, block, workers, retry_429=False):
     """Keep limited independent episodes active and stop dispatch on infrastructure errors."""
+    from testing.bench.variant_a_store import index_episode
+
     _, cases, outcomes = corpus(DATA)
     pending = iter(ordered_jobs(design, block))
     active = {}
@@ -370,6 +376,7 @@ def run_block(study, design, block, workers, retry_429=False):
                 job = active.pop(handle)
                 try:
                     row = handle.result()
+                    index_episode(study, job, row)
                     status, problem = row["status"], row.get("problem")
                 except Exception as error:  # noqa: BLE001 - preserve partial externally billed episodes
                     status, problem = "infrastructure_error", type(error).__name__
@@ -387,6 +394,9 @@ def run_block(study, design, block, workers, retry_429=False):
 
 def run_blocks(study, design, workers, retry_429=False):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
+    from testing.bench.variant_a_report import build, render
+    from testing.bench.variant_a_store import check, rebuild
+
     if not all(
         (latest_qualification(study, *c) or {}).get("passed")
         for c in consented_cells(design)
@@ -397,6 +407,7 @@ def run_blocks(study, design, workers, retry_429=False):
     state = study / "protocol"
     journal.durable_directory(state)
     journal.verify_run(state, "main.json", fingerprint(design), resume=True)
+    rebuild(study, design)
     for block, cases in enumerate(design["blocks"], 1):
         jobs = ordered_jobs(design, block)
         if all(
@@ -434,6 +445,13 @@ def run_blocks(study, design, workers, retry_429=False):
             )
         announce(study, "block_start", block=block, cases=cases, projected=projected)
         done, halted = run_block(study, design, block, workers, retry_429)
+        integrity = check(study, design)
+        if not integrity["ok"]:
+            journal.save(study / "index-mismatch.json", integrity)
+            raise RuntimeError("The SQL outcome index differs from its episode receipts")
+        analysis = build(study)
+        journal.save(study / "independent-report.json", analysis)
+        journal.atomic_write(study / "independent-report.md", render(analysis))
         announce(
             study,
             "block_end",

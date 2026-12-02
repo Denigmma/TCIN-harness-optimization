@@ -104,6 +104,7 @@ def run(cfg):
         "session": cfg["session"],
         "protocol": cfg["protocol"],
         "mode": cfg["mode"],
+        "predictor_source": cfg["predictor_source"],
         "sha256": {t: r["files"] for t, r in cfg["models"].items()},
     }
     if cfg["mode"] == "batch":
