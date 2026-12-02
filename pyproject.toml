@@ -23,8 +23,8 @@ model = [
     "accelerate>=1.2,<2", "bitsandbytes>=0.46,<0.50; platform_system == 'Linux'",
     "safetensors>=0.4", "matplotlib>=3.7", "pandas>=2",
 ]
-cloud = ["kaggle==2.2.5", "six>=1.17", "python-dateutil>=2.9,<3", "nbformat>=5.10"]
-test = ["pytest>=8,<10", "httpx>=0.28,<0.30", "numpy>=1.26,<3", "ruff>=0.14"]
+cloud = ["kaggle==2.2.5", "six>=1.17", "python-dateutil>=2.9,<3", "nbformat>=5.10", "cryptography>=41"]
+test = ["pytest>=8,<10", "httpx>=0.28,<0.30", "numpy>=1.26,<3", "ruff>=0.14", "cryptography>=41"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

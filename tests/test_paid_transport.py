@@ -353,3 +353,336 @@ def test_rejection_reason_and_provider_without_echoed_sensitive_data(
         "sanitized_message": "No matching endpoint supports the requested tools.",
     }
     assert "PRIVATE_TEST_ORDER" not in raw and "@" not in raw
+
+
+def test_wire_captures_allowlisted_evidence_only():
+    raw = b"<html>skip private data and sk-secret</html>"
+    info = pt._wire_evidence(
+        {
+            "retry-after": "77",
+            "content-type": "text/html; charset=utf-8",
+            "x-generation-id": "req-wrong-field",
+            "x-request-id": "req-1234-ref",
+            "set-cookie": KEY,
+        },
+        raw,
+        None,
+        429,
+    )
+    assert info["request_id"] == "req-1234-ref"
+    assert "generation_id" not in info and info["retry_after_seconds"] == 77
+    assert info["response_type"] == "html" and info["bytes"] == len(raw)
+    assert "private" not in json.dumps(info) and "sk-" not in json.dumps(info)
+    err = {
+        "error": {
+            "code": 429,
+            "message": "Too many requests for private user",
+            "metadata": {
+                "provider_name": "DeepInfra",
+                "raw": KEY,
+                "limit_source": "upstream_provider_shared_pool",
+            },
+        }
+    }
+    wire = pt._wire_evidence(
+        {
+            "x-request-id": "req-" + KEY,
+            "x-generation-id": "gen-real-ref",
+            "retry-after": "Wed, 01 Jan 2042 12:00:00 GMT",
+        },
+        json.dumps(err).encode(),
+        err,
+        429,
+    )
+    assert wire["generation_id"] == "gen-real-ref" and "request_id" not in wire
+    assert wire["retry_after_seconds"] > 0 and wire["provider_name"] == "DeepInfra"
+    assert wire["limit_source"] == "upstream_provider_shared_pool" and KEY not in str(
+        wire
+    )
+
+
+@pytest.fixture
+def timed_ledger(ledger, monkeypatch):
+    now = [time.time()]
+    monkeypatch.setattr(pt.time, "time", lambda: now[0])
+    monkeypatch.setattr(pt, "_activity_status", lambda *_: {"status": 403})
+    return ledger, now
+
+
+def authorize_retry(db, request_id=1):
+    bound = client(db)
+    return pt.PaidClient(
+        db,
+        actor_id=bound.actor_id,
+        episode_id=bound.scope[0],
+        turn=1,
+        phase=bound.phase,
+        condition="silent",
+        harness_id="native",
+        max_output_tokens=600,
+        api_key=KEY,
+        retry_rejected_429=True,
+    )
+
+
+def test_quarantine_keeps_cost_unknown_and_only_one_controlled_resend(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    sends = []
+
+    def limited(*_):
+        sends.append(True)
+        return (
+            429,
+            None,
+            {
+                "response_type": "html",
+                "request_id": "req-1",
+                "retry_after_seconds": 110,
+            },
+        )
+
+    monkeypatch.setattr(pt, "_http_post", limited)
+    failed = client(db)
+    with pytest.raises(pt.PaidError, match="Ambiguous"):
+        failed.post_chat(BODY)
+    with pytest.raises(pt.PaidError, match="terminal"):
+        failed.post_chat(BODY)
+    assert pt.totals(db)["not_before_utc"] == clock[0] + 110
+    assert not pt.retryable_429(db, 1)
+    assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "awaiting_second_snapshot"
+    assert pt.reconcile_429(db, 1, api_key=KEY)["after_seconds"] == 60
+    clock[0] += 61
+    result = pt.reconcile_429(db, 1, api_key=KEY)
+    assert result["status"] == "quarantined_429"
+    bound = pt._route_ceiling(pt.ROUTES[ACTOR], 600)
+    assert status(db) == [(1, "quarantined_429", bound, None)]
+    t = pt.totals(db)
+    assert t["uncertain"] == t["quarantined_429"] == 1 and t["blocking_uncertain"] == 0
+    assert t["reserved_usd"] == bound / pt.SCALE and t["incurred_usd"] == 0
+    assert pt.retryable_429(db, 1)
+    bound_client = authorize_retry(db)
+    payload, prompt, cap, reserve = pt._prepared(
+        BODY, ACTOR, pt.ROUTES[ACTOR], "chat/completions", 600
+    )
+    with pytest.raises(pt.ProviderCooldown) as deferred:
+        bound_client._begin("chat/completions", payload, prompt, cap, reserve, 1)
+    assert deferred.value.not_before_utc == t["not_before_utc"]
+    waits = []
+
+    def advance(seconds):
+        waits.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(pt.time, "sleep", advance)
+    with pytest.raises(pt.PaidError, match="Mutation"):
+        authorize_retry(db).post_chat(
+            {**BODY, "messages": [{"role": "user", "content": "new"}]}
+        )
+    with pytest.raises(pt.PaidError, match="terminal"):
+        client(db).post_chat(BODY)
+
+    def success(*_):
+        sends.append(True)
+        return reply()
+
+    monkeypatch.setattr(pt, "_http_post", success)
+    receipt = authorize_retry(db).post_chat(BODY)
+    assert not pt.retryable_429(db, 1) and not pt.retryable_429(db, 2)
+    assert client(db).post_chat(BODY) == receipt
+    assert len(sends) == 2 and len(status(db)) == 2
+    assert sum(waits) == 49
+    assert status(db)[1][0:2] == (-1, "settled")
+    assert pt.totals(db)["reserved_usd"] == bound / pt.SCALE
+    assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "quarantined_429"
+
+
+def test_repeated_rejected_429_cannot_reserve_a_third_send(timed_ledger, monkeypatch):
+    db, clock = timed_ledger
+    monkeypatch.setattr(
+        pt,
+        "_http_post",
+        lambda *_: (
+            429,
+            {"error": {"code": 429, "message": "Rate limit"}, "usage": {"cost": 0}},
+            None,
+        ),
+    )
+    with pytest.raises(pt.PaidError, match="HTTP 429"):
+        client(db).post_chat(BODY)
+    assert pt.retryable_429(db, 1)
+    clock[0] += 61
+    with pytest.raises(pt.PaidError, match="HTTP 429"):
+        authorize_retry(db).post_chat(BODY)
+    clock[0] += 61
+    assert not pt.retryable_429(db, 1) and not pt.retryable_429(db, 2)
+    with pytest.raises(pt.PaidError, match="terminal"):
+        authorize_retry(db).post_chat(BODY)
+    assert pt.totals(db)["status_counts"] == {"rejected": 2}
+
+
+def test_mismatching_aggregate_or_missing_balance_never_releases(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    monkeypatch.setattr(
+        pt, "_http_post", lambda *_: (429, {"error": {"message": "Rate limit"}}, None)
+    )
+    with pytest.raises(pt.PaidError):
+        client(db).post_chat(BODY)
+    monkeypatch.setattr(pt, "read_key_status", lambda _: {"usage": 44.0600342})
+    for _ in range(2):
+        clock[0] += 61
+        assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "account_difference"
+    assert pt.totals(db)["blocking_uncertain"] == 1
+    monkeypatch.setattr(pt, "read_key_status", lambda _: {"usage": 44.0600341})
+    monkeypatch.setattr(pt, "read_credit_status", lambda _: {"available": False})
+    clock[0] += 61
+    assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "account_difference"
+    assert not pt.retryable_429(db, 1)
+
+
+def test_quarantine_reserve_enforced_in_qualification_and_ordinary(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    monkeypatch.setattr(pt, "_http_post", lambda *_: (429, None, None))
+    with pytest.raises(pt.PaidError):
+        client(db, phase="qualification").post_chat(BODY)
+    pt.reconcile_429(db, 1, api_key=KEY)
+    clock[0] += 61
+    pt.reconcile_429(db, 1, api_key=KEY)
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE paid_requests SET reserved_pico=? WHERE id=1", (pt.QUAL,))
+    with pytest.raises(pt.PaidError, match="allowance"):
+        client(db, episode="new", phase="qualification").post_chat(BODY)
+    with sqlite3.connect(db) as con:
+        con.execute(
+            "UPDATE paid_requests SET reserved_pico=? WHERE id=1", (pt.ORDINARY,)
+        )
+    with pytest.raises(pt.PaidError, match="allowance"):
+        client(db, episode="new", phase="ordinary").post_chat(BODY)
+
+
+def test_identified_or_reported_cost_429_requires_specific_financial_evidence(
+    timed_ledger, monkeypatch
+):
+    db, _ = timed_ledger
+    monkeypatch.setattr(
+        pt,
+        "_http_post",
+        lambda *_: (
+            429,
+            {"error": {"code": 429}, "usage": {"cost": 0.001}},
+            {"generation_id": "gen-linked"},
+        ),
+    )
+    with pytest.raises(pt.PaidError):
+        client(db).post_chat(BODY)
+    with pytest.raises(pt.PaidError, match="Only a recorded"):
+        pt.reconcile_429(db, 1, api_key=KEY)
+    assert pt.totals(db)["incurred_usd"] == 0.001 and not pt.retryable_429(db, 1)
+
+
+def test_responses_provider_from_selected_route_ignores_alternatives(
+    ledger, monkeypatch
+):
+    metadata = {
+        "endpoints": {
+            "available": [
+                {"provider": "unselected", "selected": False},
+                {"provider": "DeepInfra", "selected": True},
+            ]
+        }
+    }
+    body = {
+        "id": "gen-route-metadata",
+        "model": ACTOR,
+        "object": "response",
+        "output": [],
+        "usage": {"input_tokens": 3985, "output_tokens": 208, "cost": 0.00052812},
+        "openrouter_metadata": metadata,
+    }
+    monkeypatch.setattr(pt, "_http_post", lambda *_: (200, body, None))
+    answer = client(ledger).post_responses(OTHER)
+    assert answer["generation_id"] == body["id"] and answer["provider"] == "DeepInfra"
+    assert pt.totals(ledger)["uncertain"] == 0
+
+
+def test_reconciliation_marker_requires_exact_audit_and_is_idempotent(
+    ledger, monkeypatch
+):
+    body = {
+        "id": "gen-received",
+        "model": ACTOR,
+        "usage": {"input_tokens": 124, "output_tokens": 9, "cost": 0.0001},
+    }
+    monkeypatch.setattr(pt, "_http_post", lambda *_: (200, body, None))
+    monkeypatch.setattr(
+        pt,
+        "_generation",
+        lambda *_: (_ for _ in ()).throw(pt.PaidError("Not published yet")),
+    )
+    with pytest.raises(pt.PaidError, match="reconciliation"):
+        client(ledger).post_responses(OTHER)
+    assert (
+        pt.reconcile_received(ledger, api_key=KEY, request_id=99)["blocking_uncertain"]
+        == 1
+    )
+    monkeypatch.setattr(
+        pt, "_http_post", lambda *_: pytest.fail("No paid replay during reconciliation")
+    )
+    monkeypatch.setattr(
+        pt,
+        "_generation",
+        lambda _, gen: {
+            "id": gen,
+            "model": ACTOR,
+            "provider_name": "DeepInfra",
+            "total_cost": 0.0001,
+            "native_tokens_prompt": 124,
+            "native_tokens_completion": 9,
+        },
+    )
+    pt.reconcile_received(ledger, api_key=KEY, request_id=1)
+    pt.reconcile_received(ledger, api_key=KEY, request_id=1)
+    with sqlite3.connect(ledger) as c:
+        rows = c.execute(
+            "SELECT a.details_json,p.generation_id,p.payload_sha256 FROM paid_audits a JOIN paid_requests p ON p.id=a.request_id WHERE a.event='reconciled_received'"
+        ).fetchall()
+    assert len(rows) == 1
+    marker, gen, digest = rows[0]
+    assert json.loads(marker) == {"generation_id": gen, "payload_sha256": digest}
+    assert client(ledger).post_responses(OTHER)["generation_id"] == gen
+
+
+def test_generation_cost_conflict_never_issues_reconciled_marker(ledger, monkeypatch):
+    body = {
+        "id": "gen-disagree",
+        "model": ACTOR,
+        "usage": {"input_tokens": 23, "output_tokens": 7, "cost": 0.0001},
+    }
+    monkeypatch.setattr(pt, "_http_post", lambda *_: (200, body, None))
+    monkeypatch.setattr(
+        pt,
+        "_generation",
+        lambda _, gen: {
+            "id": gen,
+            "model": ACTOR,
+            "provider_name": "DeepInfra",
+            "total_cost": 0.0002,
+            "native_tokens_prompt": 23,
+            "native_tokens_completion": 7,
+        },
+    )
+    with pytest.raises(pt.PaidError, match="violated"):
+        client(ledger).post_responses(OTHER)
+    assert pt.totals(ledger)["status_counts"] == {"audit_hold": 1}
+    with sqlite3.connect(ledger) as c:
+        assert (
+            c.execute(
+                "SELECT count(*) FROM paid_audits WHERE event='reconciled_received'"
+            ).fetchone()[0]
+            == 0
+        )

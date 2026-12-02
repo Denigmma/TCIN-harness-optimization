@@ -1,5 +1,6 @@
 """Serialized, crash-durable OpenRouter transport for the approved paid comparison."""
 
+import argparse
 import contextlib
 import fcntl
 import hashlib
@@ -10,7 +11,9 @@ import sqlite3
 import threading
 import time
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from datetime import UTC, datetime
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
@@ -22,6 +25,14 @@ KEY_URL = BASE + "/key"
 
 class PaidError(RuntimeError):
     """Report a sanitized billing or dispatch failure without exposing provider bodies."""
+
+
+class ProviderCooldown(PaidError):
+    """A local pre-reservation gate; no external request has been sent."""
+
+    def __init__(self, not_before_utc):
+        self.not_before_utc = float(not_before_utc)
+        super().__init__("The provider rate-limit cooldown is still active")
 
 
 def _key(value=None):
@@ -58,11 +69,11 @@ def read_key_status(api_key=None):
             )
         }
         if not isinstance(result["usage"], (int, float)):
-            raise ValueError("Invalid response")
+            raise TypeError("Invalid response")
         return result
     except PaidError:
         raise
-    except Exception:
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
         raise PaidError("OpenRouter key metadata is unavailable") from None
 
 
@@ -87,8 +98,29 @@ def read_credit_status(api_key=None):
                 "total_usage": used,
                 "remaining": round(total - used, 12),
             }
-    except Exception:
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, OverflowError):
         return {"available": False, "status": "unavailable"}
+
+
+def _activity_status(key, day):
+    """Fetch one UTC date, retaining only its availability and coarse row count."""
+    try:
+        with httpx.Client(
+            timeout=12, trust_env=False, follow_redirects=False
+        ) as client:
+            response = client.get(
+                BASE + "/activity",
+                params={"date": day},
+                headers={"Authorization": "Bearer " + key},
+            )
+            out = {"status": response.status_code}
+            if response.status_code == 200:
+                rows = response.json()["data"]
+                if isinstance(rows, list):
+                    out["aggregate_groups"] = len(rows)
+            return out
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        return {"status": "unavailable"}
 
 
 SCALE = 10**12
@@ -360,6 +392,9 @@ def totals(db_path):
         b = json.loads(baseline_row[0])
         rows = con.execute("""SELECT phase,status,count(*) AS n, sum(coalesce(cost_pico,0)) AS actual,
           sum(max(reserved_pico-coalesce(cost_pico,0),0)) AS potential FROM paid_requests GROUP BY phase,status""").fetchall()
+        pause = con.execute(
+            "SELECT value FROM paid_metadata WHERE key='429_not_before'"
+        ).fetchone()
     costs = {"qualification": 0, "ordinary": 0}
     reserved = uncertain = 0
     counts = {}
@@ -373,6 +408,9 @@ def totals(db_path):
         "incurred_usd": sum(costs.values()) / SCALE,
         "reserved_usd": reserved / SCALE,
         "uncertain": uncertain,
+        "blocking_uncertain": uncertain - counts.get("quarantined_429", 0),
+        "quarantined_429": counts.get("quarantined_429", 0),
+        "not_before_utc": float(pause[0]) if pause else 0,
         "qualification_usd": costs["qualification"] / SCALE,
         "ordinary_usd": costs["ordinary"] / SCALE,
         "baseline_key_usage_usd": b["key_usage"] / SCALE,
@@ -520,36 +558,128 @@ def _prepared(body, actor, route, api, cap):
     return blob, prompt, limit, ceiling
 
 
+def _wire_id(value, pattern):
+    """Keep only recognized bounded wire identifier forms."""
+    return (
+        value
+        if isinstance(value, str)
+        and "sk-" not in value.lower()
+        and re.fullmatch(pattern, value)
+        else None
+    )
+
+
+def _wire_evidence(headers, raw, body, status):
+    """Copy allowlisted diagnostic fields only. Raw errors can echo user data."""
+    media = headers.get("content-type", "").split(";")[0].strip().lower()
+    error = body.get("error") if isinstance(body, dict) else None
+    kind = (
+        "json_error"
+        if isinstance(error, dict)
+        else "json"
+        if body is not None
+        else "empty"
+        if not raw
+        else "html"
+        if media == "text/html"
+        or bytes(raw[:80]).lstrip().lower().startswith((b"<!doctype html", b"<html"))
+        else "unparsed"
+    )
+    info = {
+        "http_status": status,
+        "response_type": kind,
+        "content_type": media
+        if media
+        in {"application/json", "text/html", "text/plain", "application/problem+json"}
+        else "other",
+        "bytes": len(raw),
+        "body_sha256": hashlib.sha256(raw).hexdigest(),
+    }
+    gen = _wire_id(
+        headers.get("x-openrouter-generation-id") or headers.get("x-generation-id"),
+        r"gen-[A-Za-z0-9._:-]{1,140}",
+    )
+    if not gen and isinstance(body, dict):
+        gen = _wire_id(
+            body.get("generation_id") or body.get("id"), r"gen-[A-Za-z0-9._:-]{1,140}"
+        )
+    req = _wire_id(
+        headers.get("x-openrouter-request-id") or headers.get("x-request-id"),
+        r"(?:req[-_][A-Za-z0-9_-]{1,100}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})",
+    )
+    if req:
+        info["request_id"] = req
+    if gen:
+        info["generation_id"] = gen
+    if isinstance(error, dict):
+        info.update(_rejection_message(error))
+        if type(error.get("code")) is int and 100 <= error["code"] <= 599:
+            info["error_code"] = error["code"]
+        meta = error.get("metadata")
+        if (
+            isinstance(meta, dict)
+            and isinstance(meta.get("limit_source"), str)
+            and meta.get("limit_source")
+            in {
+                "openrouter_free_tier_per_minute",
+                "openrouter_free_tier_daily",
+                "upstream_provider_shared_pool",
+                "openrouter_in_flight_budget",
+                "openrouter_key_limit",
+                "openrouter_credits",
+            }
+        ):
+            info["limit_source"] = meta["limit_source"]
+    if status == 429:
+        delay = headers.get("retry-after", "").strip()
+        try:
+            seconds = (
+                int(delay)
+                if re.fullmatch(r"[0-9]{1,9}", delay)
+                else int(parsedate_to_datetime(delay).timestamp() - time.time()) + 1
+            )
+            if seconds >= 0:
+                info["retry_after_seconds"] = seconds
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return info
+
+
 def _http_post(key, api, payload):
     """Perform exactly one non-streaming POST; never retry and never follow redirects."""
-    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
-    with httpx.Client(
-        timeout=httpx.Timeout(180, connect=15), follow_redirects=False, trust_env=False
-    ) as client:
-        with client.stream(
-            "POST", BASE + "/" + api, headers=headers, content=payload
-        ) as r:
-            raw = bytearray()
-            for chunk in r.iter_bytes():
-                if len(raw) + len(chunk) > MAX_REPLY:
-                    raise PaidError("Provider response exceeded study byte bound")
-                raw.extend(chunk)
-            try:
-                result = json.loads(raw)
-            except ValueError:
-                result = None
-            return (
-                r.status_code,
-                result,
-                r.headers.get("x-openrouter-generation-id")
-                or r.headers.get("x-generation-id"),
-            )
+    headers = {
+        "Authorization": "Bearer " + key,
+        "Content-Type": "application/json",
+        "X-OpenRouter-Metadata": "enabled",
+    }
+    with (
+        httpx.Client(
+            timeout=httpx.Timeout(180, connect=15),
+            follow_redirects=False,
+            trust_env=False,
+        ) as client,
+        client.stream("POST", BASE + "/" + api, headers=headers, content=payload) as r,
+    ):
+        raw = bytearray()
+        for chunk in r.iter_bytes():
+            if len(raw) + len(chunk) > MAX_REPLY:
+                raise PaidError("Provider response exceeded study byte bound")
+            raw.extend(chunk)
+        try:
+            result = json.loads(raw)
+        except ValueError:
+            result = None
+        return (
+            r.status_code,
+            result,
+            _wire_evidence(r.headers, raw, result, r.status_code),
+        )
 
 
 def _generation(key, gen):
     """Read the exact generation audit, retrying only this GET while records propagate."""
     with httpx.Client(timeout=12, follow_redirects=False, trust_env=False) as client:
-        for pause in (0, 0.4, 1.3, 2.4):
+        for pause in (0, 0.8, 2, 4, 8, 15, 25):
             if pause:
                 time.sleep(pause)
             response = client.get(
@@ -603,7 +733,9 @@ class PaidClient:
         condition,
         max_output_tokens=MAX_COMPLETION,
         api_key=None,
+        retry_rejected_429=False,
     ):
+        self.retry_rejected_429 = retry_rejected_429 is True
         if (
             actor_id not in ROUTES
             or phase not in {"qualification", "ordinary"}
@@ -638,6 +770,20 @@ class PaidClient:
         """Submit one bounded OpenRouter Responses API decision."""
         return self._post("responses", body)
 
+    @contextlib.contextmanager
+    def _dispatch_slot(self, api, payload, prompt, cap, reserve, ordinal):
+        """Keep the send serialized, releasing its lock during a local rate-limit wait."""
+        while True:
+            with _exclusive(self.db_path):
+                try:
+                    pending = self._begin(api, payload, prompt, cap, reserve, ordinal)
+                except ProviderCooldown as exc:
+                    deadline = exc.not_before_utc
+                else:
+                    yield pending
+                    return
+            time.sleep(min(30, max(0, deadline - time.time())))
+
     def _begin(self, api, payload, n_input, n_output, reserve, ordinal):
         with _conn(self.db_path) as con:
             con.execute("BEGIN IMMEDIATE")
@@ -651,8 +797,9 @@ class PaidClient:
             b = json.loads(baseline[0])
             digest = hashlib.sha256(payload).hexdigest()
             row = con.execute(
-                """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase,ordinal)=(?,?,?,?,?,?,?)""",
-                (*self.scope, ordinal),
+                """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
+                    AND ordinal IN (?,?) ORDER BY ordinal LIMIT 1""",
+                (*self.scope, ordinal, -ordinal),
             ).fetchone()
             if row:
                 if row["payload_sha256"] != digest or row["endpoint"] != api:
@@ -660,9 +807,22 @@ class PaidClient:
                 if row["status"] == "settled":
                     _audit(con, row["id"], "replay", {})
                     return row["id"], json.loads(row["response_json"])
-                raise PaidError("Previously issued ordinal is terminal or unresolved")
-            n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected') THEN 1 ELSE 0 END),
-                         coalesce(sum(cost_pico),0),coalesce(sum(CASE WHEN phase='qualification' THEN cost_pico ELSE 0 END),0)
+                if not self.retry_rejected_429 or not _retryable(con, row):
+                    raise PaidError(
+                        "Previously issued ordinal is terminal or unresolved"
+                    )
+                # The sign distinguishes physical sends under the existing unique key.
+                # Both retain the same logical decision, immutable payload and actor.
+                ordinal = -ordinal
+            pending_pause = con.execute(
+                "SELECT value FROM paid_metadata WHERE key='429_not_before'"
+            ).fetchone()
+            if pending_pause and time.time() < float(pending_pause[0]):
+                raise ProviderCooldown(pending_pause[0])
+            n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429') THEN 1 ELSE 0 END),
+                         coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
+                         coalesce(sum(CASE WHEN phase='qualification' THEN
+                            (CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END) ELSE 0 END),0)
                          FROM paid_requests""").fetchone()
             if n[0]:
                 raise PaidError(
@@ -672,15 +832,7 @@ class PaidClient:
                 b[k] for k in ("key_remaining", "credit_remaining") if b[k] is not None
             ]
             if (
-                n[1]
-                + _money(
-                    (
-                        Decimal(self.route.max_input_rate) * self.route.context_limit
-                        + Decimal(self.route.max_output_rate) * n_output
-                    )
-                    / 1_000_000
-                )
-                > HARD
+                n[1] + _route_ceiling(self.route, n_output) > HARD
                 or n[1] + reserve > min(limits)
                 or self.phase == "qualification"
                 and n[2] + reserve > QUAL
@@ -713,9 +865,25 @@ class PaidClient:
                     "reserved_pico": reserve,
                 },
             )
+            if row:
+                _audit(
+                    con,
+                    rid,
+                    "retry_429",
+                    {"source_request_id": row["id"], "logical_ordinal": abs(ordinal)},
+                )
             return rid, None
 
-    def _outcome(self, rid, status, reason=None, *, audit_details=None, **values):
+    def _outcome(
+        self,
+        rid,
+        status,
+        reason=None,
+        *,
+        audit_details=None,
+        reconciliation=None,
+        **values,
+    ):
         with _conn(self.db_path) as con:
             con.execute("BEGIN IMMEDIATE")
             updates = {
@@ -731,6 +899,18 @@ class PaidClient:
                 (*updates.values(), rid),
             )
             _audit(con, rid, status, {"reason": reason, **(audit_details or {})})
+            if reconciliation is not None and status == "settled":
+                _audit(con, rid, "reconciled_received", reconciliation)
+            if reason in {"http_429", "unexpected_http_429"}:
+                seconds = (
+                    (audit_details or {}).get("wire", {}).get("retry_after_seconds", 60)
+                )
+                not_before = time.time() + max(60, seconds)
+                con.execute(
+                    """INSERT INTO paid_metadata(key,value) VALUES ('429_not_before',?)
+                    ON CONFLICT(key) DO UPDATE SET value=CAST(max(CAST(value AS REAL),CAST(excluded.value AS REAL)) AS TEXT)""",
+                    (str(not_before),),
+                )
 
     def _post(self, api, body):
         if os.environ.get("TCIN_ENABLE_LIVE") != "1":
@@ -740,13 +920,24 @@ class PaidClient:
         )
         if self._key.encode() in payload or not self.db_path.is_file():
             raise PaidError("Invalid study ledger or input")
-        with self._mutex, _exclusive(self.db_path):
-            self._ordinal += 1
-            rid, replay = self._begin(api, payload, prompt, cap, reserve, self._ordinal)
+        with (
+            self._mutex,
+            self._dispatch_slot(
+                api, payload, prompt, cap, reserve, self._ordinal + 1
+            ) as (rid, replay),
+        ):
+            ordinal = self._ordinal + 1
             if replay is not None:
+                self._ordinal = ordinal
                 return replay
             try:
-                status, body, header_id = _http_post(self._key, api, payload)
+                status, body, received = _http_post(self._key, api, payload)
+                wire = received if isinstance(received, dict) else {}
+                header_id = (
+                    wire.get("generation_id")
+                    if isinstance(received, dict)
+                    else received
+                )
             except BaseException as exc:
                 self._outcome(rid, "unknown", "transport_interrupted")
                 if not isinstance(exc, Exception):
@@ -754,8 +945,41 @@ class PaidClient:
                 raise PaidError(
                     "Provider transport interrupted; possible charge retained"
                 ) from None
+            detail = {"wire": wire} if wire else {}
+            usage = body.get("usage") if isinstance(body, dict) else None
+            err = body.get("error") if isinstance(body, dict) else None
+            # A bare edge 429 or upstream failure cannot settle a financial record.
+            # Only explicit zero cost or a structured pre-routing OpenRouter limit qualifies.
+            explicit_zero = (
+                isinstance(usage, dict)
+                and type(usage.get("cost")) in (float, int)
+                and usage["cost"] == 0
+            )
+            gateway_rejection = (
+                isinstance(err, dict)
+                and err.get("code") == 429
+                and wire.get("limit_source")
+                in {"openrouter_free_tier_per_minute", "openrouter_free_tier_daily"}
+            )
             if (
-                status in {400, 401, 402, 403, 404, 405, 413, 422, 429}
+                status == 429
+                and isinstance(err, dict)
+                and not header_id
+                and not body.get("id")
+                and (explicit_zero or gateway_rejection and not usage)
+            ):
+                self._outcome(
+                    rid,
+                    "rejected",
+                    "http_429",
+                    cost_pico=0,
+                    audit_details={**detail, **_rejection_message(err)},
+                )
+                raise PaidError(
+                    "OpenRouter rejected the request (HTTP 429); ordinal closed"
+                )
+            if (
+                status in {400, 401, 402, 403, 404, 405, 413, 422}
                 and isinstance(body, dict)
                 and isinstance(body.get("error"), dict)
                 and not (header_id or body.get("id") or body.get("usage"))
@@ -765,7 +989,7 @@ class PaidClient:
                     "rejected",
                     f"http_{status}",
                     cost_pico=0,
-                    audit_details=_rejection_message(body["error"]),
+                    audit_details={**detail, **_rejection_message(body["error"])},
                 )
                 raise PaidError(
                     f"OpenRouter rejected the request (HTTP {status}); ordinal closed"
@@ -776,15 +1000,29 @@ class PaidClient:
                 or body.get("error")
                 or self._key in _json(body)
             ):
-                self._outcome(rid, "unknown", f"unexpected_http_{status}")
+                values = {"generation_id": header_id}
+                if isinstance(usage, dict) and usage.get("cost") is not None:
+                    try:
+                        values["cost_pico"] = _money(usage["cost"])
+                    except PaidError:
+                        detail["malformed_cost"] = True
+                self._outcome(
+                    rid,
+                    "unknown",
+                    f"unexpected_http_{status}",
+                    audit_details=detail,
+                    **values,
+                )
                 raise PaidError("Ambiguous provider response; possible charge retained")
-            return self._settle(rid, api, body, header_id, prompt, cap, reserve)
+            response = self._settle(rid, api, body, header_id, prompt, cap, reserve)
+            self._ordinal = ordinal
+            return response
 
     def _settle(
-        self, rid, api, body, header_id, prompt, cap, reserve, *, force_generation=False
+        self, rid, api, body, header_id, prompt, cap, reserve, *, reconcile_digest=None
     ):
         gen = header_id or body.get("generation_id") or body.get("id")
-        if not isinstance(gen, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{3,160}", gen):
+        if not _wire_id(gen, r"(?:gen-|resp[-_])[A-Za-z0-9_.:-]{1,140}"):
             self._outcome(rid, "unknown", "missing_generation_identifier")
             raise PaidError("Missing provider generation identifier")
         try:
@@ -803,11 +1041,35 @@ class PaidClient:
             self._outcome(rid, "received", **initial)
             provider = body.get("provider")
             model = body.get("model")
+            routing = body.get("openrouter_metadata")
+            endpoints = routing.get("endpoints") if isinstance(routing, dict) else None
+            available = (
+                endpoints.get("available") if isinstance(endpoints, dict) else None
+            )
+            selected = (
+                [
+                    e
+                    for e in available
+                    if isinstance(e, dict) and e.get("selected") is True
+                ]
+                if isinstance(available, list)
+                else []
+            )
+            selected_provider = (
+                selected[0].get("provider") if len(selected) == 1 else None
+            )
+            route_conflict = bool(
+                provider
+                and selected_provider
+                and provider.casefold() != selected_provider.casefold()
+            )
+            provider = provider or selected_provider
+            audit_conflict = False
             n_in = usage.get("prompt_tokens", usage.get("input_tokens"))
             n_out = usage.get("completion_tokens", usage.get("output_tokens"))
             cost = usage.get("cost")
             if (
-                force_generation
+                reconcile_digest is not None
                 or provider is None
                 or model is None
                 or not _integer(n_in)
@@ -833,6 +1095,14 @@ class PaidClient:
                             if k in audit
                         },
                     )
+                audit_conflict = (
+                    cost is not None
+                    and audit.get("total_cost") is not None
+                    and _money(cost) != _money(audit["total_cost"])
+                    or provider
+                    and audit.get("provider_name")
+                    and provider.casefold() != audit["provider_name"].casefold()
+                )
                 provider = audit.get("provider_name") or provider
                 model = audit.get("model") or model
                 n_in = n_in if _integer(n_in) else audit.get("native_tokens_prompt")
@@ -857,7 +1127,9 @@ class PaidClient:
             )
             visible.update(usage=usage, provider=provider, generation_id=gen)
             mismatch = (
-                provider.casefold() != self.route.provider.casefold()
+                route_conflict
+                or audit_conflict
+                or provider.casefold() != self.route.provider.casefold()
                 or model not in {self.actor_id, self.route.canonical}
                 or n_in > prompt
                 or n_out > cap
@@ -867,6 +1139,12 @@ class PaidClient:
                 rid,
                 "audit_hold" if mismatch else "settled",
                 "unexpected_route_cost_or_tokens" if mismatch else None,
+                reconciliation={
+                    "generation_id": gen,
+                    "payload_sha256": reconcile_digest,
+                }
+                if reconcile_digest is not None
+                else None,
                 cost_pico=charged,
                 generation_id=gen,
                 actual_provider=provider,
@@ -875,7 +1153,7 @@ class PaidClient:
                 response_json=_json(visible),
                 usage_json=_json(usage),
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 - prevent provider exceptions from exposing private data.
             self._outcome(rid, "unknown", "incomplete_or_conflicting_audit")
             raise PaidError(
                 "Generation requires read-only billing reconciliation"
@@ -887,7 +1165,7 @@ class PaidClient:
         return visible
 
 
-def reconcile_received(db_path, *, api_key=None):
+def reconcile_received(db_path, *, api_key=None, request_id=None):
     """Settle received, identifiable responses by reading generation metadata only.
 
     An interrupted send without an acknowledged response stays reserved and blocks dispatch.
@@ -901,8 +1179,12 @@ def reconcile_received(db_path, *, api_key=None):
             ).fetchone()
             if not b or json.loads(b[0])["binding"] != _binding(key):
                 raise PaidError("Study baseline has a different key")
-            rows = con.execute("""SELECT * FROM paid_requests WHERE status IN ('received','unknown')
-                                AND error_code IS NOT 'ambiguous_provider_failure' AND generation_id IS NOT NULL AND response_json IS NOT NULL""").fetchall()
+            rows = con.execute(
+                """SELECT * FROM paid_requests WHERE status IN ('received','unknown')
+                                AND error_code IS NOT 'ambiguous_provider_failure' AND generation_id IS NOT NULL AND response_json IS NOT NULL
+                                AND (? IS NULL OR id=?)""",
+                (request_id, request_id),
+            ).fetchall()
         for row in rows:
             client = PaidClient(
                 db_path,
@@ -922,6 +1204,186 @@ def reconcile_received(db_path, *, api_key=None):
                 row["input_bound"],
                 row["output_bound"],
                 row["reserved_pico"],
-                force_generation=True,
+                reconcile_digest=row["payload_sha256"],
             )
     return totals(db_path)
+
+
+def _route_ceiling(route, cap):
+    """Bound even an unattributable charge at the entire pinned input context."""
+    return _money(
+        (
+            Decimal(route.max_input_rate) * route.context_limit
+            + Decimal(route.max_output_rate) * cap
+        )
+        / 1_000_000
+    )
+
+
+def reconcile_429(db_path, request_id, *, api_key=None):
+    """Take a read-only account snapshot; two stable snapshots quarantine one 429.
+
+    The external API is read only. The local ledger retains the full potential charge.
+    Aggregate agreement is evidence for a controlled retry, not a financial receipt.
+    """
+    key = _key(api_key)
+    with _exclusive(db_path), _conn(db_path) as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        if not row:
+            raise PaidError("Unknown ledger request")
+        b = json.loads(
+            con.execute(
+                "SELECT value FROM paid_metadata WHERE key='baseline'"
+            ).fetchone()[0]
+        )
+        if _binding(key) != b["binding"]:
+            raise PaidError("The study ledger belongs to a different key")
+        if row["status"] == "quarantined_429":
+            return {
+                "status": "quarantined_429",
+                "reserve_usd": row["reserved_pico"] / SCALE,
+            }
+        if (
+            row["status"] != "unknown"
+            or row["error_code"] != "unexpected_http_429"
+            or row["generation_id"] is not None
+            or row["cost_pico"] is not None
+            or row["route_tag"] != ROUTES[row["actor_id"]].tag
+        ):
+            raise PaidError(
+                "Only a recorded HTTP 429 without attributable usage qualifies"
+            )
+        n_other = con.execute(
+            "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429')",
+            (request_id,),
+        ).fetchone()[0]
+        if n_other:
+            raise PaidError("Other unbounded charges prevent isolated reconciliation")
+        observed = con.execute(
+            "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
+        ).fetchone()[0]
+        status = read_key_status(key)
+        credits = read_credit_status(key)
+        date = datetime.fromtimestamp(row["created_utc"], UTC).date().isoformat()
+        activity = _activity_status(key, date)
+        delta_key = _money(status["usage"]) - b["key_usage"]
+        delta_credit = (
+            b["credit_remaining"] - _money(credits["remaining"])
+            if credits["available"] and b["credit_remaining"] is not None
+            else None
+        )
+        snapshot = {
+            "key_delta_pico": delta_key,
+            "credit_delta_pico": delta_credit,
+            "confirmed_pico": observed,
+            "activity": activity,
+            "utc_date": date,
+        }
+        now = time.time()
+        previous = con.execute(
+            "SELECT details_json,created_utc FROM paid_audits WHERE event='429_account_snapshot' AND request_id=? ORDER BY id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if previous and now - previous["created_utc"] < 60:
+            return {
+                "status": "awaiting_second_snapshot",
+                "after_seconds": 60 - (now - previous["created_utc"]),
+            }
+        _audit(con, request_id, "429_account_snapshot", snapshot)
+        matched = observed == delta_key == delta_credit
+        prior = json.loads(previous["details_json"]) if previous else {}
+        comparable = all(
+            prior.get(k) == snapshot[k]
+            for k in ("key_delta_pico", "credit_delta_pico", "confirmed_pico")
+        )
+        if not matched or not comparable:
+            return {
+                "status": "awaiting_second_snapshot"
+                if matched
+                else "account_difference",
+                "snapshot": snapshot,
+                "after_seconds": 60,
+            }
+        reserve = max(
+            row["reserved_pico"],
+            _route_ceiling(ROUTES[row["actor_id"]], row["output_bound"]),
+        )
+        con.execute(
+            "UPDATE paid_requests SET status='quarantined_429',reserved_pico=? WHERE id=?",
+            (reserve, request_id),
+        )
+        _audit(
+            con,
+            request_id,
+            "quarantined_429",
+            {
+                "original_reserve_pico": row["reserved_pico"],
+                "full_context_reserve_pico": reserve,
+                "generation_identified": False,
+                "delay_seconds": now - previous["created_utc"],
+                "receipted_cost_pico": None,
+            },
+        )
+        return {"status": "quarantined_429", "reserve_usd": reserve / SCALE}
+
+
+def _retryable(con, row):
+    if (
+        not row
+        or row["ordinal"] <= 0
+        or not (
+            row["status"] == "quarantined_429"
+            and row["error_code"] == "unexpected_http_429"
+            or row["status"] == "rejected"
+            and row["error_code"] == "http_429"
+            and row["cost_pico"] == 0
+        )
+    ):
+        return False
+    return not con.execute(
+        """SELECT 1 FROM paid_requests WHERE
+        (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?) AND ordinal=?""",
+        tuple(
+            row[k]
+            for k in (
+                "episode_id",
+                "turn",
+                "harness_id",
+                "condition",
+                "actor_id",
+                "phase",
+            )
+        )
+        + (-row["ordinal"],),
+    ).fetchone()
+
+
+def retryable_429(db_path, request_id):
+    """Inspect eligibility for the single explicit re-dispatch of a decision."""
+    with _conn(db_path) as con:
+        row = con.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        return _retryable(con, row)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Reconcile a recorded 429 using read-only OpenRouter endpoints."
+    )
+    parser.add_argument("command", choices=["reconcile-429", "reconcile-received"])
+    parser.add_argument("--ledger", type=Path, required=True)
+    parser.add_argument("--request-id", type=int, required=True)
+    args = parser.parse_args()
+    if args.command == "reconcile-429":
+        result = reconcile_429(args.ledger, args.request_id)
+    else:
+        summary = reconcile_received(args.ledger, request_id=args.request_id)
+        result = {
+            k: summary[k]
+            for k in ("incurred_usd", "reserved_usd", "blocking_uncertain")
+        }
+    print(json.dumps(result, indent=2))

@@ -204,7 +204,17 @@ def metrics(rows):
     return {k: sum(r["metrics"].get(k, 0) for r in rows) for k in METRICS}
 
 
-def execute(case, contracts, identity, advisor, folder, prior):
+def execute(
+    case,
+    contracts,
+    identity,
+    advisor,
+    folder,
+    prior,
+    *,
+    turn_options=None,
+    failure_metadata=None,
+):
     """Place a write-ahead receipt before each billed boundary and persist every finished turn."""
     path = folder / "receipts" / (case["id"] + ".json")
     entry = prior or {
@@ -235,6 +245,7 @@ def execute(case, contracts, identity, advisor, folder, prior):
             journal.save(path, entry)
 
         try:
+            options = turn_options(i + 1) if turn_options is not None else {}
             turn = run_turn(
                 message=case["messages"][i],
                 history=history,
@@ -248,6 +259,7 @@ def execute(case, contracts, identity, advisor, folder, prior):
                 usage_callback=record_usage
                 if identity["actor"] != "offline-scripted"
                 else None,
+                **options,
             )
             # Retain transport telemetry even if scoring the returned turn raises.
             entry["turns"].append(
@@ -273,6 +285,8 @@ def execute(case, contracts, identity, advisor, folder, prior):
                     else "actor_failure"
                 )
                 entry["problem"] = turn.get("error_class", turn["status"])
+                if failure_metadata and entry["problem"] == "AdvisorTimeout":
+                    entry["advisor_request_id"] = failure_metadata["advisor_request_id"]
             else:
                 history, state = turn["history"], turn["state"]
                 entry["status"] = (

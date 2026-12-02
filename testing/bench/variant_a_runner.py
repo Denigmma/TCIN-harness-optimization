@@ -1,0 +1,606 @@
+"""Run a registered Workbench arm with local billing and a remote CUDA advisor."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import time
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+
+from tcin_harness.actors import Completion
+from tcin_harness.context import DEFAULT_MODE
+from testing.bench import journal
+from testing.bench.run_v2 import execute, metrics
+
+
+class ChatActor:
+    """Use the serialized budgeted client for a native or LangGraph actor decision."""
+
+    def __init__(self, client, model):
+        self.client = client
+        self.model = model
+
+    def decide(self, messages, schemas):
+        """Return the normal Workbench completion including the provider's cost."""
+        data = self.client.post_chat(
+            {
+                "model": self.model,
+                "messages": messages,
+                "tools": [{"type": "function", "function": tool} for tool in schemas],
+                "tool_choice": "auto",
+                "max_tokens": self.client.max_output_tokens,
+            }
+        )
+        choice = data["choices"][0]
+        message = choice["message"]
+        reason = choice["finish_reason"]
+        msg = {
+            k: v
+            for k, v in message.items()
+            if v is not None
+            and k
+            in {
+                "role",
+                "content",
+                "tool_calls",
+                "reasoning_details",
+                "reasoning_content",
+            }
+        }
+        if message.get("refusal") and not msg.get("content"):
+            msg["content"] = message["refusal"]
+            reason = "refusal"
+        # Cached provider JSON is canonicalized on disk. Keep the same observable
+        # rendering of a function call on its first appearance and on replay.
+        msg = json.loads(json.dumps(msg, sort_keys=True))
+        usage = data["usage"]
+        return Completion(
+            msg,
+            usage["prompt_tokens"],
+            usage["completion_tokens"],
+            float(usage["cost"]),
+            True,
+            reason,
+        )
+
+
+def arm_dir(study, actor, harness, condition):
+    """Use unambiguous arm directories and human-readable frozen scenario filenames."""
+    return Path(study) / "arms" / actor.replace("/", "--") / harness / condition
+
+
+def episode_key(phase, model, harness, condition, case_id):
+    """Derive a stable billing key which is independent of task order and local paths."""
+    return f"variant-a-v1/{phase}/{model}/{harness}/{condition}/{case_id}"
+
+
+def _requests(study, phase, model, harness, condition, ident, turn, *, bodies=False):
+    """Read the effective physical row for every logical ordinal of this exact turn."""
+    path = Path(study) / "billing.sqlite3"
+    scope = (
+        episode_key(phase, model, harness, condition, ident),
+        turn,
+        harness,
+        condition,
+        model,
+        phase,
+    )
+    columns = "id,ordinal,endpoint,payload_sha256,status,error_code,cost_pico"
+    if bodies:
+        columns += ",response_json"
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute(
+            f"""SELECT {columns} FROM paid_requests WHERE
+            (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
+            ORDER BY id""",
+            scope,
+        )
+        effective = {abs(r["ordinal"]): dict(r) for r in rows}
+    if sorted(effective) != list(range(1, len(effective) + 1)):
+        raise ValueError("Noncontiguous logical billing ordinals")
+    return [effective[i] for i in sorted(effective)]
+
+
+class _SealedResponses:
+    """Return original Responses only after byte verification; this object has no sender."""
+
+    def __init__(self, rows, model, cap):
+        self.rows = rows
+        self.model = model
+        self.max_output_tokens = cap
+        self.count = 0
+
+    def post_responses(self, body):
+        from tcin_harness import paid_transport as billing
+
+        raw, *_ = billing._prepared(
+            body,
+            self.model,
+            billing.ROUTES[self.model],
+            "responses",
+            self.max_output_tokens,
+        )
+        if self.count >= len(self.rows):
+            raise ValueError("Completed Codex turn requested an unrecorded decision")
+        row = self.rows[self.count]
+        if (
+            row["status"] != "settled"
+            or row["endpoint"] != "responses"
+            or hashlib.sha256(raw).hexdigest() != row["payload_sha256"]
+        ):
+            raise ValueError("Completed Codex turn differs from its settled ordinal")
+        self.count += 1
+        return json.loads(row["response_json"])
+
+
+def _warm_codex(engine, scope, model, condition, saved, prompts, state, seed, cap):
+    """Restore private reasoning and the original CLI transcript without billing or GPU."""
+    from tcin_harness.runtime import run_turn
+
+    history = []
+    for i, original in enumerate(saved):
+        cache = _SealedResponses(_requests(*scope, i + 1, bodies=True), model, cap)
+        engine.post_responses = cache.post_responses
+        feedback = [
+            e["advisor"]
+            for e in original["trace"]
+            if e.get("event") == "tool" and "advisor" in e
+        ]
+        hints = iter(feedback)
+        result = run_turn(
+            message=prompts[i],
+            history=history,
+            state=state,
+            actor_id=model,
+            harness_id="codex-cli",
+            advisor=None
+            if condition == "silence"
+            else lambda _, hints=hints: next(hints),
+            seed=seed,
+            context_mode=DEFAULT_MODE,
+            codex_engine=engine,
+        )
+        if (
+            cache.count != len(cache.rows)
+            or next(hints, None) is not None
+            or result["status"] != "completed"
+            or any(result[k] != original[k] for k in ("history", "state", "answer"))
+        ):
+            raise ValueError("Codex cache replay differs from the completed user turn")
+        history, state = original["history"], original["state"]
+
+
+def _prefix(receipt):
+    """Accept completed user turns followed by at most one failed turn."""
+    turns = receipt["turns"]
+    end = next(
+        (i for i, t in enumerate(turns) if t["status"] != "completed"), len(turns)
+    )
+    if len(turns) - end > 1:
+        raise ValueError("Invalid completed-turn boundary")
+    return turns[:end]
+
+
+def _gpu_ready(study, request_id):
+    """Resume only when the exact stalled state is cached or a live worker is connected."""
+    folder = Path(study) / "advisor"
+    if request_id and (folder / "remote.sqlite3").is_file():
+        with sqlite3.connect(
+            (folder / "remote.sqlite3").resolve().as_uri() + "?mode=ro", uri=True
+        ) as db:
+            row = db.execute(
+                "SELECT result,error FROM jobs WHERE id=?", (request_id,)
+            ).fetchone()
+        if row and row[1]:
+            return False
+        if row and row[0]:
+            return True
+    heartbeat = folder / "current.json"
+    if not heartbeat.exists():
+        return False
+    record = journal.read_json(heartbeat)
+    return (
+        record.get("phase") == "connected"
+        and 0 <= time.time() - record.get("last_seen", 0) <= 120
+    )
+
+
+def _reconciled_decision(study, receipt, row):
+    """Match the failed decision to an independently settled generation exactly once."""
+    if row["status"] != "settled" or not receipt["turns"]:
+        return False
+    failed = receipt["turns"][-1]
+    ordinal = abs(row["ordinal"])
+    if (
+        failed.get("error_class") != "PaidError"
+        or failed.get("status") != "infrastructure_error"
+        or failed.get("metrics", {}).get("model_calls") != ordinal - 1
+        or any(
+            e.get("reconciled_request_id") == row["id"]
+            for e in receipt.get("recovery", [])
+        )
+    ):
+        return False
+    path = Path(study) / "billing.sqlite3"
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        return (
+            db.execute(
+                """SELECT 1 FROM paid_requests AS r JOIN paid_audits AS a ON a.request_id=r.id
+            WHERE r.id=? AND r.status='settled' AND r.response_json IS NOT NULL
+            AND r.generation_id IS NOT NULL AND r.cost_pico IS NOT NULL
+            AND a.event='reconciled_received'
+            AND json_extract(a.details_json,'$.payload_sha256')=r.payload_sha256
+            AND json_extract(a.details_json,'$.generation_id')=r.generation_id
+            AND r.payload_sha256=? LIMIT 1""",
+                (row["id"], row["payload_sha256"]),
+            ).fetchone()
+            is not None
+        )
+
+
+def _prepare_recovery(
+    study,
+    phase,
+    model,
+    harness,
+    condition,
+    ident,
+    receipt,
+    folder,
+    *,
+    retry_rejected_429,
+):
+    """Archive an eligible interruption, leaving all other receipts and reservations intact."""
+    if receipt is None or receipt["status"] != "infrastructure_error":
+        return receipt, None
+    prefix = _prefix(receipt)
+    turn = len(prefix) + 1
+    problem = receipt.get("problem") or (
+        receipt["turns"][-1].get("error_class") if receipt["turns"] else None
+    )
+    if problem not in {"AdvisorTimeout", "PaidError"}:
+        return receipt, None
+    rows = _requests(study, phase, model, harness, condition, ident, turn)
+    if not rows or any(r["status"] != "settled" for r in rows[:-1]):
+        return receipt, None
+    last = rows[-1]
+    retry_turn = None
+    reconciled = False
+    if problem == "AdvisorTimeout":
+        if (
+            phase != "ordinary"
+            or last["status"] != "settled"
+            or not _gpu_ready(study, receipt.get("advisor_request_id"))
+        ):
+            return receipt, None
+    elif last["status"] == "settled":
+        reconciled = _reconciled_decision(study, receipt, last)
+        if not reconciled:
+            return receipt, None
+    else:
+        if not retry_rejected_429:
+            return receipt, None
+        from tcin_harness.paid_transport import retryable_429
+
+        if not retryable_429(Path(study) / "billing.sqlite3", last["id"]):
+            return receipt, None
+        retry_turn = turn
+    digest = journal.digest(receipt)
+    archive_dir = folder / "attempts" / ident
+    journal.durable_directory(archive_dir)
+    journal.save(archive_dir / (digest + ".json"), receipt)
+    record = {
+        k: v
+        for k, v in receipt.items()
+        if k
+        not in {
+            "turns",
+            "metrics",
+            "active_turn",
+            "active_turn_metrics",
+            "advisor_request_id",
+            "problem",
+        }
+    }
+    event = {
+        "turn": turn,
+        "problem": problem,
+        "archive_sha256": digest,
+        "last_request_id": last["id"],
+        "last_ordinal": abs(last["ordinal"]),
+        "payload_sha256": last["payload_sha256"],
+    }
+    if reconciled:
+        event["reconciled_request_id"] = last["id"]
+    record.update(
+        status="ready", turns=prefix, recovery=[*receipt.get("recovery", []), event]
+    )
+    if phase == "ordinary":
+        record.update(metrics=metrics(prefix), success=False)
+    return record, retry_turn
+
+
+@contextmanager
+def options_factory(
+    study,
+    model,
+    harness,
+    condition,
+    case_id,
+    phase,
+    limit=1536,
+    *,
+    retry_turn=None,
+    completed=(),
+    prompts=(),
+    initial_state=None,
+    seed=0,
+):
+    """Bind each of the two user turns to the same episode and separate billing ordinals."""
+    from tcin_harness.paid_transport import PaidClient
+
+    active = None
+
+    def responses(body):
+        if active is None:
+            raise RuntimeError("A Codex request arrived before the episode started")
+        return active.post_responses(body)
+
+    engine_cm = nullcontext(None)
+    if harness == "codex-cli":
+        from tcin_harness.codex import codex_episode
+
+        engine_cm = codex_episode(post_responses=responses)
+
+    with engine_cm as engine:
+        if engine is not None and completed:
+            scope = (study, phase, model, harness, condition, case_id)
+            _warm_codex(
+                engine,
+                scope,
+                model,
+                condition,
+                completed,
+                prompts,
+                initial_state,
+                seed,
+                limit,
+            )
+
+        def make(turn):
+            nonlocal active
+            active = PaidClient(
+                Path(study) / "billing.sqlite3",
+                actor_id=model,
+                phase=phase,
+                episode_id=episode_key(phase, model, harness, condition, case_id),
+                turn=turn,
+                harness_id=harness,
+                condition=condition,
+                max_output_tokens=limit,
+                **({"retry_rejected_429": True} if turn == retry_turn else {}),
+            )
+            if engine is not None:
+                engine.post_responses = active.post_responses
+                return {"codex_engine": engine}
+            return {"actor_override": ChatActor(active, model)}
+
+        yield make
+
+
+def qualification_world():
+    """Create an independent synthetic read-only task with a verifiable tool result."""
+    return {
+        "catalogue": "workbench-v2",
+        "apps": ["stock"],
+        "schema_reverse": False,
+        "events": [],
+        "stock": [{"label": "CEDAR-7049", "quantity": 37}],
+    }
+
+
+def qualify(study, model, harness, *, attempt=1, retry_rejected_429=False):
+    """Reuse the original qualification ID and hold its lock across both user turns."""
+    ident = f"qualification-stock-{attempt:02}"
+    folder = Path(study) / "qualification" / model.replace("/", "--") / harness
+    with journal.run_lock(folder / "locks" / ident):
+        path = folder / (ident + ".json")
+        previous = journal.read_json(path) if path.is_file() else None
+        receipt, retry_turn = _prepare_recovery(
+            study,
+            "qualification",
+            model,
+            harness,
+            "qualification",
+            ident,
+            previous,
+            folder,
+            retry_rejected_429=retry_rejected_429,
+        )
+        if receipt and receipt["status"] != "ready":
+            return receipt
+        return _qualify_turns(study, model, harness, ident, path, receipt, retry_turn)
+
+
+def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
+    """Checkpoint completed turns before starting the next qualification request."""
+    from tcin_harness.runtime import run_turn
+
+    prompts = [
+        (
+            "Call the available stock tool to inspect the local stock register. "
+            "Return the exact label of the first row."
+        ),
+        (
+            "Refresh the register using the same tool. Report the label and current quantity "
+            "of that same row."
+        ),
+    ]
+    receipt = receipt or {
+        "id": case_id,
+        "actor": model,
+        "harness": harness,
+        "status": "ready",
+        "turns": [],
+        "passed": False,
+    }
+    turns = receipt["turns"]
+    if len(_prefix(receipt)) != len(turns):
+        raise ValueError("Non-completed turn in qualification checkpoint")
+    state = turns[-1]["state"] if turns else qualification_world()
+    history = turns[-1]["history"] if turns else []
+    with options_factory(
+        study,
+        model,
+        harness,
+        "qualification",
+        case_id,
+        "qualification",
+        retry_turn=retry_turn,
+        completed=turns,
+        prompts=prompts,
+        initial_state=qualification_world(),
+        seed=10000,
+    ) as options:
+        for i in range(len(turns), len(prompts)):
+            prompt = prompts[i]
+            receipt.update(status="in_flight", active_turn=i + 1)
+            journal.save(path, receipt)
+            result = run_turn(
+                message=prompt,
+                history=history,
+                state=state,
+                actor_id=model,
+                harness_id=harness,
+                seed=10000,
+                context_mode=DEFAULT_MODE,
+                advisor=lambda _: {
+                    "feedback": "Check the returned stock row before answering."
+                },
+                capture_errors=True,
+                **options(i + 1),
+            )
+            turns.append(result)
+            receipt.pop("active_turn", None)
+            if result["status"] != "completed":
+                receipt.update(
+                    status=result["status"],
+                    problem=result.get("error_class", result["status"]),
+                )
+                journal.save(path, receipt)
+                break
+            receipt["status"] = "ready"
+            history, state = result["history"], result["state"]
+            journal.save(path, receipt)
+    receipts_ok = len(turns) == 2 and all(t["status"] == "completed" for t in turns)
+    wire_ok = receipts_ok and all(
+        any(
+            e.get("event") == "tool"
+            and e.get("tool") == "desk_stock"
+            and e["observation"].get("stock")
+            and e.get("advisor", {}).get("feedback")
+            for e in t["trace"]
+        )
+        and t["metrics"]["model_calls"] >= 2
+        for t in turns
+    )
+    receipt.update(
+        status=turns[-1]["status"] if turns else "infrastructure_error",
+        passed=bool(wire_ok),
+        answers_match=bool(
+            receipts_ok
+            and "CEDAR-7049" in (turns[0]["answer"] or "")
+            and "37" in (turns[1]["answer"] or "")
+        ),
+    )
+    journal.save(path, receipt)
+    return receipt
+
+
+def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
+    """Persist both public trajectories and their private grades on local storage."""
+    model, harness, condition, ident = job
+    folder = arm_dir(study, model, harness, condition)
+    journal.durable_directory(folder / "receipts")
+    file = folder / "receipts" / (ident + ".json")
+    with journal.run_lock(folder / "locks" / ident):
+        previous = journal.read_json(file) if file.exists() else None
+        previous, retry_turn = _prepare_recovery(
+            study,
+            "ordinary",
+            model,
+            harness,
+            condition,
+            ident,
+            previous,
+            folder,
+            retry_rejected_429=retry_rejected_429,
+        )
+        if previous and previous["status"] not in ("ready", "in_flight"):
+            return previous
+        if previous and previous["status"] == "in_flight":
+            previous.update(
+                status="unknown_outcome",
+                problem="Interrupted while a turn may have been billed",
+            )
+            journal.save(file, previous)
+            return previous
+        completed = _prefix(previous) if previous else []
+        if previous and len(completed) != len(previous["turns"]):
+            raise ValueError("Non-completed turn in ordinary checkpoint")
+        advisor = None
+        failure = {}
+        if condition != "silence":
+            from tcin_harness.remote_advisor import (
+                AdvisorTimeout,
+                RemoteAdvisor,
+                request,
+            )
+
+            remote = RemoteAdvisor(condition, Path(study) / "advisor")
+
+            def advisor(record):
+                try:
+                    return remote(record)
+                except AdvisorTimeout:
+                    failure["advisor_request_id"] = request(condition, record)["id"]
+                    raise
+
+        identity = {
+            "actor": model,
+            "harness": harness,
+            "seed": seed,
+            "context_mode": DEFAULT_MODE,
+        }
+        with options_factory(
+            study,
+            model,
+            harness,
+            condition,
+            ident,
+            "ordinary",
+            retry_turn=retry_turn,
+            completed=completed,
+            prompts=cases[ident]["messages"],
+            initial_state=cases[ident]["world"],
+            seed=seed,
+        ) as options:
+            return execute(
+                cases[ident],
+                outcomes[ident]["turns"],
+                identity,
+                advisor,
+                folder,
+                previous,
+                turn_options=options,
+                failure_metadata=failure,
+            )
+
+
+def use_registry(config):
+    """Keep the original study's actor and harness registry intact."""
+    os.environ["TCIN_ACTORS_CONFIG"] = str(Path(config).resolve())

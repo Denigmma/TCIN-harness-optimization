@@ -1,0 +1,63 @@
+# Private remote TCIN inference
+
+The local Workbench dispatcher supplies each post-tool observable context to one of the two released full advisors. OpenRouter and Codex calls stay with the dispatcher. The Kaggle notebook restores Harrier 0.6B and Qwen3 8B, checks every checkpoint file against the release record and returns the native prediction, including the calibrated gate and its rendered feedback.
+
+## Launch and readiness
+
+Use the project Python environment with the cloud extra. Warm mode also needs the official Cloudflare cloudflared binary on the controller. Pass its location with `--cloudflared`. The current macOS arm64 installation is under the ignored `.kaggle-staging/remote-advisor-tools/` directory. The private Kaggle account must have access to both trained kernel outputs and to a GPU. A successful submission confirms a notebook version. GPU allocation is a later event. [Kaggle Notebooks](https://www.kaggle.com/docs/notebooks) · [cloudflared releases](https://github.com/cloudflare/cloudflared/releases)
+
+Run these commands from the repository root. Start the production worker when the study dispatcher is ready to issue jobs. Its prewarm adds four synthetic, non-billable predictor requests.
+
+```sh
+.venv/bin/python scripts/remote_advisor.py quota
+.venv/bin/python scripts/remote_advisor.py serve --prewarm --idle-seconds 240 --max-seconds 7200
+```
+
+In another terminal, wait for the following command to succeed before dispatching paid episodes. It checks recent authenticated contact and completed predictions from both tiers. The local process must stay running.
+
+```sh
+.venv/bin/python scripts/remote_advisor.py ready
+.venv/bin/python scripts/remote_advisor.py status
+```
+
+When the dispatcher has stopped issuing requests, run `.venv/bin/python scripts/remote_advisor.py drain`. The worker finishes pending and leased inputs and exits. It also exits on idle, loss of contact or its lifetime limit. The controller downloads the versioned private receipt. Kaggle enforces a separate outer runtime limit, including time allowed for dependency setup.
+
+## Client
+
+For a standalone synthetic transport check, use a fresh queue outside the production directory:
+
+```sh
+.venv/bin/python scripts/remote_advisor.py serve --queue-dir runs/remote-smoke-reproduction --smoke-waves
+.venv/bin/python scripts/remote_advisor.py verify-smoke --queue-dir runs/remote-smoke-reproduction
+```
+
+The second input state becomes available only after both models answer the first one. The verifier requires two two-state waves in the pinned Kaggle log, the expected checkpoint digests, matching contexts, valid native decisions and four durable GPU results. It writes `verified-smoke.json` in the smoke queue.
+
+```python
+from tcin_harness.remote_advisor import RemoteAdvisor
+
+advisor = RemoteAdvisor("qwen3-8b", "runs/variant-a-v1/advisor", timeout=1800)
+diagnosis = advisor({"context": observed, "tools": current_schemas})
+message = diagnosis["feedback"]
+```
+
+Independent episodes can wait on different threads or in different processes. Each episode must wait for its own prediction before making its next dependent actor call. `predict_batch(records)` registers a group at once and restores the original order. The worker claims a wave across pending episodes, scores each distinct state through the existing singleton predictor, and reuses the loaded weights and frozen schema embeddings. The SQLite primary key incorporates the model, protocol, observable prefix and ordered schemas. Replay requires the same advisor state. The upstream dispatcher must persist each billed actor response before requesting advice, so recovery can resume that prefix.
+
+`remote_advisor.wait_seconds` measures wall time from this caller's queue lookup until return, including SQLite polling. `queue_seconds` measures time from initial insertion to the first worker claim. `gpu_seconds` is the synchronized duration of the loaded GPU predictor call; it includes tokenization, transfers and the native forward pass. Checkpoint loading and network transport fall outside that timer. A cache hit carries zero new GPU and queue time. Its original measurements remain in `origin_gpu_seconds` and `origin_queue_seconds`. Concurrent callers may join the same in-flight state; use distinct `remote_advisor.id` values when summing compute. The notebook's total runtime and Kaggle's reported quota consumption are separate quantities.
+
+## Transport and recovery
+
+Warm mode accepts one application operation at the local relay route and exports the study's synthetic Workbench states only. The compact record includes the context and original catalogue. The validator checks the registered first goal, complete schema digest and size bound. Research callers are responsible for supplying only synthetic Workbench histories. The local server binds to loopback. A temporary HTTPS relay carries end-to-end encrypted job and prediction envelopes. The Kaggle version contains the controller's ephemeral public key. The controller authenticates the worker public key against the same version's private Kaggle log. Only the two processes hold their ephemeral private keys. An unrelated client cannot claim work. The Cloudflare subprocess receives no Kaggle or actor credentials. The notebook has a finite prediction loop and uses synthetic study data. [Kaggle Acceptable Use Policy](https://www.kaggle.com/aup)
+
+The SQLite database and session journals live under the queue directory. They retain completed predictions across process restarts. `AdvisorTimeout` keeps an unresolved state queued. The caller can reattach with the same input. A terminated local relay loses its ephemeral key. Run `remote_advisor.py recover` after the previous finite GPU worker reaches a terminal state, then start a new worker for unfinished states. The controller prevents a second submission while the previous version is unresolved. A submission interrupted before writing its version number needs the confirmed version supplied through `--recover-version N`. Concurrent recovery is protected by the queue's dispatcher lock.
+
+On installations where warm transport is unavailable, the official Kaggle batch mode embeds a wave in one **private** notebook version. This incurs one GPU admission and model load per distinct wave. No relay or Kaggle secret inside a notebook is required. The same queue and digest apply. The following commands submit or recover one normal wave and flush one small final wave, respectively.
+
+```sh
+.venv/bin/python scripts/remote_advisor.py batch --min-batch 8 --batch-size 48
+.venv/bin/python scripts/remote_advisor.py batch --flush
+```
+
+Run the batch command for each wave of independent pending episodes. When fewer than eight episodes can progress, use an explicit tail flush. If output collection is interrupted, the same command collects the pinned version and verifies the entire set of input IDs before committing any predictions. Failures are retained as operational outcomes; a missing response must never be treated as an abstention.
+
+For unattended fallback, `serve-batches --min-batch 8 --batch-size 48` collects full waves automatically. The local `drain` command flushes the remaining smaller wave and closes the dispatcher. When the number of active episodes can fall below the minimum mid-study, add `--flush --coalesce-seconds 30` to permit an undersized wave after the coalescing interval. This fallback may need a new Kaggle admission for every dependent step. A warm worker can process all such steps in a single admitted session.

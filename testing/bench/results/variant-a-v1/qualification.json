@@ -1,0 +1,446 @@
+{
+  "design_sha256": "e614a0a776c7921e68c7b1c30aa5314543e523ba5a7861b2e372ab8123463158",
+  "phase": "Independent two-turn engineering qualification with a fixed hint",
+  "registered_cells": 15,
+  "passed_cells": 15,
+  "confirmed_tool_observations": 30,
+  "billing": {
+    "dispatched_requests": 61,
+    "status_counts": {
+      "settled": 60,
+      "quarantined_429": 1
+    },
+    "incurred_usd": 0.01062868356,
+    "reserved_unsettled_usd": 0.00528384,
+    "known_input_tokens": 113054,
+    "known_output_tokens": 7555,
+    "requests_with_token_counts": 60,
+    "known_cached_input_tokens": 28390,
+    "cache_count_reported_requests": 60,
+    "known_reasoning_tokens": 6575,
+    "reasoning_count_reported_requests": 60
+  },
+  "cells": [
+    {
+      "actor": "qwen/qwen3-14b",
+      "harness": "native",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00052128,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 2158,
+        "known_output_tokens": 1093,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 1113,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "qwen/qwen3-14b",
+      "harness": "langgraph",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 5,
+        "status_counts": {
+          "quarantined_429": 1,
+          "settled": 4
+        },
+        "incurred_usd": 0.0004956,
+        "reserved_unsettled_usd": 0.00528384,
+        "known_input_tokens": 2100,
+        "known_output_tokens": 1015,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 997,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "qwen/qwen3-14b",
+      "harness": "codex-cli",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00221112,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 16826,
+        "known_output_tokens": 800,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 758,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "qwen/qwen3-32b",
+      "harness": "native",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00036196,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 1861,
+        "known_output_tokens": 761,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 731,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "qwen/qwen3-32b",
+      "harness": "langgraph",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00053788,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 2310,
+        "known_output_tokens": 1261,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 1252,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "qwen/qwen3-32b",
+      "harness": "codex-cli",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00167428,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 16977,
+        "known_output_tokens": 1129,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 1151,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "deepseek/deepseek-v4.1-flash",
+      "harness": "native",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.000132890784,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 2168,
+        "known_output_tokens": 176,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 256,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 36,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "deepseek/deepseek-v4.1-flash",
+      "harness": "langgraph",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.000105524952,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 2150,
+        "known_output_tokens": 171,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 768,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 52,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "deepseek/deepseek-v4.1-flash",
+      "harness": "codex-cli",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.000136297824,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 17284,
+        "known_output_tokens": 177,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 15616,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 71,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "openai/gpt-6-luna",
+      "harness": "native",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.0001344,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 1014,
+        "known_output_tokens": 66,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 9,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "openai/gpt-6-luna",
+      "harness": "langgraph",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.0001317,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 992,
+        "known_output_tokens": 65,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 10,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "openai/gpt-6-luna",
+      "harness": "codex-cli",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.00066395,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 15816,
+        "known_output_tokens": 77,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 11750,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 18,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "anthropic/claude-haiku-5.5",
+      "harness": "native",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.0004096,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 3006,
+        "known_output_tokens": 218,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 89,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "anthropic/claude-haiku-5.5",
+      "harness": "langgraph",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.0004173,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 3028,
+        "known_output_tokens": 229,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 106,
+        "reasoning_count_reported_requests": 4
+      }
+    },
+    {
+      "actor": "anthropic/claude-haiku-5.5",
+      "harness": "codex-cli",
+      "attempts": 1,
+      "wire_passes": 1,
+      "terminal_attempts": 1,
+      "wire_pass_ratio": 1.0,
+      "wire_and_answer_passes": 1,
+      "wire_and_answer_ratio": 1.0,
+      "status_counts": {
+        "completed": 1
+      },
+      "billing": {
+        "dispatched_requests": 4,
+        "status_counts": {
+          "settled": 4
+        },
+        "incurred_usd": 0.0026949,
+        "reserved_unsettled_usd": 0.0,
+        "known_input_tokens": 25364,
+        "known_output_tokens": 317,
+        "requests_with_token_counts": 4,
+        "known_cached_input_tokens": 0,
+        "cache_count_reported_requests": 4,
+        "known_reasoning_tokens": 182,
+        "reasoning_count_reported_requests": 4
+      }
+    }
+  ]
+}
