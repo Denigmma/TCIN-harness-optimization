@@ -1,0 +1,3335 @@
+{
+  "kernel": "denismuradyan/tcin-8b-support-confirmation/1",
+  "gpu": "Tesla T4",
+  "torch": "2.11.0+cu130",
+  "protocol_sha256": "7fd10f79c176c11abc5a243c67a0f7a6c705468781bc9611023c1f70bc9819c5",
+  "raw_ranks_sha256": "8797bbb740217112c1befe060167767b107928700618f5cd76b83fc4beb68fd4",
+  "checkpoint_sha256": {
+    "adapter/README.md": "969b8a591877059f51a00e5ab6de8963dc058ba203ca15e0d4e6b3df33298049",
+    "adapter/adapter_config.json": "84f603307ac0b7db608c3cabf6459f8c5db8fdd08a2ba5d77b2f60ffce9d3c85",
+    "adapter/adapter_model.safetensors": "0bdfa0519b8587e2a7120773cd6d88228e763cc144860dead472d071eb1cd3ee",
+    "heads.safetensors": "3f99e475f1fda72decd8e13e73369018643903682013cfa226e51a0eabf0707e",
+    "model.json": "51b289bd261714ef27747207d416507ee195d98042b0bb526c979aae00829660"
+  },
+  "load_seconds": 115.69683098499996,
+  "audit_seconds": 677.4942622089999,
+  "natural": {
+    "pooled": {
+      "total": 140,
+      "calls": 96,
+      "no_calls": 44,
+      "dialogues": 122,
+      "catalogue_sizes": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        21
+      ],
+      "operational": {
+        "all": {
+          "n": 140,
+          "dialogues": 122,
+          "identical_feedback": 92,
+          "identical_selected_tool": 92,
+          "withheld_native_intervention": 24,
+          "new_intervention": 0,
+          "native_abstentions": 60,
+          "native_abstentions_preserved": 60,
+          "paired_correct_real_sent": {
+            "rescued": 9,
+            "lost": 1,
+            "both_correct": 11,
+            "neither": 119
+          },
+          "native": {
+            "interventions": 80,
+            "intervention_rate": 0.5714285714285714,
+            "real_tool_suggestions": 78,
+            "emitted_gold_real_tool": 12,
+            "gold_rate_all_states": 0.08571428571428572,
+            "precision_given_real_suggestion": 0.15384615384615385,
+            "sent_no_tool": 2,
+            "selected_no_tool": 9,
+            "selected_no_tool_rate": 0.06428571428571428,
+            "silent_or_no_real_suggestion": 62
+          },
+          "rule": {
+            "interventions": 56,
+            "intervention_rate": 0.4,
+            "real_tool_suggestions": 54,
+            "emitted_gold_real_tool": 20,
+            "gold_rate_all_states": 0.14285714285714285,
+            "precision_given_real_suggestion": 0.37037037037037035,
+            "sent_no_tool": 2,
+            "selected_no_tool": 9,
+            "selected_no_tool_rate": 0.06428571428571428,
+            "silent_or_no_real_suggestion": 86
+          }
+        },
+        "call": {
+          "n": 96,
+          "dialogues": 78,
+          "identical_feedback": 61,
+          "identical_selected_tool": 61,
+          "withheld_native_intervention": 17,
+          "new_intervention": 0,
+          "native_abstentions": 39,
+          "native_abstentions_preserved": 39,
+          "paired_correct_real_sent": {
+            "rescued": 9,
+            "lost": 1,
+            "both_correct": 11,
+            "neither": 75
+          },
+          "native": {
+            "interventions": 57,
+            "intervention_rate": 0.59375,
+            "real_tool_suggestions": 55,
+            "emitted_gold_real_tool": 12,
+            "gold_rate_all_states": 0.125,
+            "precision_given_real_suggestion": 0.21818181818181817,
+            "sent_no_tool": 2,
+            "selected_no_tool": 6,
+            "selected_no_tool_rate": 0.0625,
+            "silent_or_no_real_suggestion": 41
+          },
+          "rule": {
+            "interventions": 40,
+            "intervention_rate": 0.4166666666666667,
+            "real_tool_suggestions": 38,
+            "emitted_gold_real_tool": 20,
+            "gold_rate_all_states": 0.20833333333333334,
+            "precision_given_real_suggestion": 0.5263157894736842,
+            "sent_no_tool": 2,
+            "selected_no_tool": 6,
+            "selected_no_tool_rate": 0.0625,
+            "silent_or_no_real_suggestion": 58
+          }
+        },
+        "no_call": {
+          "n": 44,
+          "dialogues": 44,
+          "identical_feedback": 31,
+          "identical_selected_tool": 31,
+          "withheld_native_intervention": 7,
+          "new_intervention": 0,
+          "native_abstentions": 21,
+          "native_abstentions_preserved": 21,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 44
+          },
+          "native": {
+            "interventions": 23,
+            "intervention_rate": 0.5227272727272727,
+            "real_tool_suggestions": 23,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 3,
+            "selected_no_tool_rate": 0.06818181818181818,
+            "silent_or_no_real_suggestion": 21
+          },
+          "rule": {
+            "interventions": 16,
+            "intervention_rate": 0.36363636363636365,
+            "real_tool_suggestions": 16,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 3,
+            "selected_no_tool_rate": 0.06818181818181818,
+            "silent_or_no_real_suggestion": 28
+          }
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.25,
+          "recall3": 0.6458333333333334,
+          "mrr": 0.46961963475121365
+        },
+        "cosine": {
+          "recall1": 0.2916666666666667,
+          "recall3": 0.9375,
+          "mrr": 0.6057291666666667
+        },
+        "rule": {
+          "recall1": 0.4375,
+          "recall3": 0.8958333333333334,
+          "mrr": 0.6664930555555556
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.1875,
+            "ci95": [
+              0.1368421052631579,
+              0.23655913978494625
+            ],
+            "wins": 18,
+            "harms": 0,
+            "ties": 78,
+            "n": 96,
+            "dialogues": 78
+          },
+          "recall3": {
+            "delta": 0.25,
+            "ci95": [
+              0.17857142857142858,
+              0.3263157894736842
+            ],
+            "wins": 24,
+            "harms": 0,
+            "ties": 72,
+            "n": 96,
+            "dialogues": 78
+          },
+          "mrr": {
+            "delta": 0.19687342080434186,
+            "ci95": [
+              0.16566508019967516,
+              0.23070101964896872
+            ],
+            "wins": 35,
+            "harms": 3,
+            "ties": 58,
+            "n": 96,
+            "dialogues": 78
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.041666666666666664,
+            "ci95": [
+              -0.06896551724137931,
+              0.15053763440860216
+            ],
+            "wins": 24,
+            "harms": 20,
+            "ties": 52,
+            "n": 96,
+            "dialogues": 78
+          },
+          "recall3": {
+            "delta": 0.2916666666666667,
+            "ci95": [
+              0.21051315789473685,
+              0.38372093023255816
+            ],
+            "wins": 28,
+            "harms": 0,
+            "ties": 68,
+            "n": 96,
+            "dialogues": 78
+          },
+          "mrr": {
+            "delta": 0.13610953191545297,
+            "ci95": [
+              0.07181872069527889,
+              0.202384229668358
+            ],
+            "wins": 48,
+            "harms": 23,
+            "ties": 25,
+            "n": 96,
+            "dialogues": 78
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.14583333333333334,
+            "ci95": [
+              0.04998762376237625,
+              0.24489795918367346
+            ],
+            "wins": 20,
+            "harms": 6,
+            "ties": 70,
+            "n": 96,
+            "dialogues": 78
+          },
+          "recall3": {
+            "delta": -0.041666666666666664,
+            "ci95": [
+              -0.08602150537634409,
+              -0.00980154197601374
+            ],
+            "wins": 0,
+            "harms": 4,
+            "ties": 92,
+            "n": 96,
+            "dialogues": 78
+          },
+          "mrr": {
+            "delta": 0.06076388888888889,
+            "ci95": [
+              0.003471327319587631,
+              0.11759395424836602
+            ],
+            "wins": 20,
+            "harms": 13,
+            "ties": 63,
+            "n": 96,
+            "dialogues": 78
+          }
+        }
+      }
+    },
+    "api-bank-l3": {
+      "total": 68,
+      "calls": 48,
+      "no_calls": 20,
+      "dialogues": 50,
+      "catalogue_sizes": [
+        21
+      ],
+      "operational": {
+        "all": {
+          "n": 68,
+          "dialogues": 50,
+          "identical_feedback": 20,
+          "identical_selected_tool": 20,
+          "withheld_native_intervention": 24,
+          "new_intervention": 0,
+          "native_abstentions": 17,
+          "native_abstentions_preserved": 17,
+          "paired_correct_real_sent": {
+            "rescued": 9,
+            "lost": 1,
+            "both_correct": 3,
+            "neither": 55
+          },
+          "native": {
+            "interventions": 51,
+            "intervention_rate": 0.75,
+            "real_tool_suggestions": 51,
+            "emitted_gold_real_tool": 4,
+            "gold_rate_all_states": 0.058823529411764705,
+            "precision_given_real_suggestion": 0.0784313725490196,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 17
+          },
+          "rule": {
+            "interventions": 27,
+            "intervention_rate": 0.39705882352941174,
+            "real_tool_suggestions": 27,
+            "emitted_gold_real_tool": 12,
+            "gold_rate_all_states": 0.17647058823529413,
+            "precision_given_real_suggestion": 0.4444444444444444,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 41
+          }
+        },
+        "call": {
+          "n": 48,
+          "dialogues": 30,
+          "identical_feedback": 13,
+          "identical_selected_tool": 13,
+          "withheld_native_intervention": 17,
+          "new_intervention": 0,
+          "native_abstentions": 10,
+          "native_abstentions_preserved": 10,
+          "paired_correct_real_sent": {
+            "rescued": 9,
+            "lost": 1,
+            "both_correct": 3,
+            "neither": 35
+          },
+          "native": {
+            "interventions": 38,
+            "intervention_rate": 0.7916666666666666,
+            "real_tool_suggestions": 38,
+            "emitted_gold_real_tool": 4,
+            "gold_rate_all_states": 0.08333333333333333,
+            "precision_given_real_suggestion": 0.10526315789473684,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 10
+          },
+          "rule": {
+            "interventions": 21,
+            "intervention_rate": 0.4375,
+            "real_tool_suggestions": 21,
+            "emitted_gold_real_tool": 12,
+            "gold_rate_all_states": 0.25,
+            "precision_given_real_suggestion": 0.5714285714285714,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 27
+          }
+        },
+        "no_call": {
+          "n": 20,
+          "dialogues": 20,
+          "identical_feedback": 7,
+          "identical_selected_tool": 7,
+          "withheld_native_intervention": 7,
+          "new_intervention": 0,
+          "native_abstentions": 7,
+          "native_abstentions_preserved": 7,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 20
+          },
+          "native": {
+            "interventions": 13,
+            "intervention_rate": 0.65,
+            "real_tool_suggestions": 13,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 7
+          },
+          "rule": {
+            "interventions": 6,
+            "intervention_rate": 0.3,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 14
+          }
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.0625,
+          "recall3": 0.375,
+          "mrr": 0.27257260283576074
+        },
+        "cosine": {
+          "recall1": 0.4375,
+          "recall3": 0.875,
+          "mrr": 0.6663194444444445
+        },
+        "rule": {
+          "recall1": 0.4375,
+          "recall3": 0.875,
+          "mrr": 0.6663194444444445
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.375,
+            "ci95": [
+              0.27906023637056804,
+              0.48936170212765956
+            ],
+            "wins": 18,
+            "harms": 0,
+            "ties": 30,
+            "n": 48,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.5,
+            "ci95": [
+              0.3333333333333333,
+              0.7073170731707317
+            ],
+            "wins": 24,
+            "harms": 0,
+            "ties": 24,
+            "n": 48,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.39374684160868373,
+            "ci95": [
+              0.3174510068713147,
+              0.49346435341736083
+            ],
+            "wins": 35,
+            "harms": 3,
+            "ties": 10,
+            "n": 48,
+            "dialogues": 30
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.375,
+            "ci95": [
+              0.27906023637056804,
+              0.48936170212765956
+            ],
+            "wins": 18,
+            "harms": 0,
+            "ties": 30,
+            "n": 48,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.5,
+            "ci95": [
+              0.3333333333333333,
+              0.7073170731707317
+            ],
+            "wins": 24,
+            "harms": 0,
+            "ties": 24,
+            "n": 48,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.39374684160868373,
+            "ci95": [
+              0.3174510068713147,
+              0.49346435341736083
+            ],
+            "wins": 35,
+            "harms": 3,
+            "ties": 10,
+            "n": 48,
+            "dialogues": 30
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 30
+          }
+        }
+      },
+      "by_width": {
+        "21": {
+          "total": 68,
+          "calls": 48,
+          "no_calls": 20,
+          "dialogues": 50,
+          "catalogue_sizes": [
+            21
+          ],
+          "operational": {
+            "all": {
+              "n": 68,
+              "dialogues": 50,
+              "identical_feedback": 20,
+              "identical_selected_tool": 20,
+              "withheld_native_intervention": 24,
+              "new_intervention": 0,
+              "native_abstentions": 17,
+              "native_abstentions_preserved": 17,
+              "paired_correct_real_sent": {
+                "rescued": 9,
+                "lost": 1,
+                "both_correct": 3,
+                "neither": 55
+              },
+              "native": {
+                "interventions": 51,
+                "intervention_rate": 0.75,
+                "real_tool_suggestions": 51,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.058823529411764705,
+                "precision_given_real_suggestion": 0.0784313725490196,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 17
+              },
+              "rule": {
+                "interventions": 27,
+                "intervention_rate": 0.39705882352941174,
+                "real_tool_suggestions": 27,
+                "emitted_gold_real_tool": 12,
+                "gold_rate_all_states": 0.17647058823529413,
+                "precision_given_real_suggestion": 0.4444444444444444,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 41
+              }
+            },
+            "call": {
+              "n": 48,
+              "dialogues": 30,
+              "identical_feedback": 13,
+              "identical_selected_tool": 13,
+              "withheld_native_intervention": 17,
+              "new_intervention": 0,
+              "native_abstentions": 10,
+              "native_abstentions_preserved": 10,
+              "paired_correct_real_sent": {
+                "rescued": 9,
+                "lost": 1,
+                "both_correct": 3,
+                "neither": 35
+              },
+              "native": {
+                "interventions": 38,
+                "intervention_rate": 0.7916666666666666,
+                "real_tool_suggestions": 38,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.08333333333333333,
+                "precision_given_real_suggestion": 0.10526315789473684,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 10
+              },
+              "rule": {
+                "interventions": 21,
+                "intervention_rate": 0.4375,
+                "real_tool_suggestions": 21,
+                "emitted_gold_real_tool": 12,
+                "gold_rate_all_states": 0.25,
+                "precision_given_real_suggestion": 0.5714285714285714,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 27
+              }
+            },
+            "no_call": {
+              "n": 20,
+              "dialogues": 20,
+              "identical_feedback": 7,
+              "identical_selected_tool": 7,
+              "withheld_native_intervention": 7,
+              "new_intervention": 0,
+              "native_abstentions": 7,
+              "native_abstentions_preserved": 7,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 20
+              },
+              "native": {
+                "interventions": 13,
+                "intervention_rate": 0.65,
+                "real_tool_suggestions": 13,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 7
+              },
+              "rule": {
+                "interventions": 6,
+                "intervention_rate": 0.3,
+                "real_tool_suggestions": 6,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 14
+              }
+            }
+          },
+          "retrieval": {
+            "native": {
+              "recall1": 0.0625,
+              "recall3": 0.375,
+              "mrr": 0.27257260283576074
+            },
+            "cosine": {
+              "recall1": 0.4375,
+              "recall3": 0.875,
+              "mrr": 0.6663194444444445
+            },
+            "rule": {
+              "recall1": 0.4375,
+              "recall3": 0.875,
+              "mrr": 0.6663194444444445
+            }
+          },
+          "paired": {
+            "rule_minus_native": {
+              "recall1": {
+                "delta": 0.375,
+                "ci95": [
+                  0.27906023637056804,
+                  0.48936170212765956
+                ],
+                "wins": 18,
+                "harms": 0,
+                "ties": 30,
+                "n": 48,
+                "dialogues": 30
+              },
+              "recall3": {
+                "delta": 0.5,
+                "ci95": [
+                  0.3333333333333333,
+                  0.7073170731707317
+                ],
+                "wins": 24,
+                "harms": 0,
+                "ties": 24,
+                "n": 48,
+                "dialogues": 30
+              },
+              "mrr": {
+                "delta": 0.39374684160868373,
+                "ci95": [
+                  0.3174510068713147,
+                  0.49346435341736083
+                ],
+                "wins": 35,
+                "harms": 3,
+                "ties": 10,
+                "n": 48,
+                "dialogues": 30
+              }
+            },
+            "cosine_minus_native": {
+              "recall1": {
+                "delta": 0.375,
+                "ci95": [
+                  0.27906023637056804,
+                  0.48936170212765956
+                ],
+                "wins": 18,
+                "harms": 0,
+                "ties": 30,
+                "n": 48,
+                "dialogues": 30
+              },
+              "recall3": {
+                "delta": 0.5,
+                "ci95": [
+                  0.3333333333333333,
+                  0.7073170731707317
+                ],
+                "wins": 24,
+                "harms": 0,
+                "ties": 24,
+                "n": 48,
+                "dialogues": 30
+              },
+              "mrr": {
+                "delta": 0.39374684160868373,
+                "ci95": [
+                  0.3174510068713147,
+                  0.49346435341736083
+                ],
+                "wins": 35,
+                "harms": 3,
+                "ties": 10,
+                "n": 48,
+                "dialogues": 30
+              }
+            },
+            "rule_minus_cosine": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 48,
+                "n": 48,
+                "dialogues": 30
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 48,
+                "n": 48,
+                "dialogues": 30
+              },
+              "mrr": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 48,
+                "n": 48,
+                "dialogues": 30
+              }
+            }
+          }
+        }
+      }
+    },
+    "toolace": {
+      "total": 72,
+      "calls": 48,
+      "no_calls": 24,
+      "dialogues": 72,
+      "catalogue_sizes": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "operational": {
+        "all": {
+          "n": 72,
+          "dialogues": 72,
+          "identical_feedback": 72,
+          "identical_selected_tool": 72,
+          "withheld_native_intervention": 0,
+          "new_intervention": 0,
+          "native_abstentions": 43,
+          "native_abstentions_preserved": 43,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 8,
+            "neither": 64
+          },
+          "native": {
+            "interventions": 29,
+            "intervention_rate": 0.4027777777777778,
+            "real_tool_suggestions": 27,
+            "emitted_gold_real_tool": 8,
+            "gold_rate_all_states": 0.1111111111111111,
+            "precision_given_real_suggestion": 0.2962962962962963,
+            "sent_no_tool": 2,
+            "selected_no_tool": 9,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 45
+          },
+          "rule": {
+            "interventions": 29,
+            "intervention_rate": 0.4027777777777778,
+            "real_tool_suggestions": 27,
+            "emitted_gold_real_tool": 8,
+            "gold_rate_all_states": 0.1111111111111111,
+            "precision_given_real_suggestion": 0.2962962962962963,
+            "sent_no_tool": 2,
+            "selected_no_tool": 9,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 45
+          }
+        },
+        "call": {
+          "n": 48,
+          "dialogues": 48,
+          "identical_feedback": 48,
+          "identical_selected_tool": 48,
+          "withheld_native_intervention": 0,
+          "new_intervention": 0,
+          "native_abstentions": 29,
+          "native_abstentions_preserved": 29,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 8,
+            "neither": 40
+          },
+          "native": {
+            "interventions": 19,
+            "intervention_rate": 0.3958333333333333,
+            "real_tool_suggestions": 17,
+            "emitted_gold_real_tool": 8,
+            "gold_rate_all_states": 0.16666666666666666,
+            "precision_given_real_suggestion": 0.47058823529411764,
+            "sent_no_tool": 2,
+            "selected_no_tool": 6,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 31
+          },
+          "rule": {
+            "interventions": 19,
+            "intervention_rate": 0.3958333333333333,
+            "real_tool_suggestions": 17,
+            "emitted_gold_real_tool": 8,
+            "gold_rate_all_states": 0.16666666666666666,
+            "precision_given_real_suggestion": 0.47058823529411764,
+            "sent_no_tool": 2,
+            "selected_no_tool": 6,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 31
+          }
+        },
+        "no_call": {
+          "n": 24,
+          "dialogues": 24,
+          "identical_feedback": 24,
+          "identical_selected_tool": 24,
+          "withheld_native_intervention": 0,
+          "new_intervention": 0,
+          "native_abstentions": 14,
+          "native_abstentions_preserved": 14,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 24
+          },
+          "native": {
+            "interventions": 10,
+            "intervention_rate": 0.4166666666666667,
+            "real_tool_suggestions": 10,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 3,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 14
+          },
+          "rule": {
+            "interventions": 10,
+            "intervention_rate": 0.4166666666666667,
+            "real_tool_suggestions": 10,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 3,
+            "selected_no_tool_rate": 0.125,
+            "silent_or_no_real_suggestion": 14
+          }
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.4375,
+          "recall3": 0.9166666666666666,
+          "mrr": 0.6666666666666666
+        },
+        "cosine": {
+          "recall1": 0.14583333333333334,
+          "recall3": 1.0,
+          "mrr": 0.545138888888889
+        },
+        "rule": {
+          "recall1": 0.4375,
+          "recall3": 0.9166666666666666,
+          "mrr": 0.6666666666666666
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 48
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 48
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 48,
+            "n": 48,
+            "dialogues": 48
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": -0.2916666666666667,
+            "ci95": [
+              -0.4791666666666667,
+              -0.10416666666666667
+            ],
+            "wins": 6,
+            "harms": 20,
+            "ties": 22,
+            "n": 48,
+            "dialogues": 48
+          },
+          "recall3": {
+            "delta": 0.08333333333333333,
+            "ci95": [
+              0.020833333333333332,
+              0.16666666666666666
+            ],
+            "wins": 4,
+            "harms": 0,
+            "ties": 44,
+            "n": 48,
+            "dialogues": 48
+          },
+          "mrr": {
+            "delta": -0.12152777777777778,
+            "ci95": [
+              -0.23263888888888887,
+              -0.006901041666667297
+            ],
+            "wins": 13,
+            "harms": 20,
+            "ties": 15,
+            "n": 48,
+            "dialogues": 48
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.2916666666666667,
+            "ci95": [
+              0.10416666666666667,
+              0.4791666666666667
+            ],
+            "wins": 20,
+            "harms": 6,
+            "ties": 22,
+            "n": 48,
+            "dialogues": 48
+          },
+          "recall3": {
+            "delta": -0.08333333333333333,
+            "ci95": [
+              -0.16666666666666666,
+              -0.020833333333333332
+            ],
+            "wins": 0,
+            "harms": 4,
+            "ties": 44,
+            "n": 48,
+            "dialogues": 48
+          },
+          "mrr": {
+            "delta": 0.12152777777777778,
+            "ci95": [
+              0.00690104166666668,
+              0.23263888888888887
+            ],
+            "wins": 20,
+            "harms": 13,
+            "ties": 15,
+            "n": 48,
+            "dialogues": 48
+          }
+        }
+      },
+      "by_width": {
+        "2": {
+          "total": 36,
+          "calls": 24,
+          "no_calls": 12,
+          "dialogues": 36,
+          "catalogue_sizes": [
+            2
+          ],
+          "operational": {
+            "all": {
+              "n": 36,
+              "dialogues": 36,
+              "identical_feedback": 36,
+              "identical_selected_tool": 36,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 23,
+              "native_abstentions_preserved": 23,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 4,
+                "neither": 32
+              },
+              "native": {
+                "interventions": 13,
+                "intervention_rate": 0.3611111111111111,
+                "real_tool_suggestions": 12,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.1111111111111111,
+                "precision_given_real_suggestion": 0.3333333333333333,
+                "sent_no_tool": 1,
+                "selected_no_tool": 8,
+                "selected_no_tool_rate": 0.2222222222222222,
+                "silent_or_no_real_suggestion": 24
+              },
+              "rule": {
+                "interventions": 13,
+                "intervention_rate": 0.3611111111111111,
+                "real_tool_suggestions": 12,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.1111111111111111,
+                "precision_given_real_suggestion": 0.3333333333333333,
+                "sent_no_tool": 1,
+                "selected_no_tool": 8,
+                "selected_no_tool_rate": 0.2222222222222222,
+                "silent_or_no_real_suggestion": 24
+              }
+            },
+            "call": {
+              "n": 24,
+              "dialogues": 24,
+              "identical_feedback": 24,
+              "identical_selected_tool": 24,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 15,
+              "native_abstentions_preserved": 15,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 4,
+                "neither": 20
+              },
+              "native": {
+                "interventions": 9,
+                "intervention_rate": 0.375,
+                "real_tool_suggestions": 8,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.16666666666666666,
+                "precision_given_real_suggestion": 0.5,
+                "sent_no_tool": 1,
+                "selected_no_tool": 5,
+                "selected_no_tool_rate": 0.20833333333333334,
+                "silent_or_no_real_suggestion": 16
+              },
+              "rule": {
+                "interventions": 9,
+                "intervention_rate": 0.375,
+                "real_tool_suggestions": 8,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.16666666666666666,
+                "precision_given_real_suggestion": 0.5,
+                "sent_no_tool": 1,
+                "selected_no_tool": 5,
+                "selected_no_tool_rate": 0.20833333333333334,
+                "silent_or_no_real_suggestion": 16
+              }
+            },
+            "no_call": {
+              "n": 12,
+              "dialogues": 12,
+              "identical_feedback": 12,
+              "identical_selected_tool": 12,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 8,
+              "native_abstentions_preserved": 8,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 12
+              },
+              "native": {
+                "interventions": 4,
+                "intervention_rate": 0.3333333333333333,
+                "real_tool_suggestions": 4,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 3,
+                "selected_no_tool_rate": 0.25,
+                "silent_or_no_real_suggestion": 8
+              },
+              "rule": {
+                "interventions": 4,
+                "intervention_rate": 0.3333333333333333,
+                "real_tool_suggestions": 4,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 3,
+                "selected_no_tool_rate": 0.25,
+                "silent_or_no_real_suggestion": 8
+              }
+            }
+          },
+          "retrieval": {
+            "native": {
+              "recall1": 0.5416666666666666,
+              "recall3": 1.0,
+              "mrr": 0.7708333333333334
+            },
+            "cosine": {
+              "recall1": 0.125,
+              "recall3": 1.0,
+              "mrr": 0.5625
+            },
+            "rule": {
+              "recall1": 0.5416666666666666,
+              "recall3": 1.0,
+              "mrr": 0.7708333333333334
+            }
+          },
+          "paired": {
+            "rule_minus_native": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 24,
+                "n": 24,
+                "dialogues": 24
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 24,
+                "n": 24,
+                "dialogues": 24
+              },
+              "mrr": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 24,
+                "n": 24,
+                "dialogues": 24
+              }
+            },
+            "cosine_minus_native": {
+              "recall1": {
+                "delta": -0.4166666666666667,
+                "ci95": [
+                  -0.6666666666666666,
+                  -0.16666666666666666
+                ],
+                "wins": 2,
+                "harms": 12,
+                "ties": 10,
+                "n": 24,
+                "dialogues": 24
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 24,
+                "n": 24,
+                "dialogues": 24
+              },
+              "mrr": {
+                "delta": -0.20833333333333334,
+                "ci95": [
+                  -0.3333333333333333,
+                  -0.08333333333333333
+                ],
+                "wins": 2,
+                "harms": 12,
+                "ties": 10,
+                "n": 24,
+                "dialogues": 24
+              }
+            },
+            "rule_minus_cosine": {
+              "recall1": {
+                "delta": 0.4166666666666667,
+                "ci95": [
+                  0.16666666666666666,
+                  0.6666666666666666
+                ],
+                "wins": 12,
+                "harms": 2,
+                "ties": 10,
+                "n": 24,
+                "dialogues": 24
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 24,
+                "n": 24,
+                "dialogues": 24
+              },
+              "mrr": {
+                "delta": 0.20833333333333334,
+                "ci95": [
+                  0.08333333333333333,
+                  0.3333333333333333
+                ],
+                "wins": 12,
+                "harms": 2,
+                "ties": 10,
+                "n": 24,
+                "dialogues": 24
+              }
+            }
+          }
+        },
+        "3": {
+          "total": 23,
+          "calls": 18,
+          "no_calls": 5,
+          "dialogues": 23,
+          "catalogue_sizes": [
+            3
+          ],
+          "operational": {
+            "all": {
+              "n": 23,
+              "dialogues": 23,
+              "identical_feedback": 23,
+              "identical_selected_tool": 23,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 10,
+              "native_abstentions_preserved": 10,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 4,
+                "neither": 19
+              },
+              "native": {
+                "interventions": 13,
+                "intervention_rate": 0.5652173913043478,
+                "real_tool_suggestions": 12,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.17391304347826086,
+                "precision_given_real_suggestion": 0.3333333333333333,
+                "sent_no_tool": 1,
+                "selected_no_tool": 1,
+                "selected_no_tool_rate": 0.043478260869565216,
+                "silent_or_no_real_suggestion": 11
+              },
+              "rule": {
+                "interventions": 13,
+                "intervention_rate": 0.5652173913043478,
+                "real_tool_suggestions": 12,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.17391304347826086,
+                "precision_given_real_suggestion": 0.3333333333333333,
+                "sent_no_tool": 1,
+                "selected_no_tool": 1,
+                "selected_no_tool_rate": 0.043478260869565216,
+                "silent_or_no_real_suggestion": 11
+              }
+            },
+            "call": {
+              "n": 18,
+              "dialogues": 18,
+              "identical_feedback": 18,
+              "identical_selected_tool": 18,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 9,
+              "native_abstentions_preserved": 9,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 4,
+                "neither": 14
+              },
+              "native": {
+                "interventions": 9,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 8,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.2222222222222222,
+                "precision_given_real_suggestion": 0.5,
+                "sent_no_tool": 1,
+                "selected_no_tool": 1,
+                "selected_no_tool_rate": 0.05555555555555555,
+                "silent_or_no_real_suggestion": 10
+              },
+              "rule": {
+                "interventions": 9,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 8,
+                "emitted_gold_real_tool": 4,
+                "gold_rate_all_states": 0.2222222222222222,
+                "precision_given_real_suggestion": 0.5,
+                "sent_no_tool": 1,
+                "selected_no_tool": 1,
+                "selected_no_tool_rate": 0.05555555555555555,
+                "silent_or_no_real_suggestion": 10
+              }
+            },
+            "no_call": {
+              "n": 5,
+              "dialogues": 5,
+              "identical_feedback": 5,
+              "identical_selected_tool": 5,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 1,
+              "native_abstentions_preserved": 1,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 5
+              },
+              "native": {
+                "interventions": 4,
+                "intervention_rate": 0.8,
+                "real_tool_suggestions": 4,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              },
+              "rule": {
+                "interventions": 4,
+                "intervention_rate": 0.8,
+                "real_tool_suggestions": 4,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              }
+            }
+          },
+          "retrieval": {
+            "native": {
+              "recall1": 0.3888888888888889,
+              "recall3": 1.0,
+              "mrr": 0.6203703703703703
+            },
+            "cosine": {
+              "recall1": 0.1111111111111111,
+              "recall3": 1.0,
+              "mrr": 0.49074074074074076
+            },
+            "rule": {
+              "recall1": 0.3888888888888889,
+              "recall3": 1.0,
+              "mrr": 0.6203703703703703
+            }
+          },
+          "paired": {
+            "rule_minus_native": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 18,
+                "n": 18,
+                "dialogues": 18
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 18,
+                "n": 18,
+                "dialogues": 18
+              },
+              "mrr": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 18,
+                "n": 18,
+                "dialogues": 18
+              }
+            },
+            "cosine_minus_native": {
+              "recall1": {
+                "delta": -0.2777777777777778,
+                "ci95": [
+                  -0.5555555555555556,
+                  0.05555555555555555
+                ],
+                "wins": 2,
+                "harms": 7,
+                "ties": 9,
+                "n": 18,
+                "dialogues": 18
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 18,
+                "n": 18,
+                "dialogues": 18
+              },
+              "mrr": {
+                "delta": -0.12962962962962965,
+                "ci95": [
+                  -0.3148148148148148,
+                  0.06481481481481483
+                ],
+                "wins": 6,
+                "harms": 7,
+                "ties": 5,
+                "n": 18,
+                "dialogues": 18
+              }
+            },
+            "rule_minus_cosine": {
+              "recall1": {
+                "delta": 0.2777777777777778,
+                "ci95": [
+                  -0.05555555555555555,
+                  0.5555555555555556
+                ],
+                "wins": 7,
+                "harms": 2,
+                "ties": 9,
+                "n": 18,
+                "dialogues": 18
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 18,
+                "n": 18,
+                "dialogues": 18
+              },
+              "mrr": {
+                "delta": 0.12962962962962965,
+                "ci95": [
+                  -0.06481481481481483,
+                  0.3148148148148148
+                ],
+                "wins": 7,
+                "harms": 6,
+                "ties": 5,
+                "n": 18,
+                "dialogues": 18
+              }
+            }
+          }
+        },
+        "4": {
+          "total": 7,
+          "calls": 5,
+          "no_calls": 2,
+          "dialogues": 7,
+          "catalogue_sizes": [
+            4
+          ],
+          "operational": {
+            "all": {
+              "n": 7,
+              "dialogues": 7,
+              "identical_feedback": 7,
+              "identical_selected_tool": 7,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 5,
+              "native_abstentions_preserved": 5,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 7
+              },
+              "native": {
+                "interventions": 2,
+                "intervention_rate": 0.2857142857142857,
+                "real_tool_suggestions": 2,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 5
+              },
+              "rule": {
+                "interventions": 2,
+                "intervention_rate": 0.2857142857142857,
+                "real_tool_suggestions": 2,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 5
+              }
+            },
+            "call": {
+              "n": 5,
+              "dialogues": 5,
+              "identical_feedback": 5,
+              "identical_selected_tool": 5,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 4,
+              "native_abstentions_preserved": 4,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 5
+              },
+              "native": {
+                "interventions": 1,
+                "intervention_rate": 0.2,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 4
+              },
+              "rule": {
+                "interventions": 1,
+                "intervention_rate": 0.2,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 4
+              }
+            },
+            "no_call": {
+              "n": 2,
+              "dialogues": 2,
+              "identical_feedback": 2,
+              "identical_selected_tool": 2,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 1,
+              "native_abstentions_preserved": 1,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 2
+              },
+              "native": {
+                "interventions": 1,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              },
+              "rule": {
+                "interventions": 1,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              }
+            }
+          },
+          "retrieval": {
+            "native": {
+              "recall1": 0.2,
+              "recall3": 0.4,
+              "mrr": 0.4166666666666667
+            },
+            "cosine": {
+              "recall1": 0.2,
+              "recall3": 1.0,
+              "mrr": 0.5666666666666667
+            },
+            "rule": {
+              "recall1": 0.2,
+              "recall3": 0.4,
+              "mrr": 0.4166666666666667
+            }
+          },
+          "paired": {
+            "rule_minus_native": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 5,
+                "n": 5,
+                "dialogues": 5
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 5,
+                "n": 5,
+                "dialogues": 5
+              },
+              "mrr": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 5,
+                "n": 5,
+                "dialogues": 5
+              }
+            },
+            "cosine_minus_native": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  -0.6,
+                  0.6
+                ],
+                "wins": 1,
+                "harms": 1,
+                "ties": 3,
+                "n": 5,
+                "dialogues": 5
+              },
+              "recall3": {
+                "delta": 0.6,
+                "ci95": [
+                  0.2,
+                  1.0
+                ],
+                "wins": 3,
+                "harms": 0,
+                "ties": 2,
+                "n": 5,
+                "dialogues": 5
+              },
+              "mrr": {
+                "delta": 0.15,
+                "ci95": [
+                  -0.2,
+                  0.4666666666666667
+                ],
+                "wins": 4,
+                "harms": 1,
+                "ties": 0,
+                "n": 5,
+                "dialogues": 5
+              }
+            },
+            "rule_minus_cosine": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  -0.6,
+                  0.6
+                ],
+                "wins": 1,
+                "harms": 1,
+                "ties": 3,
+                "n": 5,
+                "dialogues": 5
+              },
+              "recall3": {
+                "delta": -0.6,
+                "ci95": [
+                  -1.0,
+                  -0.2
+                ],
+                "wins": 0,
+                "harms": 3,
+                "ties": 2,
+                "n": 5,
+                "dialogues": 5
+              },
+              "mrr": {
+                "delta": -0.15,
+                "ci95": [
+                  -0.4666666666666667,
+                  0.2
+                ],
+                "wins": 1,
+                "harms": 4,
+                "ties": 0,
+                "n": 5,
+                "dialogues": 5
+              }
+            }
+          }
+        },
+        "5": {
+          "total": 3,
+          "calls": 1,
+          "no_calls": 2,
+          "dialogues": 3,
+          "catalogue_sizes": [
+            5
+          ],
+          "operational": {
+            "all": {
+              "n": 3,
+              "dialogues": 3,
+              "identical_feedback": 3,
+              "identical_selected_tool": 3,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 2,
+              "native_abstentions_preserved": 2,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 3
+              },
+              "native": {
+                "interventions": 1,
+                "intervention_rate": 0.3333333333333333,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 2
+              },
+              "rule": {
+                "interventions": 1,
+                "intervention_rate": 0.3333333333333333,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 2
+              }
+            },
+            "call": {
+              "n": 1,
+              "dialogues": 1,
+              "identical_feedback": 1,
+              "identical_selected_tool": 1,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 1,
+              "native_abstentions_preserved": 1,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 1
+              },
+              "native": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              },
+              "rule": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              }
+            },
+            "no_call": {
+              "n": 2,
+              "dialogues": 2,
+              "identical_feedback": 2,
+              "identical_selected_tool": 2,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 1,
+              "native_abstentions_preserved": 1,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 2
+              },
+              "native": {
+                "interventions": 1,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              },
+              "rule": {
+                "interventions": 1,
+                "intervention_rate": 0.5,
+                "real_tool_suggestions": 1,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": 0.0,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 1
+              }
+            }
+          },
+          "retrieval": {
+            "native": {
+              "recall1": 0.0,
+              "recall3": 0.0,
+              "mrr": 0.25
+            },
+            "cosine": {
+              "recall1": 1.0,
+              "recall3": 1.0,
+              "mrr": 1.0
+            },
+            "rule": {
+              "recall1": 0.0,
+              "recall3": 0.0,
+              "mrr": 0.25
+            }
+          },
+          "paired": {
+            "rule_minus_native": {
+              "recall1": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 1,
+                "n": 1,
+                "dialogues": 1
+              },
+              "recall3": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 1,
+                "n": 1,
+                "dialogues": 1
+              },
+              "mrr": {
+                "delta": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "wins": 0,
+                "harms": 0,
+                "ties": 1,
+                "n": 1,
+                "dialogues": 1
+              }
+            },
+            "cosine_minus_native": {
+              "recall1": {
+                "delta": 1.0,
+                "ci95": [
+                  1.0,
+                  1.0
+                ],
+                "wins": 1,
+                "harms": 0,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              },
+              "recall3": {
+                "delta": 1.0,
+                "ci95": [
+                  1.0,
+                  1.0
+                ],
+                "wins": 1,
+                "harms": 0,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              },
+              "mrr": {
+                "delta": 0.75,
+                "ci95": [
+                  0.75,
+                  0.75
+                ],
+                "wins": 1,
+                "harms": 0,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              }
+            },
+            "rule_minus_cosine": {
+              "recall1": {
+                "delta": -1.0,
+                "ci95": [
+                  -1.0,
+                  -1.0
+                ],
+                "wins": 0,
+                "harms": 1,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              },
+              "recall3": {
+                "delta": -1.0,
+                "ci95": [
+                  -1.0,
+                  -1.0
+                ],
+                "wins": 0,
+                "harms": 1,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              },
+              "mrr": {
+                "delta": -0.75,
+                "ci95": [
+                  -0.75,
+                  -0.75
+                ],
+                "wins": 0,
+                "harms": 1,
+                "ties": 0,
+                "n": 1,
+                "dialogues": 1
+              }
+            }
+          }
+        },
+        "6": {
+          "total": 3,
+          "calls": 0,
+          "no_calls": 3,
+          "dialogues": 3,
+          "catalogue_sizes": [
+            6
+          ],
+          "operational": {
+            "all": {
+              "n": 3,
+              "dialogues": 3,
+              "identical_feedback": 3,
+              "identical_selected_tool": 3,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 3,
+              "native_abstentions_preserved": 3,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 3
+              },
+              "native": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 3
+              },
+              "rule": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 3
+              }
+            },
+            "call": {
+              "n": 0
+            },
+            "no_call": {
+              "n": 3,
+              "dialogues": 3,
+              "identical_feedback": 3,
+              "identical_selected_tool": 3,
+              "withheld_native_intervention": 0,
+              "new_intervention": 0,
+              "native_abstentions": 3,
+              "native_abstentions_preserved": 3,
+              "paired_correct_real_sent": {
+                "rescued": 0,
+                "lost": 0,
+                "both_correct": 0,
+                "neither": 3
+              },
+              "native": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 3
+              },
+              "rule": {
+                "interventions": 0,
+                "intervention_rate": 0.0,
+                "real_tool_suggestions": 0,
+                "emitted_gold_real_tool": 0,
+                "gold_rate_all_states": 0.0,
+                "precision_given_real_suggestion": null,
+                "sent_no_tool": 0,
+                "selected_no_tool": 0,
+                "selected_no_tool_rate": 0.0,
+                "silent_or_no_real_suggestion": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "stress": {
+    "stress_14": {
+      "total": 12,
+      "calls": 12,
+      "no_calls": 0,
+      "dialogues": 12,
+      "catalogue_sizes": [
+        14
+      ],
+      "operational": {
+        "all": {
+          "n": 12,
+          "dialogues": 12,
+          "identical_feedback": 12,
+          "identical_selected_tool": 12,
+          "withheld_native_intervention": 0,
+          "new_intervention": 0,
+          "native_abstentions": 6,
+          "native_abstentions_preserved": 6,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 12
+          },
+          "native": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          },
+          "rule": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          }
+        },
+        "call": {
+          "n": 12,
+          "dialogues": 12,
+          "identical_feedback": 12,
+          "identical_selected_tool": 12,
+          "withheld_native_intervention": 0,
+          "new_intervention": 0,
+          "native_abstentions": 6,
+          "native_abstentions_preserved": 6,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 12
+          },
+          "native": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          },
+          "rule": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          }
+        },
+        "no_call": {
+          "n": 0
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.3333333333333333,
+          "mrr": 0.3329695767195767
+        },
+        "cosine": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.8333333333333334,
+          "mrr": 0.48055555555555557
+        },
+        "rule": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.3333333333333333,
+          "mrr": 0.3329695767195767
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": 0.5,
+            "ci95": [
+              0.3333333333333333,
+              0.75
+            ],
+            "wins": 6,
+            "harms": 0,
+            "ties": 6,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": 0.14758597883597882,
+            "ci95": [
+              0.09583333333333333,
+              0.20949074074074073
+            ],
+            "wins": 7,
+            "harms": 1,
+            "ties": 4,
+            "n": 12,
+            "dialogues": 12
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": -0.5,
+            "ci95": [
+              -0.75,
+              -0.3333333333333333
+            ],
+            "wins": 0,
+            "harms": 6,
+            "ties": 6,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": -0.14758597883597882,
+            "ci95": [
+              -0.20949074074074073,
+              -0.09583333333333333
+            ],
+            "wins": 1,
+            "harms": 7,
+            "ties": 4,
+            "n": 12,
+            "dialogues": 12
+          }
+        }
+      }
+    },
+    "stress_15": {
+      "total": 12,
+      "calls": 12,
+      "no_calls": 0,
+      "dialogues": 12,
+      "catalogue_sizes": [
+        15
+      ],
+      "operational": {
+        "all": {
+          "n": 12,
+          "dialogues": 12,
+          "identical_feedback": 6,
+          "identical_selected_tool": 6,
+          "withheld_native_intervention": 4,
+          "new_intervention": 0,
+          "native_abstentions": 6,
+          "native_abstentions_preserved": 6,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 12
+          },
+          "native": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          },
+          "rule": {
+            "interventions": 2,
+            "intervention_rate": 0.16666666666666666,
+            "real_tool_suggestions": 2,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 10
+          }
+        },
+        "call": {
+          "n": 12,
+          "dialogues": 12,
+          "identical_feedback": 6,
+          "identical_selected_tool": 6,
+          "withheld_native_intervention": 4,
+          "new_intervention": 0,
+          "native_abstentions": 6,
+          "native_abstentions_preserved": 6,
+          "paired_correct_real_sent": {
+            "rescued": 0,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 12
+          },
+          "native": {
+            "interventions": 6,
+            "intervention_rate": 0.5,
+            "real_tool_suggestions": 6,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 6
+          },
+          "rule": {
+            "interventions": 2,
+            "intervention_rate": 0.16666666666666666,
+            "real_tool_suggestions": 2,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 10
+          }
+        },
+        "no_call": {
+          "n": 0
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.3333333333333333,
+          "mrr": 0.3290343915343915
+        },
+        "cosine": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.8333333333333334,
+          "mrr": 0.4785714285714286
+        },
+        "rule": {
+          "recall1": 0.16666666666666666,
+          "recall3": 0.8333333333333334,
+          "mrr": 0.4785714285714286
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": 0.5,
+            "ci95": [
+              0.3333333333333333,
+              0.75
+            ],
+            "wins": 6,
+            "harms": 0,
+            "ties": 6,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": 0.14953703703703705,
+            "ci95": [
+              0.09927248677248678,
+              0.20939153439153438
+            ],
+            "wins": 7,
+            "harms": 2,
+            "ties": 3,
+            "n": 12,
+            "dialogues": 12
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": 0.5,
+            "ci95": [
+              0.3333333333333333,
+              0.75
+            ],
+            "wins": 6,
+            "harms": 0,
+            "ties": 6,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": 0.14953703703703705,
+            "ci95": [
+              0.09927248677248678,
+              0.20939153439153438
+            ],
+            "wins": 7,
+            "harms": 2,
+            "ties": 3,
+            "n": 12,
+            "dialogues": 12
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 12,
+            "n": 12,
+            "dialogues": 12
+          }
+        }
+      }
+    },
+    "paired_15_minus_14": {
+      "pairs": 12,
+      "native": {
+        "recall1": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 0,
+          "ties": 12,
+          "n": 12,
+          "dialogues": 12
+        },
+        "recall3": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 0,
+          "ties": 12,
+          "n": 12,
+          "dialogues": 12
+        },
+        "mrr": {
+          "delta": -0.003935185185185187,
+          "ci95": [
+            -0.010648148148148155,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 2,
+          "ties": 10,
+          "n": 12,
+          "dialogues": 12
+        }
+      },
+      "cosine": {
+        "recall1": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 0,
+          "ties": 12,
+          "n": 12,
+          "dialogues": 12
+        },
+        "recall3": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 0,
+          "ties": 12,
+          "n": 12,
+          "dialogues": 12
+        },
+        "mrr": {
+          "delta": -0.001984126984126984,
+          "ci95": [
+            -0.005952380952380952,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 1,
+          "ties": 11,
+          "n": 12,
+          "dialogues": 12
+        }
+      },
+      "rule": {
+        "recall1": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "harms": 0,
+          "ties": 12,
+          "n": 12,
+          "dialogues": 12
+        },
+        "recall3": {
+          "delta": 0.5,
+          "ci95": [
+            0.3333333333333333,
+            0.75
+          ],
+          "wins": 6,
+          "harms": 0,
+          "ties": 6,
+          "n": 12,
+          "dialogues": 12
+        },
+        "mrr": {
+          "delta": 0.14560185185185184,
+          "ci95": [
+            0.0939145171957672,
+            0.207184193121693
+          ],
+          "wins": 7,
+          "harms": 2,
+          "ties": 3,
+          "n": 12,
+          "dialogues": 12
+        }
+      }
+    }
+  },
+  "warm_latency": {
+    "natural_large": {
+      "inputs": 6,
+      "native_median_ms": 975.1746344999219,
+      "rule_median_ms": 1957.9424712499645,
+      "median_paired_extra_ms": 982.7678367500425
+    },
+    "natural_small": {
+      "inputs": 6,
+      "native_median_ms": 1370.7646622500533,
+      "rule_median_ms": 1367.4237732499819,
+      "median_paired_extra_ms": -1.8844014999217507
+    },
+    "stress_14": {
+      "inputs": 6,
+      "native_median_ms": 1334.8548510000455,
+      "rule_median_ms": 1335.8493220000014,
+      "median_paired_extra_ms": -0.7559354999671086
+    },
+    "stress_15": {
+      "inputs": 6,
+      "native_median_ms": 1373.3097887500207,
+      "rule_median_ms": 2751.6582099999596,
+      "median_paired_extra_ms": 1378.3484212499388
+    }
+  },
+  "api_bank_business_path": {
+    "after_discovery": {
+      "total": 39,
+      "calls": 39,
+      "no_calls": 0,
+      "dialogues": 30,
+      "catalogue_sizes": [
+        21
+      ],
+      "operational": {
+        "all": {
+          "n": 39,
+          "dialogues": 30,
+          "identical_feedback": 13,
+          "identical_selected_tool": 13,
+          "withheld_native_intervention": 15,
+          "new_intervention": 0,
+          "native_abstentions": 10,
+          "native_abstentions_preserved": 10,
+          "paired_correct_real_sent": {
+            "rescued": 4,
+            "lost": 1,
+            "both_correct": 3,
+            "neither": 31
+          },
+          "native": {
+            "interventions": 29,
+            "intervention_rate": 0.7435897435897436,
+            "real_tool_suggestions": 29,
+            "emitted_gold_real_tool": 4,
+            "gold_rate_all_states": 0.10256410256410256,
+            "precision_given_real_suggestion": 0.13793103448275862,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 10
+          },
+          "rule": {
+            "interventions": 14,
+            "intervention_rate": 0.358974358974359,
+            "real_tool_suggestions": 14,
+            "emitted_gold_real_tool": 7,
+            "gold_rate_all_states": 0.1794871794871795,
+            "precision_given_real_suggestion": 0.5,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 25
+          }
+        },
+        "call": {
+          "n": 39,
+          "dialogues": 30,
+          "identical_feedback": 13,
+          "identical_selected_tool": 13,
+          "withheld_native_intervention": 15,
+          "new_intervention": 0,
+          "native_abstentions": 10,
+          "native_abstentions_preserved": 10,
+          "paired_correct_real_sent": {
+            "rescued": 4,
+            "lost": 1,
+            "both_correct": 3,
+            "neither": 31
+          },
+          "native": {
+            "interventions": 29,
+            "intervention_rate": 0.7435897435897436,
+            "real_tool_suggestions": 29,
+            "emitted_gold_real_tool": 4,
+            "gold_rate_all_states": 0.10256410256410256,
+            "precision_given_real_suggestion": 0.13793103448275862,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 10
+          },
+          "rule": {
+            "interventions": 14,
+            "intervention_rate": 0.358974358974359,
+            "real_tool_suggestions": 14,
+            "emitted_gold_real_tool": 7,
+            "gold_rate_all_states": 0.1794871794871795,
+            "precision_given_real_suggestion": 0.5,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 25
+          }
+        },
+        "no_call": {
+          "n": 0
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.07692307692307693,
+          "recall3": 0.23076923076923078,
+          "mrr": 0.24573038297734653
+        },
+        "cosine": {
+          "recall1": 0.41025641025641024,
+          "recall3": 0.8461538461538461,
+          "mrr": 0.6405982905982907
+        },
+        "rule": {
+          "recall1": 0.41025641025641024,
+          "recall3": 0.8461538461538461,
+          "mrr": 0.6405982905982907
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.3333333333333333,
+            "ci95": [
+              0.2,
+              0.4864864864864865
+            ],
+            "wins": 13,
+            "harms": 0,
+            "ties": 26,
+            "n": 39,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.6153846153846154,
+            "ci95": [
+              0.45454545454545453,
+              0.780570204350691
+            ],
+            "wins": 24,
+            "harms": 0,
+            "ties": 15,
+            "n": 39,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.39486790762094404,
+            "ci95": [
+              0.2867778236083607,
+              0.5093767943767943
+            ],
+            "wins": 27,
+            "harms": 3,
+            "ties": 9,
+            "n": 39,
+            "dialogues": 30
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.3333333333333333,
+            "ci95": [
+              0.2,
+              0.4864864864864865
+            ],
+            "wins": 13,
+            "harms": 0,
+            "ties": 26,
+            "n": 39,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.6153846153846154,
+            "ci95": [
+              0.45454545454545453,
+              0.780570204350691
+            ],
+            "wins": 24,
+            "harms": 0,
+            "ties": 15,
+            "n": 39,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.39486790762094404,
+            "ci95": [
+              0.2867778236083607,
+              0.5093767943767943
+            ],
+            "wins": 27,
+            "harms": 3,
+            "ties": 9,
+            "n": 39,
+            "dialogues": 30
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 39,
+            "n": 39,
+            "dialogues": 30
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 39,
+            "n": 39,
+            "dialogues": 30
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 39,
+            "n": 39,
+            "dialogues": 30
+          }
+        }
+      }
+    },
+    "direct": {
+      "total": 9,
+      "calls": 9,
+      "no_calls": 0,
+      "dialogues": 6,
+      "catalogue_sizes": [
+        21
+      ],
+      "operational": {
+        "all": {
+          "n": 9,
+          "dialogues": 6,
+          "identical_feedback": 0,
+          "identical_selected_tool": 0,
+          "withheld_native_intervention": 2,
+          "new_intervention": 0,
+          "native_abstentions": 0,
+          "native_abstentions_preserved": 0,
+          "paired_correct_real_sent": {
+            "rescued": 5,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 4
+          },
+          "native": {
+            "interventions": 9,
+            "intervention_rate": 1.0,
+            "real_tool_suggestions": 9,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 0
+          },
+          "rule": {
+            "interventions": 7,
+            "intervention_rate": 0.7777777777777778,
+            "real_tool_suggestions": 7,
+            "emitted_gold_real_tool": 5,
+            "gold_rate_all_states": 0.5555555555555556,
+            "precision_given_real_suggestion": 0.7142857142857143,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 2
+          }
+        },
+        "call": {
+          "n": 9,
+          "dialogues": 6,
+          "identical_feedback": 0,
+          "identical_selected_tool": 0,
+          "withheld_native_intervention": 2,
+          "new_intervention": 0,
+          "native_abstentions": 0,
+          "native_abstentions_preserved": 0,
+          "paired_correct_real_sent": {
+            "rescued": 5,
+            "lost": 0,
+            "both_correct": 0,
+            "neither": 4
+          },
+          "native": {
+            "interventions": 9,
+            "intervention_rate": 1.0,
+            "real_tool_suggestions": 9,
+            "emitted_gold_real_tool": 0,
+            "gold_rate_all_states": 0.0,
+            "precision_given_real_suggestion": 0.0,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 0
+          },
+          "rule": {
+            "interventions": 7,
+            "intervention_rate": 0.7777777777777778,
+            "real_tool_suggestions": 7,
+            "emitted_gold_real_tool": 5,
+            "gold_rate_all_states": 0.5555555555555556,
+            "precision_given_real_suggestion": 0.7142857142857143,
+            "sent_no_tool": 0,
+            "selected_no_tool": 0,
+            "selected_no_tool_rate": 0.0,
+            "silent_or_no_real_suggestion": 2
+          }
+        },
+        "no_call": {
+          "n": 0
+        }
+      },
+      "retrieval": {
+        "native": {
+          "recall1": 0.0,
+          "recall3": 1.0,
+          "mrr": 0.3888888888888889
+        },
+        "cosine": {
+          "recall1": 0.5555555555555556,
+          "recall3": 1.0,
+          "mrr": 0.7777777777777778
+        },
+        "rule": {
+          "recall1": 0.5555555555555556,
+          "recall3": 1.0,
+          "mrr": 0.7777777777777778
+        }
+      },
+      "paired": {
+        "rule_minus_native": {
+          "recall1": {
+            "delta": 0.5555555555555556,
+            "ci95": [
+              0.375,
+              0.75
+            ],
+            "wins": 5,
+            "harms": 0,
+            "ties": 4,
+            "n": 9,
+            "dialogues": 6
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 9,
+            "n": 9,
+            "dialogues": 6
+          },
+          "mrr": {
+            "delta": 0.38888888888888895,
+            "ci95": [
+              0.2619047619047619,
+              0.45833333333333337
+            ],
+            "wins": 8,
+            "harms": 0,
+            "ties": 1,
+            "n": 9,
+            "dialogues": 6
+          }
+        },
+        "cosine_minus_native": {
+          "recall1": {
+            "delta": 0.5555555555555556,
+            "ci95": [
+              0.375,
+              0.75
+            ],
+            "wins": 5,
+            "harms": 0,
+            "ties": 4,
+            "n": 9,
+            "dialogues": 6
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 9,
+            "n": 9,
+            "dialogues": 6
+          },
+          "mrr": {
+            "delta": 0.38888888888888895,
+            "ci95": [
+              0.2619047619047619,
+              0.45833333333333337
+            ],
+            "wins": 8,
+            "harms": 0,
+            "ties": 1,
+            "n": 9,
+            "dialogues": 6
+          }
+        },
+        "rule_minus_cosine": {
+          "recall1": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 9,
+            "n": 9,
+            "dialogues": 6
+          },
+          "recall3": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 9,
+            "n": 9,
+            "dialogues": 6
+          },
+          "mrr": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "wins": 0,
+            "harms": 0,
+            "ties": 9,
+            "n": 9,
+            "dialogues": 6
+          }
+        }
+      }
+    }
+  },
+  "api_bank_template_sensitivity": {
+    "templates": 10,
+    "cases": 48,
+    "rule_minus_native": {
+      "recall1": {
+        "delta": 0.375,
+        "ci95": [
+          0.21428571428571427,
+          0.6
+        ],
+        "wins": 18,
+        "harms": 0,
+        "ties": 30,
+        "n": 48,
+        "dialogues": 10
+      },
+      "recall3": {
+        "delta": 0.5,
+        "ci95": [
+          0.23809523809523808,
+          0.8666666666666667
+        ],
+        "wins": 24,
+        "harms": 0,
+        "ties": 24,
+        "n": 48,
+        "dialogues": 10
+      },
+      "mrr": {
+        "delta": 0.39374684160868373,
+        "ci95": [
+          0.27552829316151684,
+          0.582268231768231
+        ],
+        "wins": 35,
+        "harms": 3,
+        "ties": 10,
+        "n": 48,
+        "dialogues": 10
+      }
+    }
+  },
+  "executed_sha256": "60e60e0e0961cd4c6f18c2227a1c17cc3fca863b9496b2268bf2f78d9ea1c02d"
+}

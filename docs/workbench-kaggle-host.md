@@ -85,7 +85,7 @@ The shipping package was extracted into a fresh environment and installed from s
 
 ## Recorded CUDA acceptance
 
-The complete GPU preflight ran in a clean private Kaggle notebook on a Tesla T4. All nine arms passed both turns of `source-search-01`. Each arm took six scripted actor decisions, four tool calls and four advisor calls. Actor charges were $0. Dependency installation took 34.62 s, checkpoint verification and downloading the four pinned bases took 230.89 s, and all nine arm processes together took 228.48 s including model loading.
+The complete GPU preflight ran in a clean private Kaggle notebook on a Tesla T4. The captured cell timestamps start at 20:25:09 and end at 20:33:23 Moscow time on 1 December 2026. All nine arms passed both turns of `source-search-01`. Each arm took six scripted actor decisions, four tool calls and four advisor calls. Actor charges were $0. Dependency installation took 34.62 s, checkpoint verification and downloading the four pinned bases took 230.89 s, and all nine arm processes together took 228.48 s including model loading.
 
 | Native checkpoint | Passed turns | Hints sent | Advisor time, s | Two turns, s |
 |---|---:|---:|---:|---:|
