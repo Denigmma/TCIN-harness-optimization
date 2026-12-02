@@ -1,0 +1,460 @@
+"""Financial isolation of a witnessed, undelivered non-streaming Workbench timeout."""
+
+import hashlib
+import json
+import re
+import time
+from functools import lru_cache
+from pathlib import Path
+
+import httpx
+
+STATUS = "quarantined_undelivered_504"
+SNAPSHOT = "undelivered_504_snapshot"
+RETRY = "retry_undelivered_504"
+HOLD = "bounded_504_hold"
+LEGACY_BODY = "a9cdd35909b78d4418c102dffee94e49e28246db7439a1dae9acce4fb56f5a22"
+LEGACY_PAYLOAD = "5a5cf824b61846521aac6b26939619af4333ff34fd4a0a233806299150eec5cd"
+LEGACY_GENERATION = "34dd10f8b6b3df0a655ee515da9865ba854cedf30e344ca359bf7222f8bb35a9"
+
+
+def _hash(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def _registered_cases():
+    """Only deterministic local Workbench episodes may use this replacement policy."""
+    raw = (
+        Path(__file__).resolve().parents[2]
+        / "testing/bench/manifests/variant-a-v1.json"
+    ).read_bytes()
+    if (
+        hashlib.sha256(raw).hexdigest()
+        != "006d9ac8d95cd4d727210bb87c400547b93eeb1611413f39610eb774070e4704"
+    ):
+        raise ValueError("Unregistered Workbench design for timeout recovery")
+    return frozenset(case for block in json.loads(raw)["blocks"] for case in block)
+
+
+def incident(con, row):
+    """Match either the explicitly registered historical receipt or the new wire evidence."""
+    from . import paid_transport as pt
+
+    if not row or (
+        row["status"] not in {"unknown", STATUS}
+        or row["error_code"] != "unexpected_http_200"
+        or row["response_json"] is not None
+        or row["cost_pico"] is not None
+        or row["usage_json"] is not None
+        or row["output_tokens"] is not None
+        or row["phase"] != "ordinary"
+        or row["endpoint"] != "chat/completions"
+        or row["harness_id"] not in {"native", "langgraph"}
+        or row["actor_id"] not in pt.ROUTES
+        or row["route_tag"] != pt.ROUTES[row["actor_id"]].tag
+        or row["condition"] not in {"silence", "harrier-0.6b", "qwen3-8b"}
+        or not pt._wire_id(row["generation_id"], r"gen-[A-Za-z0-9._:-]{1,140}")
+    ):
+        return None
+    prefix = f"variant-a-v1/ordinary/{row['actor_id']}/{row['harness_id']}/{row['condition']}/"
+    if not row["episode_id"].startswith(prefix) or not re.fullmatch(
+        r"[a-z][a-z-]+-\d\d", row["episode_id"][len(prefix) :]
+    ):
+        return None
+    if row["episode_id"][len(prefix) :] not in _registered_cases() or row[
+        "turn"
+    ] not in (1, 2):
+        return None
+    entries = con.execute(
+        "SELECT details_json,created_utc FROM paid_audits WHERE request_id=? AND event='unknown'",
+        (row["id"],),
+    ).fetchall()
+    if len(entries) != 1:
+        return None
+    raw, at = entries[0]
+    detail = json.loads(raw)
+    wire = detail.get("wire", {})
+    if not (
+        detail.get("reason") == "unexpected_http_200"
+        and not detail.get("malformed_cost")
+        and wire.get("http_status") == 200
+        and wire.get("error_code") == 504
+        and wire.get("response_type") == "json_error"
+        and wire.get("generation_id") == row["generation_id"]
+        and wire.get("content_type") in {"application/json", "application/problem+json"}
+        and wire.get("provider_name") in {None, pt.ROUTES[row["actor_id"]].provider}
+        and re.fullmatch(r"[0-9a-f]{64}", str(wire.get("body_sha256", "")))
+    ):
+        return None
+    legacy = (
+        row["id"] == 954
+        and row["actor_id"] == "qwen/qwen3-14b"
+        and row["turn"] == 2
+        and row["ordinal"] == 1
+        and row["episode_id"]
+        == "variant-a-v1/ordinary/qwen/qwen3-14b/native/silence/service-amend-05"
+        and row["payload_sha256"] == LEGACY_PAYLOAD
+        and wire["body_sha256"] == LEGACY_BODY
+        and wire.get("bytes") == 598
+        and _hash(row["generation_id"]) == LEGACY_GENERATION
+    )
+    fresh = (
+        wire.get("timeout_receipt_version") == 1
+        and wire.get("usable_actor_output") is False
+        and wire.get("usage_present") is False
+        and wire.get("conflicting_generation_ids") is False
+    )
+    if fresh and (
+        wire.get("reported_model")
+        not in {None, row["actor_id"], pt.ROUTES[row["actor_id"]].canonical}
+        or wire.get("reported_provider")
+        not in {None, pt.ROUTES[row["actor_id"]].provider}
+        or wire.get("reported_error_type") not in {None, "timeout"}
+    ):
+        return None
+    if not (legacy or fresh):
+        return None
+    return {
+        "body_sha256": wire["body_sha256"],
+        "payload_sha256": row["payload_sha256"],
+        "generation_id": row["generation_id"],
+        "route_tag": row["route_tag"],
+        "error_utc": at,
+        "provider_deadline": max(
+            at + wire.get("retry_after_seconds", 0), wire.get("rate_limit_reset_utc", 0)
+        ),
+        "historical_954": legacy,
+    }
+
+
+def _exact_pair(key, generation_id):
+    """Read both fixed endpoints. Keep only scalar metadata and content availability."""
+    from . import paid_transport as pt
+
+    proof = {}
+    try:
+        with httpx.Client(
+            timeout=14, follow_redirects=False, trust_env=False
+        ) as client:
+            for endpoint in ("generation", "generation/content"):
+                with client.stream(
+                    "GET",
+                    pt.BASE + "/" + endpoint,
+                    headers={"Authorization": "Bearer " + key},
+                    params={"id": generation_id},
+                ) as r:
+                    status = r.status_code
+                    if endpoint == "generation/content":
+                        proof["content_http"] = status
+                        # HTTP 200 alone stops replacement. The body may contain private text.
+                        continue
+                    proof["generation_http"] = status
+                    if status == 200:
+                        record = bytearray()
+                        for chunk in r.iter_bytes():
+                            record.extend(chunk)
+                            if len(record) > 250000:
+                                raise pt.PaidError(
+                                    "Exact generation metadata exceeded allowance"
+                                )
+                        source = json.loads(record)["data"]
+                        if source.get("id") != generation_id:
+                            raise pt.PaidError(
+                                "Exact timeout metadata did not match generation"
+                            )
+                        proof["metadata"] = {
+                            k: source[k]
+                            for k in (
+                                "native_tokens_prompt",
+                                "native_tokens_completion",
+                                "total_cost",
+                                "cancelled",
+                            )
+                            if type(source.get(k)) in (int, float, bool)
+                        }
+                        for f, known in (
+                            (
+                                "model",
+                                {
+                                    name
+                                    for item in pt.ROUTES.items()
+                                    for name in (item[0], item[1].canonical)
+                                },
+                            ),
+                            ("provider_name", {r.provider for r in pt.ROUTES.values()}),
+                            (
+                                "finish_reason",
+                                {
+                                    "error",
+                                    "stop",
+                                    "tool_calls",
+                                    "length",
+                                    "cancelled",
+                                    "timeout",
+                                    "content_filter",
+                                },
+                            ),
+                        ):
+                            if source.get(f) is not None:
+                                proof["metadata"][f] = (
+                                    source[f] if source[f] in known else "other"
+                                )
+                    elif status != 404:
+                        break
+    except (httpx.HTTPError, TypeError, KeyError, ValueError):
+        raise pt.PaidError("Timeout generation lookup unavailable") from None
+    return proof
+
+
+def isolated(con, row):
+    """Verify durable non-delivery evidence independently of subsequent physical replacements."""
+    from . import paid_transport as pt
+
+    info = incident(con, row)
+    if not info or row["status"] != STATUS:
+        return False
+    latest = con.execute(
+        "SELECT details_json FROM paid_audits WHERE event=? AND request_id=?",
+        (STATUS, row["id"]),
+    ).fetchall()
+    probes = con.execute(
+        "SELECT details_json,created_utc FROM paid_audits WHERE event=? AND request_id=? ORDER BY id DESC LIMIT 2",
+        (SNAPSHOT, row["id"]),
+    ).fetchall()
+    if len(latest) != 1 or len(probes) != 2 or probes[0][1] - probes[1][1] < 60:
+        return False
+    seal = json.loads(latest[0][0])
+    checks = [json.loads(r[0]) for r in probes]
+    return (
+        all(
+            c.get("generation_http") == c.get("content_http") == 404
+            and c.get("generation_id") == info["generation_id"]
+            and c.get("dispatch_sha256") == seal.get("dispatch_sha256")
+            for c in checks
+        )
+        and all(seal.get(k) == v for k, v in info.items())
+        and row["reserved_pico"]
+        >= pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"])
+        and seal.get("full_context_reserve_pico") == row["reserved_pico"]
+        and seal.get("receipted_cost_pico") is None
+    )
+
+
+def can_retry(con, row, chain=None):
+    """Only the first physical attempt of this witnessed failure can have one replacement."""
+    from . import paid_transport as pt
+
+    if not row or row["ordinal"] <= 0 or not isolated(con, row):
+        return False
+    if chain is None:
+        chain = pt._decision_rows(
+            con, tuple(row[k] for k in pt.SCOPE_FIELDS), row["ordinal"]
+        )
+    return len(chain) == 1 and chain[0]["id"] == row["id"]
+
+
+def deadline(con, row):
+    from . import paid_transport as pt
+
+    source = incident(con, row)
+    if not source:
+        raise pt.PaidError("Unregistered undelivered timeout")
+    return max(
+        pt._deadline(con), source["error_utc"] + 900, source["provider_deadline"]
+    )
+
+
+def _existing_record(con, row, info, exact):
+    from . import paid_transport as pt
+
+    pt._audit(con, row["id"], "undelivered_504_exact_record", {**info, **exact})
+    meta = exact.get("metadata", {})
+    route = pt.ROUTES[row["actor_id"]]
+    charge = None
+    if (
+        meta.get("provider_name") == route.provider
+        and meta.get("model") in {row["actor_id"], route.canonical}
+        and meta.get("total_cost") is not None
+    ):
+        charge = pt._money(meta["total_cost"])
+    con.execute(
+        "UPDATE paid_requests SET status='audit_hold',cost_pico=? WHERE id=?",
+        (charge, row["id"]),
+    )
+
+
+def revalidate_before_send(con, key, row):
+    """Late publication supersedes provisional 404s; never resend an available generation."""
+    from . import paid_transport as pt
+
+    info = incident(con, row)
+    exact = _exact_pair(key, row["generation_id"])
+    if exact.get("generation_http") == 200 or exact.get("content_http") == 200:
+        _existing_record(con, row, info, exact)
+        con.commit()
+        raise pt.PaidError(
+            "Original timeout generation became available; replacement held"
+        )
+    if (exact.get("generation_http"), exact.get("content_http")) != (404, 404):
+        pt._audit(con, row["id"], "undelivered_504_unavailable", exact)
+        con.commit()
+        raise pt.PaidError("Cannot verify absence of the original timeout result")
+    pt._audit(con, row["id"], "undelivered_504_pre_dispatch", {**info, **exact})
+
+
+def _observe(db_path, key):
+    from . import paid_transport as pt
+
+    with pt._exclusive(db_path), pt._conn(db_path) as con:
+        con.execute("BEGIN IMMEDIATE")
+        baseline = json.loads(
+            con.execute(
+                "SELECT value FROM paid_metadata WHERE key='baseline'"
+            ).fetchone()[0]
+        )
+        if baseline["binding"] != pt._binding(key):
+            raise pt.PaidError("Wrong bound study key")
+        rows = con.execute("""SELECT * FROM paid_requests WHERE status NOT IN
+            ('settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id LIMIT 2""").fetchall()
+        if not rows:
+            return {"status": "no_blocking_request"}
+        info = incident(con, rows[0]) if len(rows) == 1 else None
+        if not info:
+            return {"status": "ineligible_blocking_request"}
+        row = rows[0]
+        rid = row["id"]
+        full = max(
+            row["reserved_pico"],
+            pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"]),
+        )
+        con.execute(
+            "UPDATE paid_requests SET reserved_pico=? WHERE id=? AND reserved_pico<?",
+            (full, rid, full),
+        )
+        # Previously observed positive evidence can never be erased by later 404s.
+        if con.execute(
+            "SELECT 1 FROM paid_audits WHERE event='undelivered_504_exact_record' AND request_id=?",
+            (rid,),
+        ).fetchone():
+            return {"status": "exact_record_requires_review", "request_id": rid}
+        read_deadline = max(pt._deadline(con), info["provider_deadline"])
+        if time.time() < read_deadline:
+            return {
+                "status": "awaiting_provider_deadline",
+                "not_before_utc": read_deadline,
+                "request_id": rid,
+            }
+        prior = con.execute(
+            "SELECT details_json,created_utc FROM paid_audits WHERE event=? AND request_id=? ORDER BY id DESC LIMIT 1",
+            (SNAPSHOT, rid),
+        ).fetchone()
+        if prior and time.time() < prior[1] + 60:
+            return {
+                "status": "awaiting_second_snapshot",
+                "after_seconds": prior[1] + 60 - time.time(),
+                "request_id": rid,
+            }
+        exact = _exact_pair(key, info["generation_id"])
+        if exact.get("generation_http") == 200 or exact.get("content_http") == 200:
+            _existing_record(con, row, info, exact)
+            return {"status": "exact_record_requires_review", "request_id": rid}
+        if (exact.get("generation_http"), exact.get("content_http")) != (404, 404):
+            pt._audit(con, rid, "undelivered_504_unavailable", exact)
+            return {"status": "generation_unavailable", "request_id": rid}
+        dispatch = hashlib.sha256()
+        for v in con.execute(
+            "SELECT id,payload_sha256,endpoint,status,cost_pico FROM paid_requests ORDER BY id"
+        ):
+            dispatch.update((pt._json(list(v)) + "\n").encode())
+        sig = dispatch.hexdigest()
+        pt._audit(
+            con,
+            rid,
+            SNAPSHOT,
+            {**exact, "generation_id": info["generation_id"], "dispatch_sha256": sig},
+        )
+        if not prior or json.loads(prior[0])["dispatch_sha256"] != sig:
+            return {
+                "status": "awaiting_second_snapshot",
+                "after_seconds": 60,
+                "request_id": rid,
+            }
+        key_status = pt.read_key_status(key)
+        credit = pt.read_credit_status(key)
+        if (
+            not credit.get("available")
+            or credit.get("remaining") is None
+            or (
+                (
+                    baseline["key_remaining"] is not None
+                    or key_status.get("limit") is not None
+                )
+                and key_status.get("limit_remaining") is None
+            )
+        ):
+            return {"status": "capacity_unverified", "request_id": rid}
+        funds = [pt._money(max(0, credit["remaining"]))]
+        if key_status.get("limit_remaining") is not None:
+            funds.append(pt._money(max(0, key_status["limit_remaining"])))
+        full = max(
+            row["reserved_pico"],
+            pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"]),
+        )
+        con.execute("UPDATE paid_requests SET reserved_pico=? WHERE id=?", (full, rid))
+        known, held = con.execute(
+            """SELECT coalesce(sum(cost_pico),0),coalesce(sum(CASE WHEN status IN
+            ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
+            (rid,),
+        ).fetchone()
+        limit = known + min(funds)
+        con.execute(
+            """INSERT INTO paid_metadata(key,value) VALUES ('429_dispatch_limit_pico',?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+            (str(limit),),
+        )
+        if known + held + full > min(pt.HARD, pt.ORDINARY, limit):
+            return {"status": "insufficient_headroom", "request_id": rid}
+        con.execute("UPDATE paid_requests SET status=? WHERE id=?", (STATUS, rid))
+        pt._audit(
+            con,
+            rid,
+            STATUS,
+            {
+                **info,
+                "first_attempt_infrastructure_failure": row["ordinal"] > 0,
+                "full_context_reserve_pico": full,
+                "receipted_cost_pico": None,
+                "dispatch_sha256": sig,
+                "known_spend_pico": known,
+                "account_headroom_pico": min(funds),
+                "usable_delivery": False,
+            },
+        )
+        if row["ordinal"] < 0:
+            pt._audit(
+                con,
+                rid,
+                HOLD,
+                {
+                    "reason": "Undelivered provider timeout on a physical replacement",
+                    "logical_ordinal": pt.logical_ordinal(row["ordinal"]),
+                },
+            )
+        return {"status": STATUS, "request_id": rid, "reserve_usd": full / pt.SCALE}
+
+
+def reconcile_pending(db_path, *, api_key=None, wait=True):
+    """An authenticated observation-only operation. No inference and no automatic send."""
+    from . import paid_transport as pt
+
+    key = pt._key(api_key)
+    result = _observe(db_path, key)
+    while wait and result["status"] == "awaiting_provider_deadline":
+        while time.time() < result["not_before_utc"]:
+            time.sleep(min(30, max(0, result["not_before_utc"] - time.time())))
+        result = _observe(db_path, key)
+    if wait and result["status"] == "awaiting_second_snapshot":
+        time.sleep(max(0, min(60, result["after_seconds"])) + 0.05)
+        result = _observe(db_path, key)
+    return result

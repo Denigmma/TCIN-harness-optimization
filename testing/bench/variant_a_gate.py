@@ -118,7 +118,12 @@ def _retry_source(db, scope, rows, ordinal, receipt, event, audit_id):
     ).fetchone()
     if (
         billing.logical_ordinal(source["ordinal"]) != ordinal
-        or not billing._retryable(db, source)
+        or not (
+            billing.isolated_undelivered_504(db, source)
+            if source["status"] == "quarantined_undelivered_504"
+            and source["ordinal"] > 0
+            else billing._retryable(db, source)
+        )
         or any(effective[i]["status"] != "settled" for i in range(1, ordinal))
         or source["payload_sha256"] != event["payload_sha256"]
         or source["endpoint"] != event["endpoint"]
@@ -150,14 +155,21 @@ def _closed_blocker(db, request_id, gate_id):
     """Confirm this request was reserved, open at denial, and closed afterwards."""
     events = db.execute(
         """SELECT event,id FROM paid_audits WHERE request_id=?
-           AND event IN ('reserve','settled','rejected','quarantined_429') ORDER BY id""",
+           AND event IN ('reserve','settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id""",
         (request_id,),
     ).fetchall()
+    if len(events) >= 2 and events[1]["event"] == "quarantined_undelivered_504":
+        row = db.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        if not row or not billing.isolated_undelivered_504(db, row):
+            return False
     return (
         len(events) >= 2
         and events[0]["event"] == "reserve"
         and events[0]["id"] < gate_id < events[1]["id"]
-        and events[1]["event"] in {"settled", "rejected", "quarantined_429"}
+        and events[1]["event"]
+        in {"settled", "rejected", "quarantined_429", "quarantined_undelivered_504"}
     )
 
 
@@ -214,7 +226,13 @@ def no_send_proof(study, scope, receipt, rows):
                 )
             ]
             if len(states) != len(blockers) or any(
-                state not in {"settled", "rejected", "quarantined_429"}
+                state
+                not in {
+                    "settled",
+                    "rejected",
+                    "quarantined_429",
+                    "quarantined_undelivered_504",
+                }
                 for state in states
             ):
                 return None

@@ -122,6 +122,7 @@ def preflight(study, design):
     validate_registry(design)
     tests = [
         "tests/test_paid_transport.py",
+        "tests/test_paid_undelivered.py",
         "tests/test_paid_transport_overlap.py",
         "tests/test_harness_codex.py",
         "tests/test_bench_resume.py",
@@ -131,6 +132,7 @@ def preflight(study, design):
         "tests/test_remote_advisor_supervisor.py",
         "tests/test_variant_a_retry_gate.py",
         "tests/test_variant_a_physical_retry.py",
+        "tests/test_variant_a_undelivered_retry.py",
     ]
     clean = {
         k: v
@@ -230,7 +232,7 @@ def consented_cells(design):
     )
 
 
-def wait_for_provider(study):
+def wait_for_provider(study, *, isolate_504=False):
     """Observe the service-wide retry deadline before submitting another scenario."""
     data = totals(study / "billing.sqlite3")
     if data["blocking_uncertain"]:
@@ -241,6 +243,10 @@ def wait_for_provider(study):
 
         db = study / "billing.sqlite3"
         reconcile_pending_429(db, wait=True)
+        if isolate_504 and totals(db)["blocking_uncertain"]:
+            from tcin_harness.paid_transport import reconcile_pending_undelivered_504
+
+            reconcile_pending_undelivered_504(db, wait=True)
         if totals(db)["blocking_uncertain"]:
             reconcile_received(db)
         data = totals(db)
@@ -387,6 +393,7 @@ def run_block(
     *,
     gpu_waves=False,
     wait_for_supervisor=False,
+    retry_undelivered_504=False,
 ):
     """Keep limited independent episodes active and stop dispatch on infrastructure errors."""
     from testing.bench.variant_a_store import index_episode
@@ -404,6 +411,7 @@ def run_block(
                 outcomes,
                 design["config"]["seed"],
                 retry_rejected_429=retry_429,
+                retry_undelivered_504=retry_undelivered_504,
                 wave_design=design,
                 wait_for_supervisor=wait_for_supervisor,
             )
@@ -418,8 +426,16 @@ def run_block(
             index_episode,
             announce,
             wait_for_supervisor=wait_for_supervisor,
-            billing_delay=(lambda job, receipt: pending_rate_limit(study, job, receipt))
-            if retry_429
+            billing_delay=(
+                lambda job, receipt: pending_rate_limit(
+                    study,
+                    job,
+                    receipt,
+                    allow_429=retry_429,
+                    allow_504=retry_undelivered_504,
+                )
+            )
+            if retry_429 or retry_undelivered_504
             else None,
         )
     pending = iter(ordered_jobs(design, block))
@@ -440,6 +456,9 @@ def run_block(
                     outcomes,
                     design["config"]["seed"],
                     retry_rejected_429=retry_429,
+                    **(
+                        {"retry_undelivered_504": True} if retry_undelivered_504 else {}
+                    ),
                 )
                 active[handle] = job
             if not active:
@@ -568,6 +587,7 @@ def register_runtime(study, current, repair=None):
     }
     allowed = {
         "src/tcin_harness/paid_transport.py",
+        "src/tcin_harness/paid_undelivered.py",
         "variant_a_runner",
         "variant_a_study",
         "testing/bench/variant_a_gate.py",
@@ -631,6 +651,7 @@ def managed_block(
     *,
     gpu_waves=False,
     wait_for_supervisor=False,
+    retry_undelivered_504=False,
 ):
     """Resume audited rate-limit or delayed billing holds only when the ledger advances."""
     last_progress = None
@@ -641,6 +662,7 @@ def managed_block(
             block,
             workers,
             retry_429,
+            **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
             **(
                 {"gpu_waves": True, "wait_for_supervisor": wait_for_supervisor}
                 if gpu_waves
@@ -649,14 +671,16 @@ def managed_block(
         )
         if (
             not halted
-            or not retry_429
+            or not (retry_429 or retry_undelivered_504)
             or any(
                 h[-1] not in {"PaidError", "AwaitingOtherBilling", "ProviderCooldown"}
                 for h in halted
             )
         ):
             return done, halted
-        finance = wait_for_provider(study)
+        finance = wait_for_provider(
+            study, **({"isolate_504": True} if retry_undelivered_504 else {})
+        )
         with sqlite3.connect(
             f"file:{study / 'billing.sqlite3'}?mode=ro", uri=True
         ) as conn:
@@ -676,7 +700,15 @@ def managed_block(
 
 
 def run_blocks(
-    study, design, workers, retry_429=False, wait=False, repair=None, *, gpu_waves=False
+    study,
+    design,
+    workers,
+    retry_429=False,
+    wait=False,
+    repair=None,
+    *,
+    gpu_waves=False,
+    retry_undelivered_504=False,
 ):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
@@ -700,7 +732,9 @@ def run_blocks(
         ):
             snapshot(study, f"block-{block:02}")
             continue
-        finance = wait_for_provider(study)
+        finance = wait_for_provider(
+            study, **({"isolate_504": True} if retry_undelivered_504 else {})
+        )
         projected = (
             forecast(block_costs(study, design, block - 1)) if block > 1 else None
         )
@@ -739,6 +773,7 @@ def run_blocks(
             block,
             workers,
             retry_429,
+            **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
             **({"gpu_waves": True, "wait_for_supervisor": wait} if gpu_waves else {}),
         )
         integrity = check(study, design)
@@ -795,12 +830,19 @@ def main():
         help="Retry only an audited, eligible rate-limited ordinal.",
     )
     p.add_argument(
+        "--retry-undelivered-504",
+        action="store_true",
+        help="Permit one funded replacement of an independently isolated, undelivered provider timeout.",
+    )
+    p.add_argument(
         "--gpu-waves",
         action="store_true",
         help="Park eligible ordinary episodes for authenticated GPU waves.",
     )
     p.add_argument("--workers", type=int, choices=range(1, 33), default=12)
     args = p.parse_args()
+    if args.retry_undelivered_504 and args.stage != "run":
+        p.error("--retry-undelivered-504 is restricted to ordinary execution")
     if args.gpu_waves and args.stage != "run":
         p.error("--gpu-waves is restricted to ordinary execution")
     study = args.study.resolve()
@@ -866,6 +908,7 @@ def main():
                     args.wait_for_gpu,
                     args.register_transport_repair,
                     gpu_waves=args.gpu_waves,
+                    retry_undelivered_504=args.retry_undelivered_504,
                 )
             except BaseException:
                 snapshot(study, f"interrupted-{time.time_ns()}")

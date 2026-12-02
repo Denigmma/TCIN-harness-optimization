@@ -13,6 +13,7 @@ from statistics import median
 
 from tcin_harness.paid_transport import attempt_number, logical_ordinal
 from testing.bench import journal
+from testing.bench import variant_a_timeout_report as timeouts
 from testing.bench import variant_a_wave_report as waves
 from testing.bench.variant_a_design import FROZEN
 
@@ -191,12 +192,17 @@ def billing(study):
             dict(r)
             for r in db.execute("""SELECT r.id AS billing_id,r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
                 r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
-                first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold
+                first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold,
+                coalesce(first.first_infra,0) AS first_attempt_infrastructure_failure, coalesce(first.timeout_retry,0) AS timeout_retry,
+                coalesce(first.timeout_hold,0) AS timeout_hold
                 FROM paid_requests AS r LEFT JOIN (
                   SELECT request_id,min(CASE WHEN event IN ('received','unknown','rejected','audit_hold','settled')
                      THEN created_utc END) AS first_observation_utc,
                      sum(CASE WHEN event='replay' THEN 1 ELSE 0 END) AS replay_events,
-                     max(CASE WHEN event='bounded_429_hold' THEN 1 ELSE 0 END) AS bounded_hold
+                     max(CASE WHEN event='bounded_429_hold' THEN 1 ELSE 0 END) AS bounded_hold,
+                     max(CASE WHEN event='quarantined_undelivered_504' AND json_extract(details_json,'$.first_attempt_infrastructure_failure')=1 THEN 1 ELSE 0 END) AS first_infra,
+                     max(CASE WHEN event='retry_undelivered_504' THEN 1 ELSE 0 END) AS timeout_retry,
+                     max(CASE WHEN event='bounded_504_hold' THEN 1 ELSE 0 END) AS timeout_hold
                   FROM paid_audits WHERE request_id IS NOT NULL GROUP BY request_id
                 ) AS first ON first.request_id=r.id""")
         ], True
@@ -289,6 +295,15 @@ def costs(rows):
         ),
         "decisions_held_after_four_rate_limits": sum(
             r.get("bounded_hold", 0) for r in rows
+        ),
+        "first_attempt_undelivered_504": sum(
+            r.get("first_attempt_infrastructure_failure", 0) for r in rows
+        ),
+        "undelivered_504_replacement_reservations": sum(
+            r.get("timeout_retry", 0) for r in rows
+        ),
+        "holds_after_undelivered_timeout_on_replacement": sum(
+            r.get("timeout_hold", 0) for r in rows
         ),
         "retry_send_reservations": sum(r.get("ordinal", 0) < 0 for r in rows),
         "cached_response_replays": sum(r.get("replay_events", 0) for r in rows),
@@ -575,6 +590,11 @@ def build(study, design=None, *, as_of=None):
                 "id": ident,
                 "status": r["status"],
                 "turns": current_turns,
+                "completed_grades": [
+                    t.get("grade", {}).get("success")
+                    for t in r["turns"]
+                    if t.get("status") == "completed"
+                ],
                 "wave": waves.project(r),
                 "archived_failure_turns": failed,
                 "missing_archives": missing_archives,
@@ -621,6 +641,7 @@ def build(study, design=None, *, as_of=None):
     included = [c for b in design["blocks"][:prefix] for c in b]
     full = set(included)
     raw, have_ledger = billing(study)
+    timed_out = timeouts.affected_turns(raw)
     state_origins = waves.origins(study, cache)
 
     def resources(rows):
@@ -703,6 +724,14 @@ def build(study, design=None, *, as_of=None):
                 "condition": arm,
                 "control": "silence",
                 "primary": primary,
+                "timeout_sensitivity": timeouts.sensitivity(
+                    included,
+                    ((actor, harness, "silence"), cell),
+                    verdicts,
+                    cache,
+                    timed_out,
+                    ledger_present=have_ledger,
+                ),
                 **scores,
             }
         )
@@ -725,6 +754,9 @@ def build(study, design=None, *, as_of=None):
         "cells": candidates,
         "qualification": results,
         "ledger_present": have_ledger,
+        "ordinary_episodes_with_undelivered_504": len(timed_out)
+        if have_ledger
+        else None,
         "prefix_observed": resources([r for r in cache.values() if r["id"] in full]),
         "ordinary_observed": resources(list(cache.values())),
         "study_billing": costs(raw),
@@ -794,6 +826,13 @@ def render(result):
                 f"| {r['actor']} | {r['harness']} | {label} | {r['paired']} | {r['control_passed']} / {r['treatment_passed']} | "
                 f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} {interval} |"
             )
+    lines.extend(
+        timeouts.markdown(
+            result["contrasts"],
+            result["ordinary_episodes_with_undelivered_504"],
+            result["ledger_present"],
+        )
+    )
     if result["ledger_present"]:
         lines.extend(
             [

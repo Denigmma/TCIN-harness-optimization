@@ -249,7 +249,40 @@ def _reconciled_decision(study, receipt, row):
         )
 
 
-def pending_rate_limit(study, job, receipt):
+def _replacement_policy(row, *, allow_429, allow_504):
+    """Choose one explicit financial mechanism for the exact latest physical source."""
+    if allow_504 and row["status"] == "quarantined_undelivered_504":
+        return "retry_undelivered_504"
+    if allow_429 and row["status"] in {"rejected", "quarantined_429"}:
+        return "retry_rejected_429"
+    return None
+
+
+def _clean_504_boundary(receipt, rows, harness):
+    """Resume this undelivered actor decision only when no tool needs re-execution."""
+    if len(rows) != 1 or billing.logical_ordinal(rows[0]["ordinal"]) != 1:
+        return False
+    failures = receipt.get("turns", [])
+    if not failures:
+        return False
+    current = failures[-1]
+    if (
+        current.get("status") != "infrastructure_error"
+        or current.get("metrics", {}).get("model_calls") != 0
+        or current.get("metrics", {}).get("tool_calls") != 0
+        or any(e.get("event") == "tool" for e in current.get("trace", []))
+    ):
+        return False
+    # Codex reconstructs closed turns inside a fresh app-server. A past tool
+    # call needs a sealed observation reader before it can enter this policy.
+    return harness != "codex-cli" or all(
+        t.get("metrics", {}).get("tool_calls") == 0
+        and not any(e.get("event") == "tool" for e in t.get("trace", []))
+        for t in failures[:-1]
+    )
+
+
+def pending_rate_limit(study, job, receipt, *, allow_429=True, allow_504=False):
     """Return the latest eligible source and its deadline without mutating any receipt."""
     if (
         not receipt
@@ -267,7 +300,13 @@ def pending_rate_limit(study, job, receipt):
         not rows
         or failed.get("metrics", {}).get("model_calls") != len(rows) - 1
         or any(row["status"] != "settled" for row in rows[:-1])
-        or rows[-1]["status"] not in {"rejected", "quarantined_429"}
+    ):
+        return None
+    policy = _replacement_policy(rows[-1], allow_429=allow_429, allow_504=allow_504)
+    if (
+        not policy
+        or policy == "retry_undelivered_504"
+        and not _clean_504_boundary(receipt, rows, harness)
     ):
         return None
     source = rows[-1]["id"]
@@ -300,7 +339,15 @@ def pending_rate_limit(study, job, receipt):
         proof = no_send_proof(study, scope, receipt, rows)
         if not proof or proof.get("retry_source_request_id") != source:
             return None
-    deadline = billing.retry_not_before_utc(Path(study) / "billing.sqlite3", source)
+    db = Path(study) / "billing.sqlite3"
+    if policy == "retry_undelivered_504":
+        deadline = billing.retry_undelivered_504_not_before_utc(db, source)
+        return (
+            (source, deadline, "undelivered_504_deferred")
+            if deadline is not None
+            else None
+        )
+    deadline = billing.retry_not_before_utc(db, source)
     return (source, deadline) if deadline is not None else None
 
 
@@ -315,6 +362,7 @@ def _prepare_recovery(
     folder,
     *,
     retry_rejected_429,
+    retry_undelivered_504=False,
 ):
     """Archive an eligible interruption, leaving all other receipts and reservations intact."""
     if receipt is None or receipt["status"] != "infrastructure_error":
@@ -347,10 +395,19 @@ def _prepare_recovery(
     last = rows[-1] if rows else None
     retry_turn = None
     reconciled = False
+    policy = (
+        _replacement_policy(
+            last,
+            allow_429=retry_rejected_429,
+            allow_504=phase == "ordinary" and retry_undelivered_504,
+        )
+        if last
+        else None
+    )
     if proof:
         # A proven earlier refusal can have its next physical attempt denied before send.
         if proof.get("retry_source_request_id") is not None:
-            if not retry_rejected_429:
+            if not policy:
                 return receipt, None
             retry_turn = turn
     elif problem == "AwaitingOtherBilling":
@@ -367,11 +424,14 @@ def _prepare_recovery(
         if not reconciled:
             return receipt, None
     else:
-        if not retry_rejected_429:
+        if not policy:
             return receipt, None
         # For a third or fourth physical send the receipt must identify the
         # rejection of the latest attempt, immediately after its settled prefix.
-        if billing.attempt_number(last["ordinal"]) >= 2 and (
+        if (
+            policy == "retry_undelivered_504"
+            or billing.attempt_number(last["ordinal"]) >= 2
+        ) and (
             not receipt["turns"]
             or receipt.get("recovery")
             and receipt["recovery"][-1].get("last_request_id") == last["id"]
@@ -379,9 +439,19 @@ def _prepare_recovery(
             != len(rows) - 1
         ):
             return receipt, None
-        if not billing.retryable_429(Path(study) / "billing.sqlite3", last["id"]):
-            return receipt, None
         retry_turn = turn
+    if retry_turn:
+        if policy == "retry_undelivered_504" and not _clean_504_boundary(
+            receipt, rows, harness
+        ):
+            return receipt, None
+        eligible = (
+            billing.retryable_undelivered_504
+            if policy == "retry_undelivered_504"
+            else billing.retryable_429
+        )
+        if not eligible(Path(study) / "billing.sqlite3", last["id"]):
+            return receipt, None
     digest = journal.digest(receipt)
     archive_dir = folder / "attempts" / ident
     journal.durable_directory(archive_dir)
@@ -411,6 +481,8 @@ def _prepare_recovery(
         else None,
         "payload_sha256": last["payload_sha256"] if last else None,
     }
+    if retry_turn:
+        event["retry_policy"] = policy
     if proof:
         event["no_send"] = proof
     if reconciled:
@@ -477,6 +549,12 @@ def options_factory(
 
         def make(turn):
             nonlocal active
+            retry_options = {}
+            if turn == retry_turn:
+                policy = recovery[-1].get("retry_policy", "retry_rejected_429")
+                if policy not in {"retry_rejected_429", "retry_undelivered_504"}:
+                    raise ValueError("Unregistered recovery policy for a paid decision")
+                retry_options[policy] = True
             active = PaidClient(
                 Path(study) / "billing.sqlite3",
                 actor_id=model,
@@ -486,7 +564,7 @@ def options_factory(
                 harness_id=harness,
                 condition=condition,
                 max_output_tokens=limit,
-                **({"retry_rejected_429": True} if turn == retry_turn else {}),
+                **retry_options,
             )
             if (
                 recovery
@@ -644,6 +722,7 @@ def run_job(
     seed,
     *,
     retry_rejected_429=False,
+    retry_undelivered_504=False,
     wave_design=None,
     wait_for_supervisor=False,
 ):
@@ -654,8 +733,14 @@ def run_job(
     file = folder / "receipts" / (ident + ".json")
     with journal.run_lock(folder / "locks" / ident):
         previous = journal.read_json(file) if file.exists() else None
-        if wave_design is not None and retry_rejected_429:
-            retry = pending_rate_limit(study, job, previous)
+        if wave_design is not None and (retry_rejected_429 or retry_undelivered_504):
+            retry = pending_rate_limit(
+                study,
+                job,
+                previous,
+                allow_429=retry_rejected_429,
+                allow_504=retry_undelivered_504,
+            )
             if retry is not None and retry[1] > time.time():
                 return previous
         wave = clock = None
@@ -694,6 +779,7 @@ def run_job(
             previous,
             folder,
             retry_rejected_429=retry_rejected_429,
+            retry_undelivered_504=retry_undelivered_504,
         )
         if previous and previous["status"] not in ("ready", "in_flight"):
             return previous

@@ -547,10 +547,12 @@ def schedule(
                                 released_sources.get(job) != retry[0]
                                 or retry[1] > time.time()
                             ):
-                                rate_limited[job] = retry
+                                rate_limited[job] = retry[:2]
                                 announce(
                                     study,
-                                    "rate_limit_deferred",
+                                    retry[2]
+                                    if len(retry) > 2
+                                    else "rate_limit_deferred",
                                     cell=job,
                                     source_request_id=retry[0],
                                     not_before_utc=retry[1],

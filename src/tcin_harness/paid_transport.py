@@ -20,6 +20,8 @@ from pathlib import Path
 import httpx
 from dotenv import dotenv_values
 
+from . import paid_undelivered as undelivered
+
 BASE = "https://openrouter.ai/api/v1"
 KEY_URL = BASE + "/key"
 
@@ -184,10 +186,16 @@ def effective_rows(rows):
             or previous is not None
             and (
                 attempt != attempt_number(previous["ordinal"]) + 1
-                or previous["status"] not in {"quarantined_429", "rejected"}
+                or previous["status"]
+                not in {"quarantined_429", "rejected", undelivered.STATUS}
+                or previous["status"] == undelivered.STATUS
+                and (
+                    attempt != 2 or previous.get("error_code") != "unexpected_http_200"
+                )
                 or previous["status"] == "rejected"
                 and previous.get("cost_pico") not in (0, None)
-                or previous.get("error_code")
+                or previous["status"] != undelivered.STATUS
+                and previous.get("error_code")
                 not in {None, "http_429", "unexpected_http_429"}
                 or any(
                     row.get(k) != previous.get(k)
@@ -479,7 +487,10 @@ def totals(db_path):
         "incurred_usd": sum(costs.values()) / SCALE,
         "reserved_usd": reserved / SCALE,
         "uncertain": uncertain,
-        "blocking_uncertain": uncertain - counts.get("quarantined_429", 0),
+        "blocking_uncertain": uncertain
+        - counts.get("quarantined_429", 0)
+        - counts.get(undelivered.STATUS, 0),
+        undelivered.STATUS: counts.get(undelivered.STATUS, 0),
         "decisions_held_after_four_rate_limits": exhausted,
         "quarantined_429": counts.get("quarantined_429", 0),
         "not_before_utc": float(pause[0]) if pause else 0,
@@ -702,7 +713,58 @@ def _wire_evidence(headers, raw, body, status):
             }
         ):
             info["limit_source"] = meta["limit_source"]
-    if status == 429:
+    if status == 200 and isinstance(error, dict) and error.get("code") == 504:
+        ids = {
+            x
+            for x in (
+                headers.get("x-openrouter-generation-id"),
+                headers.get("x-generation-id"),
+                body.get("generation_id"),
+                body.get("id"),
+            )
+            if isinstance(x, str) and x
+        }
+        metadata = (
+            error.get("metadata") if isinstance(error.get("metadata"), dict) else {}
+        )
+        for label, value, allowed in (
+            (
+                "reported_model",
+                body.get("model"),
+                {name for ident, r in ROUTES.items() for name in (ident, r.canonical)},
+            ),
+            (
+                "reported_provider",
+                body.get("provider"),
+                {r.provider for r in ROUTES.values()},
+            ),
+            ("reported_error_type", metadata.get("error_type"), {"timeout"}),
+        ):
+            if value is not None:
+                info[label] = (
+                    value if isinstance(value, str) and value in allowed else "other"
+                )
+        info.update(
+            timeout_receipt_version=1,
+            usable_actor_output=bool(
+                any(
+                    body.get(k)
+                    for k in (
+                        "choices",
+                        "output",
+                        "output_text",
+                        "content",
+                        "tool_calls",
+                        "message",
+                        "reasoning",
+                        "reasoning_content",
+                    )
+                )
+            ),
+            usage_present=body.get("usage") is not None,
+            conflicting_generation_ids=len(ids) != 1,
+        )
+    if status == 429 or info.get("timeout_receipt_version") == 1:
         # Some gateways reflect upstream timing guidance inside error.metadata.headers.
         # Keep only timing hints; arbitrary metadata and header values must stay private.
         upstream_headers = (
@@ -790,7 +852,7 @@ def _http_post(key, api, payload):
 def _early_no_send(con):
     """Only raise the local no-send signal early for verified header-free upstream throttling."""
     rows = con.execute("""SELECT id,status,error_code,generation_id,actor_id,cost_pico FROM paid_requests
-        WHERE status NOT IN ('settled','rejected','quarantined_429') ORDER BY id LIMIT 2""").fetchall()
+        WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id LIMIT 2""").fetchall()
     if len(rows) != 1:
         return False
     row = rows[0]
@@ -877,7 +939,9 @@ class PaidClient:
         max_output_tokens=MAX_COMPLETION,
         api_key=None,
         retry_rejected_429=False,
+        retry_undelivered_504=False,
     ):
+        self.retry_undelivered_504 = retry_undelivered_504 is True
         self.retry_rejected_429 = retry_rejected_429 is True
         if (
             actor_id not in ROUTES
@@ -960,24 +1024,34 @@ class PaidClient:
                 if row["status"] == "settled":
                     _audit(con, row["id"], "replay", {})
                     return row["id"], json.loads(row["response_json"])
-                if not self.retry_rejected_429 or not _retryable(con, row, chain):
+                if not (
+                    (self.retry_rejected_429 and _retryable(con, row, chain))
+                    or (
+                        self.retry_undelivered_504
+                        and undelivered.can_retry(con, row, chain)
+                    )
+                ):
                     raise PaidError(
                         "Previously issued ordinal is terminal or unresolved"
                     )
                 physical = physical_ordinal(ordinal, len(chain) + 1)
-            deadline = _deadline(con, row if chain else None)
+            deadline = (
+                undelivered.deadline(con, row)
+                if row and row["status"] == undelivered.STATUS
+                else _deadline(con, row if chain else None)
+            )
             if time.time() < deadline and not _early_no_send(con):
                 raise ProviderCooldown(deadline)
-            n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429') THEN 1 ELSE 0 END),
-                         coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
+            n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504') THEN 1 ELSE 0 END),
+                         coalesce(sum(CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
                          coalesce(sum(CASE WHEN phase='qualification' THEN
-                            (CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END) ELSE 0 END),0)
+                            (CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE coalesce(cost_pico,0) END) ELSE 0 END),0)
                          FROM paid_requests""").fetchone()
             if n[0]:
                 blockers = [
                     r[0]
                     for r in con.execute("""SELECT id FROM paid_requests WHERE
-                    status NOT IN ('settled','rejected','quarantined_429') ORDER BY id""")
+                    status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id""")
                 ]
                 no_send_details = dict(
                     zip(
@@ -1046,7 +1120,7 @@ class PaidClient:
                     raise PaidError("Current wallet allowance is unavailable")
                 remaining.append(_money(max(0, balance["remaining"])))
                 held = con.execute(
-                    "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status='quarantined_429'"
+                    "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status IN ('quarantined_429','quarantined_undelivered_504')"
                 ).fetchone()[0]
                 headroom = min(remaining)
                 ceiling = n[1] - held + headroom
@@ -1068,6 +1142,8 @@ class PaidClient:
                     )
                     con.commit()
                     raise PaidError("Insufficient current account allowance")
+                if row["status"] == undelivered.STATUS:
+                    undelivered.revalidate_before_send(con, self._key, row)
                 account_evidence["available_account_headroom_pico"] = headroom
             rid = con.execute(
                 """INSERT INTO paid_requests(episode_id,turn,harness_id,condition,actor_id,phase,ordinal,
@@ -1101,7 +1177,9 @@ class PaidClient:
                 _audit(
                     con,
                     rid,
-                    "retry_429",
+                    undelivered.RETRY
+                    if row["status"] == undelivered.STATUS
+                    else "retry_429",
                     {
                         "source_request_id": row["id"],
                         "logical_ordinal": ordinal,
@@ -1124,7 +1202,10 @@ class PaidClient:
         with _conn(self.db_path) as con:
             con.execute("BEGIN IMMEDIATE")
             rate_limited = reason in {"http_429", "unexpected_http_429"}
-            if rate_limited and values.get("generation_id"):
+            typed_timeout = (audit_details or {}).get("wire", {}).get(
+                "timeout_receipt_version"
+            ) == 1
+            if (rate_limited or typed_timeout) and values.get("generation_id"):
                 other = con.execute(
                     "SELECT id FROM paid_requests WHERE generation_id=? AND id<>?",
                     (values["generation_id"], rid),
@@ -1133,7 +1214,11 @@ class PaidClient:
                     # One upstream reference cannot attest to two physical sends.
                     # Retain both write-ahead reservations and the conflicting evidence.
                     values.pop("generation_id")
-                    reason = "conflicting_rate_limit_generation"
+                    reason = (
+                        "conflicting_rate_limit_generation"
+                        if rate_limited
+                        else "conflicting_timeout_generation"
+                    )
                     audit_details = {
                         **(audit_details or {}),
                         "reference_already_on_request": other[0],
@@ -1153,6 +1238,14 @@ class PaidClient:
             _audit(con, rid, status, {"reason": reason, **(audit_details or {})})
             if reconciliation is not None and status == "settled":
                 _audit(con, rid, "reconciled_received", reconciliation)
+            if typed_timeout and status == "unknown":
+                row = con.execute(
+                    "SELECT output_bound FROM paid_requests WHERE id=?", (rid,)
+                ).fetchone()
+                con.execute(
+                    "UPDATE paid_requests SET reserved_pico=max(reserved_pico,?) WHERE id=?",
+                    (_route_ceiling(self.route, row["output_bound"]), rid),
+                )
             if rate_limited:
                 row = con.execute(
                     "SELECT ordinal,output_bound FROM paid_requests WHERE id=?", (rid,)
@@ -1696,7 +1789,7 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             if exact is not None:
                 return exact
         n_other = con.execute(
-            "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429')",
+            "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504')",
             (request_id,),
         ).fetchone()[0]
         if n_other:
@@ -1793,9 +1886,9 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                 (str(current_limit),),
             )
             sums = con.execute(
-                """SELECT coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE 0 END),0),
+                """SELECT coalesce(sum(CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE 0 END),0),
                             coalesce(sum(CASE WHEN phase='qualification' THEN
-                                CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END ELSE 0 END),0)
+                                CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE coalesce(cost_pico,0) END ELSE 0 END),0)
                             FROM paid_requests WHERE id!=?""",
                 (request_id,),
             ).fetchone()
@@ -1858,7 +1951,7 @@ def reconcile_pending_429(db_path, *, api_key=None, wait=True):
     """
     with _conn(db_path) as con:
         rows = con.execute("""SELECT id,status,error_code,generation_id,cost_pico FROM paid_requests
-            WHERE status NOT IN ('settled','rejected','quarantined_429') ORDER BY id""").fetchall()
+            WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id""").fetchall()
     if not rows:
         return {"status": "no_blocking_request"}
     if (
@@ -1894,11 +1987,23 @@ def _decision_rows(con, scope, ordinal):
         raise PaidError("Invalid physical billing history") from None
     for old, new in itertools.pairwise(rows):
         audit = con.execute(
-            "SELECT details_json FROM paid_audits WHERE event='retry_429' AND request_id=?",
+            "SELECT details_json,event FROM paid_audits WHERE event IN ('retry_429','retry_undelivered_504') AND request_id=?",
             (new["id"],),
         ).fetchall()
-        if len(audit) != 1:
-            raise PaidError("Missing or repeated source record for a physical retry")
+        expected_event = (
+            undelivered.RETRY if old["status"] == undelivered.STATUS else "retry_429"
+        )
+        if (
+            len(audit) != 1
+            or audit[0][1] != expected_event
+            or (
+                old["status"] == undelivered.STATUS
+                and not undelivered.isolated(con, old)
+            )
+        ):
+            raise PaidError(
+                "Missing or inconsistent source record for a physical retry"
+            )
         ev = json.loads(audit[0][0])
         if (
             ev.get("source_request_id") != old["id"]
@@ -2038,6 +2143,34 @@ def retry_not_before_utc(db_path, request_id):
             "SELECT * FROM paid_requests WHERE id=?", (request_id,)
         ).fetchone()
         return _deadline(con, row) if _retryable(con, row) else None
+
+
+def isolated_undelivered_504(con, row):
+    return undelivered.isolated(con, row)
+
+
+def retryable_undelivered_504(db_path, request_id):
+    with _conn(db_path) as con:
+        con.execute("BEGIN")
+        row = con.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        return undelivered.can_retry(con, row)
+
+
+def retry_undelivered_504_not_before_utc(db_path, request_id):
+    with _conn(db_path) as con:
+        con.execute("BEGIN")
+        row = con.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        return (
+            undelivered.deadline(con, row) if undelivered.can_retry(con, row) else None
+        )
+
+
+def reconcile_pending_undelivered_504(db_path, *, api_key=None, wait=True):
+    return undelivered.reconcile_pending(db_path, api_key=api_key, wait=wait)
 
 
 if __name__ == "__main__":

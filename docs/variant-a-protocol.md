@@ -16,6 +16,8 @@ The cumulative qualification allowance is $1. The ordinary allowance, including 
 
 ## Local records and resumption
 
+The transport audit records a provider error separately from the actor's task score. An ordinary local Workbench episode can resume from a confirmed undelivered 504 when the controller identifies the original request, reconciles the generation and content lookups, retains the maximum charge and verifies the saved state. A single physical replacement must match the original request bytes, route and settings. The report lists affected episodes and includes the effect of scoring the first undelivered attempt as a service failure, plus bounds on the unknown answer quality. [Report measures](variant-a-report-measures.md)
+
 The controller writes each turn and case to `runs/variant-a-v1/arms/<actor>/<harness>/<condition>/receipts`. Every API decision has a separate row in `billing.sqlite3`, keyed by phase, actor, harness, condition, case, turn and ordinal. The GPU queue records input hashes, checkpoint identity, completion and service time. All these directories are excluded from Git. Readable logs and the private SQLite may contain transcripts. The published results contain aggregates and aggregate-only qualification evidence.
 
 Receipts are replaced atomically. At each block boundary the controller verifies a local archive with the SQLite backup interface, file checksums and CRC validation. The backup recovery test opens a fresh copy and reproduces the per-cell spend. The `status` and reporting commands run without generating any paid traffic.
