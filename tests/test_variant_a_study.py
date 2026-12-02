@@ -16,6 +16,7 @@ from testing.bench.variant_a_study import (
     old_cuda_evidence,
     snapshot,
     validate_registry,
+    was_admitted,
 )
 
 
@@ -45,6 +46,73 @@ def test_forecast_uses_larger_latest_or_historical_mean_per_cell():
     assert forecast(hist) == 1.25 * (1.5 + 2)
     with pytest.raises(ValueError):
         forecast([])
+
+
+def test_only_same_durably_admitted_block_survives_restart(tmp_path):
+    design = {"blocks": [["a"], ["b"], ["c"]]}
+    (tmp_path / "protocol").mkdir()
+    journal.save(tmp_path / "protocol/main.json", {"design": journal.digest(design)})
+    events = tmp_path / "events.jsonl"
+    assert not was_admitted(tmp_path, design, 2)
+    events.write_bytes(b'{"event":"block_start","block":2,"cases":["b"]}\n{"event":')
+    assert was_admitted(tmp_path, design, 2)
+    assert not was_admitted(tmp_path, design, 3)
+    with pytest.raises(ValueError, match="another study design"):
+        was_admitted(tmp_path, {"blocks": [["b"], ["a"], ["c"]]}, 2)
+    events.write_bytes(b'{"event":"block_start","block":2,"cases":["c"]}\n')
+    with pytest.raises(ValueError, match="different cases"):
+        was_admitted(tmp_path, design, 2)
+
+
+@pytest.mark.parametrize("resumed", [False, True])
+def test_cost_boundary_after_partial_spend(tmp_path, monkeypatch, resumed):
+    from testing.bench import variant_a_store as store
+    from testing.bench import variant_a_study as study
+
+    design = journal.read_json(FROZEN)
+    (tmp_path / "protocol").mkdir()
+    journal.save(tmp_path / "protocol/main.json", {"design": journal.digest(design)})
+    if resumed:
+        study.announce(tmp_path, "block_start", block=2, cases=design["blocks"][1])
+    model, harness, condition = "qwen/qwen3-14b", "native", "silence"
+    first, second = [x[0] for x in design["blocks"][:2]]
+    base = arm_dir(tmp_path, model, harness, condition) / "receipts"
+    base.mkdir(parents=True)
+    journal.save(base / (first + ".json"), {"status": "completed"})
+    monkeypatch.setattr(study, "latest_qualification", lambda *args: {"passed": True})
+    monkeypatch.setattr(study, "fingerprint", lambda *args: {})
+    monkeypatch.setattr(study, "register_runtime", lambda *args: None)
+    monkeypatch.setattr(store, "rebuild", lambda *args: None)
+    monkeypatch.setattr(study, "snapshot", lambda *args: None)
+    monkeypatch.setattr(study, "ready_worker", lambda *args: True)
+    monkeypatch.setattr(
+        study,
+        "ordered_jobs",
+        lambda _, b: [(model, harness, condition, first if b == 1 else second)],
+    )
+    monkeypatch.setattr(study, "block_costs", lambda *args: [{"cell": 15.72312915}])
+    monkeypatch.setattr(
+        study,
+        "wait_for_provider",
+        lambda *args: {
+            "incurred_usd": 27.0,
+            "reserved_usd": 0.05,
+        },
+    )
+
+    class ReachedDispatch(Exception):
+        pass
+
+    def dispatch(*args):
+        raise ReachedDispatch
+
+    monkeypatch.setattr(study, "managed_block", dispatch)
+    if resumed:
+        with pytest.raises(ReachedDispatch):
+            study.run_blocks(tmp_path, design, workers=1)
+    else:
+        study.run_blocks(tmp_path, design, workers=1)
+        assert '"event": "cost_stop"' in (tmp_path / "events.jsonl").read_text()
 
 
 def test_ready_receipt_survives_restart_without_network(tmp_path):

@@ -123,6 +123,8 @@ def preflight(study, design):
     tests = [
         "tests/test_paid_transport.py",
         "tests/test_paid_undelivered.py",
+        "tests/test_paid_price_refusal.py",
+        "tests/test_variant_a_price_parking.py",
         "tests/test_paid_transport_overlap.py",
         "tests/test_harness_codex.py",
         "tests/test_bench_resume.py",
@@ -247,6 +249,10 @@ def wait_for_provider(study, *, isolate_504=False):
             from tcin_harness.paid_transport import reconcile_pending_undelivered_504
 
             reconcile_pending_undelivered_504(db, wait=True)
+        if totals(db)["blocking_uncertain"]:
+            from tcin_harness.paid_transport import reconcile_pending_price_refusal
+
+            reconcile_pending_price_refusal(db, wait=True)
         if totals(db)["blocking_uncertain"]:
             reconcile_received(db)
         data = totals(db)
@@ -399,8 +405,16 @@ def run_block(
     from testing.bench.variant_a_store import index_episode
 
     _, cases, outcomes = corpus(DATA)
-    if gpu_waves:
-        from testing.bench.variant_a_runner import pending_rate_limit
+    from tcin_harness.paid_transport import price_hold
+
+    if gpu_waves or (
+        (study / "billing.sqlite3").is_file()
+        and price_hold(study / "billing.sqlite3", "deepseek/deepseek-v4.1-flash")
+    ):
+        from testing.bench.variant_a_runner import (
+            pending_rate_limit,
+            route_price_parking,
+        )
         from testing.bench.variant_a_waves import schedule
 
         def execute_job(job):
@@ -412,7 +426,7 @@ def run_block(
                 design["config"]["seed"],
                 retry_rejected_429=retry_429,
                 retry_undelivered_504=retry_undelivered_504,
-                wave_design=design,
+                wave_design=design if gpu_waves else None,
                 wait_for_supervisor=wait_for_supervisor,
             )
 
@@ -425,6 +439,10 @@ def run_block(
             execute_job,
             index_episode,
             announce,
+            price_gate=lambda job, receipt=None: route_price_parking(
+                study, job, receipt
+            ),
+            monitor_gpu=gpu_waves,
             wait_for_supervisor=wait_for_supervisor,
             billing_delay=(
                 lambda job, receipt: pending_rate_limit(
@@ -588,6 +606,7 @@ def register_runtime(study, current, repair=None):
     allowed = {
         "src/tcin_harness/paid_transport.py",
         "src/tcin_harness/paid_undelivered.py",
+        "src/tcin_harness/paid_price_refusal.py",
         "variant_a_runner",
         "variant_a_study",
         "testing/bench/variant_a_gate.py",
@@ -699,6 +718,30 @@ def managed_block(
         )
 
 
+def was_admitted(study, design, block):
+    """Reuse the durable admission of this exact block after a technical restart."""
+    events = study / "events.jsonl"
+    if not events.exists():
+        return False
+    expected = journal.digest(design)
+    if journal.read_json(study / "protocol/main.json")["design"] != expected:
+        raise ValueError("Block admission belongs to another study design")
+    with events.open("rb") as stream:
+        for line in stream:
+            if not line.endswith(b"\n"):
+                continue
+            row = json.loads(line)
+            if row.get("event") == "block_start" and row.get("block") == block:
+                if row.get("cases") != design["blocks"][block - 1] or (
+                    row.get("design_sha256", expected) != expected
+                ):
+                    raise ValueError(
+                        "Previously admitted block has different cases or design"
+                    )
+                return True
+    return False
+
+
 def run_blocks(
     study,
     design,
@@ -743,7 +786,8 @@ def run_blocks(
             - finance["incurred_usd"]
             - finance["reserved_usd"]
         )
-        if projected is not None and projected >= remaining:
+        resumed = was_admitted(study, design, block)
+        if not resumed and projected is not None and projected >= remaining:
             announce(
                 study,
                 "cost_stop",
@@ -763,6 +807,9 @@ def run_blocks(
             "block_start",
             block=block,
             cases=cases,
+            design_sha256=journal.digest(design),
+            previously_admitted=resumed,
+            current_unreserved_usd=remaining,
             projected=projected,
             workers=workers,
             gpu_waves=gpu_waves,

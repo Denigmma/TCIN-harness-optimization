@@ -155,21 +155,36 @@ def _closed_blocker(db, request_id, gate_id):
     """Confirm this request was reserved, open at denial, and closed afterwards."""
     events = db.execute(
         """SELECT event,id FROM paid_audits WHERE request_id=?
-           AND event IN ('reserve','settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id""",
+           AND event IN ('reserve','settled','rejected','quarantined_429',
+                         'quarantined_undelivered_504','quarantined_price_refusal') ORDER BY id""",
         (request_id,),
     ).fetchall()
-    if len(events) >= 2 and events[1]["event"] == "quarantined_undelivered_504":
+    if len(events) >= 2 and events[1]["event"] in {
+        "quarantined_undelivered_504",
+        "quarantined_price_refusal",
+    }:
         row = db.execute(
             "SELECT * FROM paid_requests WHERE id=?", (request_id,)
         ).fetchone()
-        if not row or not billing.isolated_undelivered_504(db, row):
+        verify = (
+            billing.isolated_price_refusal
+            if events[1]["event"] == "quarantined_price_refusal"
+            else billing.isolated_undelivered_504
+        )
+        if not row or not verify(db, row):
             return False
     return (
         len(events) >= 2
         and events[0]["event"] == "reserve"
         and events[0]["id"] < gate_id < events[1]["id"]
         and events[1]["event"]
-        in {"settled", "rejected", "quarantined_429", "quarantined_undelivered_504"}
+        in {
+            "settled",
+            "rejected",
+            "quarantined_429",
+            "quarantined_undelivered_504",
+            "quarantined_price_refusal",
+        }
     )
 
 
@@ -232,6 +247,7 @@ def no_send_proof(study, scope, receipt, rows):
                     "rejected",
                     "quarantined_429",
                     "quarantined_undelivered_504",
+                    "quarantined_price_refusal",
                 }
                 for state in states
             ):

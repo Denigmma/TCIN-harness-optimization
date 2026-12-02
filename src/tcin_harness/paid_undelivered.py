@@ -207,25 +207,31 @@ def _exact_pair(key, generation_id):
     return proof
 
 
-def isolated(con, row):
+def isolated(con, row, *, price_policy=None):
     """Verify durable non-delivery evidence independently of subsequent physical replacements."""
     from . import paid_transport as pt
 
-    info = incident(con, row)
-    if not info or row["status"] != STATUS:
+    kind = price_policy.STATUS if price_policy else STATUS
+    snapshot_event = price_policy.SNAPSHOT if price_policy else SNAPSHOT
+    info = price_policy.incident(con, row) if price_policy else incident(con, row)
+    if not info or row["status"] != kind:
         return False
     latest = con.execute(
         "SELECT details_json FROM paid_audits WHERE event=? AND request_id=?",
-        (STATUS, row["id"]),
+        (kind, row["id"]),
     ).fetchall()
     probes = con.execute(
         "SELECT details_json,created_utc FROM paid_audits WHERE event=? AND request_id=? ORDER BY id DESC LIMIT 2",
-        (SNAPSHOT, row["id"]),
+        (snapshot_event, row["id"]),
     ).fetchall()
     if len(latest) != 1 or len(probes) != 2 or probes[0][1] - probes[1][1] < 60:
         return False
     seal = json.loads(latest[0][0])
     checks = [json.loads(r[0]) for r in probes]
+    if price_policy and not all(
+        price_policy.valid_proof(c.get("route_price")) for c in checks
+    ):
+        return False
     return (
         all(
             c.get("generation_http") == c.get("content_http") == 404
@@ -265,10 +271,10 @@ def deadline(con, row):
     )
 
 
-def _existing_record(con, row, info, exact):
+def _existing_record(con, row, info, exact, event="undelivered_504_exact_record"):
     from . import paid_transport as pt
 
-    pt._audit(con, row["id"], "undelivered_504_exact_record", {**info, **exact})
+    pt._audit(con, row["id"], event, {**info, **exact})
     meta = exact.get("metadata", {})
     route = pt.ROUTES[row["actor_id"]]
     charge = None
@@ -303,9 +309,17 @@ def revalidate_before_send(con, key, row):
     pt._audit(con, row["id"], "undelivered_504_pre_dispatch", {**info, **exact})
 
 
-def _observe(db_path, key):
+def _observe(db_path, key, *, price_policy=None):
     from . import paid_transport as pt
 
+    kind = price_policy.STATUS if price_policy else STATUS
+    snapshot_event = price_policy.SNAPSHOT if price_policy else SNAPSHOT
+    record_event = (
+        "price_refusal_exact_record" if price_policy else "undelivered_504_exact_record"
+    )
+    unavailable = (
+        "price_refusal_unavailable" if price_policy else "undelivered_504_unavailable"
+    )
     with pt._exclusive(db_path), pt._conn(db_path) as con:
         con.execute("BEGIN IMMEDIATE")
         baseline = json.loads(
@@ -316,10 +330,11 @@ def _observe(db_path, key):
         if baseline["binding"] != pt._binding(key):
             raise pt.PaidError("Wrong bound study key")
         rows = con.execute("""SELECT * FROM paid_requests WHERE status NOT IN
-            ('settled','rejected','quarantined_429','quarantined_undelivered_504') ORDER BY id LIMIT 2""").fetchall()
+            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
         if not rows:
             return {"status": "no_blocking_request"}
-        info = incident(con, rows[0]) if len(rows) == 1 else None
+        classify = price_policy.incident if price_policy else incident
+        info = classify(con, rows[0]) if len(rows) == 1 else None
         if not info:
             return {"status": "ineligible_blocking_request"}
         row = rows[0]
@@ -334,8 +349,8 @@ def _observe(db_path, key):
         )
         # Previously observed positive evidence can never be erased by later 404s.
         if con.execute(
-            "SELECT 1 FROM paid_audits WHERE event='undelivered_504_exact_record' AND request_id=?",
-            (rid,),
+            "SELECT 1 FROM paid_audits WHERE event=? AND request_id=?",
+            (record_event, rid),
         ).fetchone():
             return {"status": "exact_record_requires_review", "request_id": rid}
         read_deadline = max(pt._deadline(con), info["provider_deadline"])
@@ -347,7 +362,7 @@ def _observe(db_path, key):
             }
         prior = con.execute(
             "SELECT details_json,created_utc FROM paid_audits WHERE event=? AND request_id=? ORDER BY id DESC LIMIT 1",
-            (SNAPSHOT, rid),
+            (snapshot_event, rid),
         ).fetchone()
         if prior and time.time() < prior[1] + 60:
             return {
@@ -357,11 +372,16 @@ def _observe(db_path, key):
             }
         exact = _exact_pair(key, info["generation_id"])
         if exact.get("generation_http") == 200 or exact.get("content_http") == 200:
-            _existing_record(con, row, info, exact)
+            _existing_record(con, row, info, exact, record_event)
             return {"status": "exact_record_requires_review", "request_id": rid}
         if (exact.get("generation_http"), exact.get("content_http")) != (404, 404):
-            pt._audit(con, rid, "undelivered_504_unavailable", exact)
+            pt._audit(con, rid, unavailable, exact)
             return {"status": "generation_unavailable", "request_id": rid}
+        if price_policy:
+            proof = price_policy.register_observed_route(con, row)
+            if not proof:
+                return {"status": "route_price_unverified", "request_id": rid}
+            exact["route_price"] = proof
         dispatch = hashlib.sha256()
         for v in con.execute(
             "SELECT id,payload_sha256,endpoint,status,cost_pico FROM paid_requests ORDER BY id"
@@ -371,7 +391,7 @@ def _observe(db_path, key):
         pt._audit(
             con,
             rid,
-            SNAPSHOT,
+            snapshot_event,
             {**exact, "generation_id": info["generation_id"], "dispatch_sha256": sig},
         )
         if not prior or json.loads(prior[0])["dispatch_sha256"] != sig:
@@ -404,7 +424,7 @@ def _observe(db_path, key):
         con.execute("UPDATE paid_requests SET reserved_pico=? WHERE id=?", (full, rid))
         known, held = con.execute(
             """SELECT coalesce(sum(cost_pico),0),coalesce(sum(CASE WHEN status IN
-            ('quarantined_429','quarantined_undelivered_504') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
+            ('quarantined_429','quarantined_undelivered_504','quarantined_price_refusal') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
             (rid,),
         ).fetchone()
         limit = known + min(funds)
@@ -415,11 +435,11 @@ def _observe(db_path, key):
         )
         if known + held + full > min(pt.HARD, pt.ORDINARY, limit):
             return {"status": "insufficient_headroom", "request_id": rid}
-        con.execute("UPDATE paid_requests SET status=? WHERE id=?", (STATUS, rid))
+        con.execute("UPDATE paid_requests SET status=? WHERE id=?", (kind, rid))
         pt._audit(
             con,
             rid,
-            STATUS,
+            kind,
             {
                 **info,
                 "first_attempt_infrastructure_failure": row["ordinal"] > 0,
@@ -431,7 +451,7 @@ def _observe(db_path, key):
                 "usable_delivery": False,
             },
         )
-        if row["ordinal"] < 0:
+        if not price_policy and row["ordinal"] < 0:
             pt._audit(
                 con,
                 rid,
@@ -441,20 +461,20 @@ def _observe(db_path, key):
                     "logical_ordinal": pt.logical_ordinal(row["ordinal"]),
                 },
             )
-        return {"status": STATUS, "request_id": rid, "reserve_usd": full / pt.SCALE}
+        return {"status": kind, "request_id": rid, "reserve_usd": full / pt.SCALE}
 
 
-def reconcile_pending(db_path, *, api_key=None, wait=True):
+def reconcile_pending(db_path, *, api_key=None, wait=True, price_policy=None):
     """An authenticated observation-only operation. No inference and no automatic send."""
     from . import paid_transport as pt
 
     key = pt._key(api_key)
-    result = _observe(db_path, key)
+    result = _observe(db_path, key, price_policy=price_policy)
     while wait and result["status"] == "awaiting_provider_deadline":
         while time.time() < result["not_before_utc"]:
             time.sleep(min(30, max(0, result["not_before_utc"] - time.time())))
-        result = _observe(db_path, key)
+        result = _observe(db_path, key, price_policy=price_policy)
     if wait and result["status"] == "awaiting_second_snapshot":
         time.sleep(max(0, min(60, result["after_seconds"])) + 0.05)
-        result = _observe(db_path, key)
+        result = _observe(db_path, key, price_policy=price_policy)
     return result

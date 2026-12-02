@@ -258,6 +258,40 @@ def _replacement_policy(row, *, allow_429, allow_504):
     return None
 
 
+def route_price_parking(study, job, receipt=None):
+    """Describe a financially isolated route without opening a CLI or a provider client."""
+    if job[0] != "deepseek/deepseek-v4.1-flash":
+        return None
+    hold = billing.price_hold(Path(study) / "billing.sqlite3", job[0])
+    if not hold:
+        return None
+    if receipt is None:
+        path = arm_dir(study, *job[:3]) / "receipts" / (job[3] + ".json")
+        receipt = journal.read_json(path) if path.is_file() else {}
+    if receipt.get("status") in {"completed", "actor_failure"}:
+        return None
+    state_id = None
+    if receipt.get("status") == "awaiting_gpu":
+        from testing.bench.variant_a_waves import payment_prefix
+
+        cp = receipt["wave_checkpoint"]
+        if (
+            cp["job"] != list(job)
+            or cp["turn"] != len(receipt["turns"])
+            or (
+                cp["prefix"]
+                != payment_prefix(_requests(study, "ordinary", *job, cp["turn"]))
+            )
+        ):
+            raise ValueError("A price-held GPU state differs from its funded prefix")
+        state_id = cp["request_id"]
+    return {
+        "source_request_id": hold["source_request_id"],
+        "receipt_status": receipt.get("status", "unstarted"),
+        "gpu_state_id": state_id,
+    }
+
+
 def _clean_504_boundary(receipt, rows, harness):
     """Resume this undelivered actor decision only when no tool needs re-execution."""
     if len(rows) != 1 or billing.logical_ordinal(rows[0]["ordinal"]) != 1:

@@ -194,7 +194,7 @@ def billing(study):
                 r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
                 first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold,
                 coalesce(first.first_infra,0) AS first_attempt_infrastructure_failure, coalesce(first.timeout_retry,0) AS timeout_retry,
-                coalesce(first.timeout_hold,0) AS timeout_hold
+                coalesce(first.timeout_hold,0) AS timeout_hold, coalesce(first.price_refusal,0) AS price_refusal
                 FROM paid_requests AS r LEFT JOIN (
                   SELECT request_id,min(CASE WHEN event IN ('received','unknown','rejected','audit_hold','settled')
                      THEN created_utc END) AS first_observation_utc,
@@ -202,7 +202,8 @@ def billing(study):
                      max(CASE WHEN event='bounded_429_hold' THEN 1 ELSE 0 END) AS bounded_hold,
                      max(CASE WHEN event='quarantined_undelivered_504' AND json_extract(details_json,'$.first_attempt_infrastructure_failure')=1 THEN 1 ELSE 0 END) AS first_infra,
                      max(CASE WHEN event='retry_undelivered_504' THEN 1 ELSE 0 END) AS timeout_retry,
-                     max(CASE WHEN event='bounded_504_hold' THEN 1 ELSE 0 END) AS timeout_hold
+                     max(CASE WHEN event='bounded_504_hold' THEN 1 ELSE 0 END) AS timeout_hold,
+                     max(CASE WHEN event='quarantined_price_refusal' THEN 1 ELSE 0 END) AS price_refusal
                   FROM paid_audits WHERE request_id IS NOT NULL GROUP BY request_id
                 ) AS first ON first.request_id=r.id""")
         ], True
@@ -287,6 +288,10 @@ def costs(rows):
     ]
     return {
         "dispatched_requests": len(rows),
+        "physical_pinned_route_price_refusals": sum(
+            bool(r.get("price_refusal") or r["status"] == "quarantined_price_refusal")
+            for r in rows
+        ),
         "unique_billing_decisions": len(logical),
         "dispatched_by_physical_attempt": dict(
             collections.Counter(
@@ -854,6 +859,13 @@ def render(result):
                 f"| {label} | {b['dispatched_requests']} / {b['retry_send_reservations']} | "
                 f"{b['requests_with_confirmed_charge']} / {b['dispatched_requests']} | {b['incurred_usd']:.7f} / {b['reserved_unsettled_usd']:.7f} | "
                 f"{b['known_input_tokens']} / {b['known_output_tokens']} | {b['requests_with_token_counts']} |"
+            )
+        if result["study_billing"]["physical_pinned_route_price_refusals"]:
+            lines.append("")
+            lines.append(
+                f"The pinned route rejected {result['study_billing']['physical_pinned_route_price_refusals']} "
+                "physical requests at the registered price. Pending episodes contribute to "
+                "operational coverage until their task grades are available."
             )
     scheduling = result["ordinary_observed"]["scheduling"]
     lines.extend(

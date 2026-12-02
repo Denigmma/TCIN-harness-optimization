@@ -459,6 +459,68 @@ class WaveEpisode:
         entry.update(self._times())
 
 
+class PriceParking:
+    """Keep immutable actor/case assignments visible while the registered route is blocked."""
+
+    def __init__(self, study, block, inspect, announce):
+        self.path = study / "price-parking.json"
+        self.study, self.block = study, block
+        self.inspect, self.announce = inspect, announce
+        self.jobs = {}
+        self.gpu = set()
+        self.next_heartbeat = 0.0
+        self.last_phase = None
+
+    def defer(self, job, receipt=None):
+        info = self.inspect(job, receipt) if self.inspect else None
+        if not info:
+            return False
+        self.jobs[job] = info
+        if info["gpu_state_id"]:
+            self.gpu.add(info["gpu_state_id"])
+        return True
+
+    def pending_gpu(self, queue):
+        if self.gpu:
+            statuses = queue.read(sorted(self.gpu))
+            if set(statuses) != self.gpu or any(v[1] for v in statuses.values()):
+                raise ValueError("A price-held GPU state is missing or failed")
+            self.gpu = {key for key, (result, _) in statuses.items() if not result}
+        return self.gpu
+
+    def heartbeat(self, phase, done, queue):
+        now = time.time()
+        if not self.jobs or (phase == self.last_phase and now < self.next_heartbeat):
+            return
+        self.pending_gpu(queue)
+        journal.save(
+            self.path,
+            {
+                "protocol": "variant-a-route-parking-v1",
+                "block": self.block,
+                "phase": phase,
+                "utc": now,
+                "known_episodes": done,
+                "pending_gpu_states": sorted(self.gpu),
+                "held": [
+                    {"job": list(job), **item}
+                    for job, item in sorted(self.jobs.items())
+                ],
+            },
+        )
+        if phase != self.last_phase:
+            self.announce(
+                self.study,
+                "route_price_parking",
+                block=self.block,
+                phase=phase,
+                held=len(self.jobs),
+                completed=done,
+            )
+        self.next_heartbeat = now + 60
+        self.last_phase = phase
+
+
 def schedule(
     study,
     design,
@@ -472,6 +534,8 @@ def schedule(
     poll=2.0,
     wait_for_supervisor=False,
     billing_delay=None,
+    price_gate=None,
+    monitor_gpu=True,
 ):
     """Use one worker only while an episode can make progress under its current condition."""
     from scripts.remote_advisor_supervisor import (
@@ -489,17 +553,20 @@ def schedule(
     holds = []
     done = 0
     frontier = False
+    prices = PriceParking(study, block, price_gate, announce)
 
     def tick():
-        check_supervisor(queue_dir, design, wait_for_supervisor)
+        if monitor_gpu:
+            check_supervisor(queue_dir, design, wait_for_supervisor)
 
     tick()
     clear_frontier(queue_dir)
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            while remaining or active or parked or rate_limited:
+            while remaining or active or parked or rate_limited or prices.jobs:
                 if not holds:
-                    tick()
+                    if remaining or active or parked or rate_limited or prices.gpu:
+                        tick()
                     for job, (source, deadline) in list(rate_limited.items()):
                         if deadline <= time.time():
                             released_sources[job] = source
@@ -521,14 +588,28 @@ def schedule(
                         frontier = False
                     while remaining and len(active) < workers:
                         job = remaining.popleft()
+                        if prices.defer(job):
+                            continue
                         active[pool.submit(run, job)] = job
+                    if active:
+                        prices.heartbeat("running_independent_jobs", done, queue)
                 if not active:
-                    if holds or not (parked or rate_limited):
+                    if holds or not (parked or rate_limited or prices.jobs):
                         break
-                    if parked:
-                        publish_frontier(queue_dir, block, sorted(set(parked.values())))
+                    pending = set(parked.values()) | prices.pending_gpu(queue)
+                    if pending and monitor_gpu:
+                        publish_frontier(queue_dir, block, sorted(pending))
                         frontier = True
-                    time.sleep(poll)
+                    elif frontier:
+                        clear_frontier(queue_dir)
+                        frontier = False
+                    waiting = not (pending or parked or rate_limited)
+                    prices.heartbeat(
+                        "waiting_for_route" if waiting else "draining", done, queue
+                    )
+                    # A price authorization change requires a registered restart.
+                    # When only the route is parked, there is no actor or GPU work.
+                    time.sleep(60 if waiting else poll)
                     continue
                 ready, _ = wait(active, timeout=poll, return_when=FIRST_COMPLETED)
                 for handle in ready:
@@ -538,6 +619,11 @@ def schedule(
                         index(study, job, record)
                         status = record["status"]
                         reason = record.get("problem")
+                        if status not in {
+                            "completed",
+                            "actor_failure",
+                        } and prices.defer(job, record):
+                            continue
                         if status == "awaiting_gpu":
                             parked[job] = record["wave_checkpoint"]["request_id"]
                             continue
@@ -576,5 +662,8 @@ def schedule(
                             reason=reason,
                         )
     finally:
-        clear_frontier(queue_dir)
+        try:
+            prices.heartbeat("dispatcher_stopped", done, queue)
+        finally:
+            clear_frontier(queue_dir)
     return done, holds
