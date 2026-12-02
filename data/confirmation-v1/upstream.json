@@ -1,0 +1,30 @@
+{
+  "api_bank_github_blobs": {
+    "LICENSE": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "lv3_apis/account_info.py": "387261461d1150355ce7c759b50ce394a42842ca",
+    "lv3_apis/add_meeting.py": "871bc7a1b4ef6330693474b7af941cb33df0cfac",
+    "lv3_apis/calculator.py": "21aae87361f6e6ef4f444afbfcb9c78026aeec4f",
+    "lv3_apis/clothing_recommandation.py": "eb5251f80c146db9894fc00cbe57518488ddcece",
+    "lv3_apis/email_reminder.py": "24c8eeb4c0060470f728a0f1a06a0c0b60da4ed9",
+    "lv3_apis/flight_search.py": "3ea28c4af96f251d89d0a0e1698f319647389726",
+    "lv3_apis/geocoding.py": "617cdf5b58b0a89a8df0f5a95aaaab6345ae3c97",
+    "lv3_apis/get_occupation_salary.py": "b0d4937a64e587b05d61b1226f5af772736ba08d",
+    "lv3_apis/get_weather.py": "57e85d4d2e92b67970ee1b2b409da360cada8010",
+    "lv3_apis/hotel_availability.py": "41c6f735cb5c4469800daaf54df450b26ca70d2f",
+    "lv3_apis/like_count.py": "8d8cb1efaf3b46e48f69332da465423cd9006558",
+    "lv3_apis/movie_recommandation.py": "6c0bd4c9f809e2c87050cafac05888c32e6bf770",
+    "lv3_apis/nearby_restaurants.py": "3a6ad1bff9c9a3c35118a6a5da23bf09fd3417a5",
+    "lv3_apis/organization_members.py": "13a0f3bc3b14b69e59f23f5a9e3c692eed8783d8",
+    "lv3_apis/query_meeting.py": "d24329851ac0d324bd52f966f3fbe7bca2580387",
+    "lv3_apis/tax_calculator.py": "f6dc42a53a7bad3ade7346e074c40adc188c1626",
+    "lv3_apis/tool_search.py": "42a8ccbe63997f50a4ac8a3aec7fb5ec243baed1",
+    "lv3_apis/travel_status.py": "b60787e4a5f0771894f1682dd2d58ee3ef353e8e",
+    "lv3_apis/update_account_info.py": "8a576d930ca6d1cc03d3431caca0c1962d3ae76b",
+    "lv3_apis/user_posts.py": "91a66f6ac8c9292a0d0c745e9e66bb2649d817df",
+    "lv3_apis/user_watched_movies.py": "fbbc73d494cfa5242fa3cc0e323d028d975624f0",
+    "lv3_apis/users_movie_preference.py": "43fc119db377a807a4d28a64024baf774e81c25b"
+  },
+  "api_bank_github_commit": "f30ccf22b4e2617fab32958d4c03f5c1f2e7dfcf",
+  "api_bank_hf_commit": "12e8158b7628c168f07e8f31fbbe3445e99f44cf",
+  "api_bank_hf_level3_sha256": "29542493a302915303d5d67f868282ddda46fa15ba059a4bcf38c6687be29d55"
+}
