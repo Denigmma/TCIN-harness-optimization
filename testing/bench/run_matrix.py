@@ -169,6 +169,10 @@ def execute(plan, output, resume=False):
             fingerprints[job["checkpoint"]] = journal.checkpoint_hashes(
                 Path(job["checkpoint"])
             )
+        if job["intervention"] == "support-ranker":
+            from tcin_model.support_ranker import verify_support_checkpoint
+
+            verify_support_checkpoint(job["checkpoint"])
         if job["intervention"] == "catalogue-retrieval":
             config_path = ROOT / "configs/catalogue-retrieval.json"
             config = journal.read_json(config_path)

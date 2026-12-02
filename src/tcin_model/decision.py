@@ -8,17 +8,22 @@ def entropy(probabilities):
     return -sum(p * math.log(p) for p in probabilities if p > 0)
 
 
+def render_feedback(aspects, strategy, tool):
+    """Render a trained advisor message for the selected strategy and tool."""
+    diagnosis = ", ".join(f"{k}={v:.2f}" for k, v in aspects.items())
+    return (
+        f"Step assessment: {diagnosis}. Suggested strategy: {strategy}. "
+        f"Suggested tool: {tool}. Use your own judgment."
+    )
+
+
 def decision(aspects, strategies, tools, effects):
     """Choose a strategy, rank its tools and gate the soft feedback on its measured-effect model."""
     strategy = max(strategies, key=strategies.get)
     tool = max(tools[strategy], key=tools[strategy].get)
     delta = effects[strategy][tool] if effects is not None else None
     send = delta is None or delta > 0
-    diagnosis = ", ".join(f"{k}={v:.2f}" for k, v in aspects.items())
-    feedback = (
-        f"Step assessment: {diagnosis}. Suggested strategy: {strategy}. "
-        f"Suggested tool: {tool}. Use your own judgment."
-    )
+    feedback = render_feedback(aspects, strategy, tool)
     return {
         "aspects": aspects,
         "strategies": strategies,

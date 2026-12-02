@@ -80,10 +80,10 @@ def arm_identity(
     """Derive a reusable arm ID from explicit factors, omitting checkpoint data in silence."""
     if checkpoint is not None and registered_hashes is not None:
         raise ValueError("Choose registered or on-disk checkpoint identity")
-    if (condition == "checkpoint") != (
+    if (condition in {"checkpoint", "support-ranker"}) != (
         checkpoint is not None or registered_hashes is not None
     ):
-        raise ValueError("Only the checkpoint condition takes a checkpoint")
+        raise ValueError("This condition and the supplied checkpoint are incompatible")
     weights = (
         registered_hashes
         if registered_hashes is not None
@@ -91,7 +91,7 @@ def arm_identity(
     )
     weights = weights or {}
     if (
-        condition == "checkpoint"
+        condition in {"checkpoint", "support-ranker"}
         and not {
             "model.json",
             "heads.safetensors",
@@ -506,7 +506,9 @@ def main():
     parser.add_argument("--actor", required=True)
     parser.add_argument("--harness", required=True)
     parser.add_argument(
-        "--condition", required=True, choices=("silence", "checkpoint", "fixture")
+        "--condition",
+        required=True,
+        choices=("silence", "checkpoint", "support-ranker", "fixture"),
     )
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--case-id", nargs="+")

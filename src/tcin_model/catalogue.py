@@ -18,6 +18,18 @@ def schema_digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def frozen_cosines(predictor, context, names, texts):
+    """Score each real schema with the context adapter disabled under the predictor lock."""
+    if not texts:
+        return {}
+    model = predictor.model
+    with predictor.lock, torch.inference_mode():
+        vectors = model.tool_vectors(texts)
+        with model.backbone.disable_adapter():
+            query = model.embed([QUERY + context], model.spec["context_tokens"])
+        return dict(zip(names, (vectors @ query[0]).tolist(), strict=True))
+
+
 class CatalogueAdvisor:
     """Route known catalogues to TCIN and new catalogues to frozen dense retrieval."""
 
@@ -45,18 +57,7 @@ class CatalogueAdvisor:
         names, texts = describe_tools(record)
         if any(schema_digest(text) in self.known for text in texts):
             return {**self.predictor.predict(record), "catalogue_route": "trained"}
-        scores = {}
-        if texts:
-            model = self.predictor.model
-            with self.predictor.lock, torch.inference_mode():
-                vectors = model.tool_vectors(texts)
-                with model.backbone.disable_adapter():
-                    context = model.embed(
-                        [QUERY + record["context"]], model.spec["context_tokens"]
-                    )
-                scores = dict(
-                    zip(names[:-1], (vectors @ context[0]).tolist(), strict=True)
-                )
+        scores = frozen_cosines(self.predictor, record["context"], names[:-1], texts)
         ranked = sorted(scores, key=lambda name: (-scores[name], name))
         top = ranked[0] if ranked else None
         send = top is not None and scores[top] >= self.threshold

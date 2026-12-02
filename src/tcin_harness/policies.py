@@ -20,10 +20,12 @@ INTERVENTIONS = (
     "ungated",
     "checkpoint",
     "catalogue-retrieval",
+    "support-ranker",
 )
 LEARNED = {
     "checkpoint",
     "catalogue-retrieval",
+    "support-ranker",
     "critic-only",
     "scalar-proxy",
     "strategy-only",
@@ -81,6 +83,10 @@ def build_policy(kind, checkpoint=None, critic_actor=None):
     if kind in LEARNED:
         if not checkpoint:
             raise ValueError(f"{kind} requires a trained checkpoint")
+        if kind == "support-ranker":
+            from tcin_model.support_ranker import SupportRanker
+
+            return SupportRanker.from_checkpoint(checkpoint).predict
         if kind == "catalogue-retrieval":
             from tcin_model.catalogue import CatalogueAdvisor
 
