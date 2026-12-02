@@ -7,6 +7,7 @@ from typing import TypedDict
 from uuid import uuid4
 
 from .claude import claude_sdk
+from .codex import codex_cli
 from .runtime import Session
 
 
@@ -148,4 +149,5 @@ RUNNERS = {
     "langgraph": langgraph,
     "openai-agents": agents_sdk,
     "claude-agent-sdk": claude_sdk,
+    "codex-cli": codex_cli,
 }

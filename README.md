@@ -96,6 +96,10 @@ python scripts/collect_run.py harrier-270m 1 --variant without_strategy
 python scripts/fetch_backbones.py
 ```
 
+## Variant A
+
+The paired field experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
+
 ## License
 
 MIT covers the original project code and simulation. The copied retail subset carries Sierra's MIT notice. API-Bank and ToolACE evaluation material retains the authors' Apache License 2.0. Vendored web assets and external model weights retain their own notices and licenses. [Project license](LICENSE) · [Retail notice](data/tau-retail/SOURCE-LICENSE) · [API-Bank notice](data/api-bank/SOURCE-LICENSE) · [ToolACE notice](data/toolace-transfer/SOURCE-LICENSE)

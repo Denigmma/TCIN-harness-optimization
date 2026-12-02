@@ -1,0 +1,104 @@
+{
+  "name": "variant-a-v1",
+  "approved": "2026-12-02",
+  "base_url": "https://openrouter.ai/api/v1",
+  "actors": [
+    {
+      "id": "qwen/qwen3-14b",
+      "route": "deepinfra/fp8",
+      "input_usd_per_million": 0.12,
+      "output_usd_per_million": 0.24,
+      "input_modalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "qwen/qwen3-32b",
+      "route": "deepinfra/fp8",
+      "input_usd_per_million": 0.08,
+      "output_usd_per_million": 0.28,
+      "input_modalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "route": "baidu/fp8",
+      "input_usd_per_million": 0.0507,
+      "output_usd_per_million": 0.2028,
+      "input_modalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "route": "openai",
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_modalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "route": "anthropic",
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_modalities": [
+        "text"
+      ]
+    }
+  ],
+  "harnesses": [
+    {
+      "id": "native"
+    },
+    {
+      "id": "langgraph"
+    },
+    {
+      "id": "codex-cli"
+    }
+  ],
+  "conditions": [
+    "silence",
+    "harrier-0.6b",
+    "qwen3-8b"
+  ],
+  "primary": {
+    "actor": "qwen/qwen3-14b",
+    "harness": "native",
+    "condition": "harrier-0.6b",
+    "control": "silence",
+    "metric": "both_user_turns_pass"
+  },
+  "block_order": [
+    2,
+    6,
+    5,
+    4,
+    1,
+    3,
+    7,
+    8
+  ],
+  "block_salt": "tcin-study-v2-pre-live",
+  "seed": 10000,
+  "limits": {
+    "qualification_usd": 1,
+    "ordinary_usd": 36,
+    "absolute_usd": 40,
+    "decisions_per_turn": 12,
+    "tool_calls_per_turn": 24,
+    "max_output_tokens": 1536
+  },
+  "central": {
+    "decisions_per_episode": 10,
+    "native_input": 3000,
+    "langgraph_input": 3000,
+    "codex_input": 10000,
+    "advised_input_increment": 200,
+    "output": 220
+  },
+  "forecast_margin": 1.25
+}

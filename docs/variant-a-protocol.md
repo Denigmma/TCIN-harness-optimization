@@ -1,0 +1,27 @@
+# Variant A field study
+
+The frozen design tests an unmodified API actor with a silent controller, Harrier 0.6B TCIN and Qwen3-Embedding-8B TCIN. Each actor uses Native, LangGraph and the official Codex CLI. Every combination starts with the same world, two user messages and tool catalogue for a given case. Codex uses a common external model capability profile and the registered OpenRouter model ID on the wire. The local Workbench tools simulate business actions and return actual state transitions. Corpus construction and grading are documented in the [benchmark report](workbench-v2.md).
+
+## Registered panel
+
+The 80 cases cover ten families. Each block contains one case per family and all 45 conditions. The first 40 form the reduced panel if the budget stops execution there. A completed block contributes 450 episodes. Both treatment arms reuse the same observed control in each actor and harness. The nominal full count is 3,600 episodes. The central estimate at registration was 36,000 actor decisions and $20.47 for the main study. It assumes ten decisions per episode and 220 output tokens per decision. Measured totals come from billed decisions.
+
+The primary contrast is Harrier against silence with Qwen3-14B on the native harness. Success requires meeting the task contract on both user turns. The uncertainty estimate uses paired resampling of entire task families with seed 1701 and 2,000 draws. All 30 treatment comparisons retain improvements, regressions and ties on the same case IDs. Report actor stops, missing cases and infrastructure holds separately. The plan includes one repetition. The 80 cases do not constitute 80 independent business domains. [Frozen design](../testing/bench/manifests/variant-a-v1.json)
+
+## Compute and cost
+
+The Mac orchestrates the requests and persists the receipts. Actor generations go to their pinned OpenRouter routes. TCIN inference uses the two registered checkpoints on Kaggle CUDA. The experiment bounds each user turn to twelve paid decisions and 24 tool actions. Each actor decision has a 1,536-token output cap, including any tokens used by its reasoning mode. A separate two-turn stock task checks the fifteen combinations of actor and harness with a fixed engineering hint. These records are excluded from task outcomes.
+
+The cumulative qualification allowance is $1. The ordinary allowance, including qualification, is $36. The absolute ceiling is $40. Provider selection and price ceilings are set in each paid request. The controller serializes external requests, persists financial exposure before each dispatch and audits acknowledged usage. An interrupted request stays reserved until its outcome can be identified. Before a new block, allowance is compared with 1.25 times the sum over cells of the greater of their mean previous block cost and latest block cost. A partial block remains available for transport and cost accounting. [Routes and limits](../configs/variant-a.json)
+
+## Local records and resumption
+
+The controller writes each turn and case to `runs/variant-a-v1/arms/<actor>/<harness>/<condition>/receipts`. Every API decision has a separate row in `billing.sqlite3`, keyed by phase, actor, harness, condition, case, turn and ordinal. The GPU queue records input hashes, checkpoint identity, completion and service time. All these directories are excluded from Git. Readable logs and the private SQLite may contain transcripts. The published results contain aggregates and aggregate-only qualification evidence.
+
+Receipts are replaced atomically. At each block boundary the controller verifies a local archive with the SQLite backup interface, file checksums and CRC validation. The backup recovery test opens a fresh copy and reproduces the per-cell spend. The `status` and reporting commands run without generating any paid traffic.
+
+```sh
+.venv/bin/python -m testing.bench.variant_a_design
+.venv/bin/python -m testing.bench.variant_a_study status
+.venv/bin/python -m testing.bench.variant_a_report --study runs/variant-a-v1
+```

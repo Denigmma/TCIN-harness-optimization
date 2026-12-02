@@ -64,6 +64,7 @@ class Session:
         seed,
         context_mode,
         harness_id="native",
+        actor_override=None,
     ):
         registry = catalog()
         entry = next((a for a in registry["actors"] if a["id"] == actor_id), None)
@@ -72,10 +73,18 @@ class Session:
         if not supports_actor(harness_id, actor_id, registry):
             raise ValueError(f"{harness_id} does not support {actor_id}")
         self.actor_entry = entry
-        self.actor = None
-        if actor_id == "offline-scripted":
+        self.actor = actor_override
+        if (
+            self.actor is not None
+            and harness_id == "codex-cli"
+            and actor_id != "offline-scripted"
+        ):
+            raise ValueError(
+                "Codex live actors must use the episode's Responses transport"
+            )
+        if self.actor is None and actor_id == "offline-scripted":
             self.actor = FixtureActor()
-        elif harness_id != "claude-agent-sdk":
+        elif self.actor is None and harness_id not in {"claude-agent-sdk", "codex-cli"}:
             self.actor = OpenRouterActor(entry, registry["base_url"], seed)
         self.history = (
             copy.deepcopy(history)
@@ -299,6 +308,8 @@ def run_turn(
     capture_errors: bool = False,
     usage_callback: Callable | None = None,
     context_mode: str = DEFAULT_MODE,
+    codex_engine=None,
+    actor_override=None,
 ) -> dict:
     """Run one bounded user turn without mutating caller-owned state or history."""
     from .orchestration import RUNNERS
@@ -315,7 +326,9 @@ def run_turn(
         seed=seed,
         context_mode=context_mode,
         harness_id=harness_id,
+        actor_override=actor_override,
     )
+    s.codex_engine = codex_engine
     s.usage_callback = usage_callback
     try:
         RUNNERS[harness_id](s)
@@ -332,6 +345,6 @@ def run_turn(
             "error_class": type(exc).__name__,
         }
     finally:
-        if isinstance(s.actor, OpenRouterActor):
+        if actor_override is None and isinstance(s.actor, OpenRouterActor):
             s.actor.client.close()
     return {**s.result(), "status": s.status}

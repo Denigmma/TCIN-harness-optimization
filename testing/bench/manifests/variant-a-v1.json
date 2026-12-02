@@ -1,0 +1,235 @@
+{
+  "config": {
+    "name": "variant-a-v1",
+    "approved": "2026-12-02",
+    "base_url": "https://openrouter.ai/api/v1",
+    "actors": [
+      {
+        "id": "qwen/qwen3-14b",
+        "route": "deepinfra/fp8",
+        "input_usd_per_million": 0.12,
+        "output_usd_per_million": 0.24,
+        "input_modalities": [
+          "text"
+        ]
+      },
+      {
+        "id": "qwen/qwen3-32b",
+        "route": "deepinfra/fp8",
+        "input_usd_per_million": 0.08,
+        "output_usd_per_million": 0.28,
+        "input_modalities": [
+          "text"
+        ]
+      },
+      {
+        "id": "deepseek/deepseek-v4.1-flash",
+        "route": "baidu/fp8",
+        "input_usd_per_million": 0.0507,
+        "output_usd_per_million": 0.2028,
+        "input_modalities": [
+          "text"
+        ]
+      },
+      {
+        "id": "openai/gpt-6-luna",
+        "route": "openai",
+        "input_usd_per_million": 0.1,
+        "output_usd_per_million": 0.5,
+        "input_modalities": [
+          "text"
+        ]
+      },
+      {
+        "id": "anthropic/claude-haiku-5.5",
+        "route": "anthropic",
+        "input_usd_per_million": 0.1,
+        "output_usd_per_million": 0.5,
+        "input_modalities": [
+          "text"
+        ]
+      }
+    ],
+    "harnesses": [
+      {
+        "id": "native"
+      },
+      {
+        "id": "langgraph"
+      },
+      {
+        "id": "codex-cli"
+      }
+    ],
+    "conditions": [
+      "silence",
+      "harrier-0.6b",
+      "qwen3-8b"
+    ],
+    "primary": {
+      "actor": "qwen/qwen3-14b",
+      "harness": "native",
+      "condition": "harrier-0.6b",
+      "control": "silence",
+      "metric": "both_user_turns_pass"
+    },
+    "block_order": [
+      2,
+      6,
+      5,
+      4,
+      1,
+      3,
+      7,
+      8
+    ],
+    "block_salt": "tcin-study-v2-pre-live",
+    "seed": 10000,
+    "limits": {
+      "qualification_usd": 1,
+      "ordinary_usd": 36,
+      "absolute_usd": 40,
+      "decisions_per_turn": 12,
+      "tool_calls_per_turn": 24,
+      "max_output_tokens": 1536
+    },
+    "central": {
+      "decisions_per_episode": 10,
+      "native_input": 3000,
+      "langgraph_input": 3000,
+      "codex_input": 10000,
+      "advised_input_increment": 200,
+      "output": 220
+    },
+    "forecast_margin": 1.25
+  },
+  "actors_config_sha256": "6e95d5aecf7edb2fa9a7d3be7ecdff18b13b7f0f723f6d1fd51d62566cdb5f32",
+  "cases_sha256": {
+    "original/cases.jsonl": "9b7db2bafc728def418bf3d2d058271854b10cc4310d31ef569fefa1835b1bcc",
+    "annotated/outcomes.jsonl": "764597f44d205f1d9391cd5f0d62a41ecdb36915408f3a74fc2679eeaa9ee401"
+  },
+  "checkpoints": {
+    "harrier-0.6b": {
+      "directory": "outputs/harrier-0.6b/full/v1/output/harrier-0.6b/full/checkpoint",
+      "sha256": {
+        "adapter/README.md": "b2cc34ed4375b5b2f0f3110f297e24612548e65070d3307b1a58d1ff4b22cbd6",
+        "adapter/adapter_config.json": "0bcf98d02ddff0089d73d4886db9de457fdaebd22ea5c55ab631c17c77727742",
+        "adapter/adapter_model.safetensors": "53bb00f9eaf94ad01cb48530bff530f71745d63cedfe62565b37268fcdffba4b",
+        "heads.safetensors": "2f96ecf1b6fba4523115469cf671fc5b8b9724c7ce3edf229adb62feae57b57b",
+        "model.json": "60e69d99eeb5d70a38388aa2ee8e00e56029ac610070be90eb0406b6376297d1"
+      }
+    },
+    "qwen3-8b": {
+      "directory": "outputs/qwen3-8b/full/v1/output/qwen3-8b/full/checkpoint",
+      "sha256": {
+        "adapter/README.md": "969b8a591877059f51a00e5ab6de8963dc058ba203ca15e0d4e6b3df33298049",
+        "adapter/adapter_config.json": "84f603307ac0b7db608c3cabf6459f8c5db8fdd08a2ba5d77b2f60ffce9d3c85",
+        "adapter/adapter_model.safetensors": "0bdfa0519b8587e2a7120773cd6d88228e763cc144860dead472d071eb1cd3ee",
+        "heads.safetensors": "3f99e475f1fda72decd8e13e73369018643903682013cfa226e51a0eabf0707e",
+        "model.json": "51b289bd261714ef27747207d416507ee195d98042b0bb526c979aae00829660"
+      }
+    }
+  },
+  "blocks": [
+    [
+      "calendar-book-07",
+      "calendar-reschedule-05",
+      "code-repair-05",
+      "draft-revise-01",
+      "handoff-08",
+      "invoice-audit-08",
+      "service-amend-05",
+      "service-book-01",
+      "source-search-01",
+      "stock-reconcile-04"
+    ],
+    [
+      "calendar-book-08",
+      "calendar-reschedule-04",
+      "code-repair-02",
+      "draft-revise-05",
+      "handoff-05",
+      "invoice-audit-01",
+      "service-amend-03",
+      "service-book-08",
+      "source-search-04",
+      "stock-reconcile-03"
+    ],
+    [
+      "calendar-book-03",
+      "calendar-reschedule-02",
+      "code-repair-01",
+      "draft-revise-02",
+      "handoff-06",
+      "invoice-audit-04",
+      "service-amend-02",
+      "service-book-04",
+      "source-search-05",
+      "stock-reconcile-08"
+    ],
+    [
+      "calendar-book-01",
+      "calendar-reschedule-03",
+      "code-repair-04",
+      "draft-revise-03",
+      "handoff-07",
+      "invoice-audit-05",
+      "service-amend-08",
+      "service-book-02",
+      "source-search-07",
+      "stock-reconcile-05"
+    ],
+    [
+      "calendar-book-02",
+      "calendar-reschedule-08",
+      "code-repair-08",
+      "draft-revise-04",
+      "handoff-01",
+      "invoice-audit-07",
+      "service-amend-07",
+      "service-book-03",
+      "source-search-03",
+      "stock-reconcile-01"
+    ],
+    [
+      "calendar-book-05",
+      "calendar-reschedule-01",
+      "code-repair-06",
+      "draft-revise-08",
+      "handoff-04",
+      "invoice-audit-03",
+      "service-amend-06",
+      "service-book-05",
+      "source-search-02",
+      "stock-reconcile-02"
+    ],
+    [
+      "calendar-book-06",
+      "calendar-reschedule-07",
+      "code-repair-07",
+      "draft-revise-07",
+      "handoff-02",
+      "invoice-audit-06",
+      "service-amend-01",
+      "service-book-06",
+      "source-search-08",
+      "stock-reconcile-06"
+    ],
+    [
+      "calendar-book-04",
+      "calendar-reschedule-06",
+      "code-repair-03",
+      "draft-revise-06",
+      "handoff-03",
+      "invoice-audit-02",
+      "service-amend-04",
+      "service-book-07",
+      "source-search-06",
+      "stock-reconcile-07"
+    ]
+  ],
+  "jobs_per_block": 450,
+  "primary_ci": "Paired 95% bootstrap over task families, 2000 draws, seed 1701.",
+  "cost_stop": "After at least one full block, compare 1.25 times the sum over actor/harness/condition cells of the larger of their observed mean block cost and latest block cost with the ordinary budget remaining. Preserve the shared case prefix.",
+  "qualification": "Independent synthetic two-turn stock inspection. Document actual tool results in both turns, TCIN-style feedback delivery and continued conversation across wire protocols. Qualification never enters outcome counts."
+}
