@@ -56,16 +56,55 @@ class GuardedClient:
 SCOPE_FIELDS = ("episode_id", "turn", "harness_id", "condition", "actor_id", "phase")
 
 
+def scoped_requests(db, scope, *, bodies=False):
+    """Project immutable physical attempts and authenticate every replacement link."""
+    columns = (
+        "id,ordinal,endpoint,route_tag,payload_sha256,status,error_code,cost_pico,"
+        "reserved_pico,created_utc"
+    )
+    if bodies:
+        columns += ",response_json"
+    physical = [
+        dict(row)
+        for row in db.execute(
+            f"""SELECT {columns} FROM paid_requests WHERE
+            (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?) ORDER BY id""",
+            scope,
+        )
+    ]
+    effective = billing.effective_rows(physical)
+    if sorted(effective) != list(range(1, len(effective) + 1)):
+        raise ValueError("Noncontiguous logical billing ordinals")
+    for ordinal in {
+        billing.logical_ordinal(row["ordinal"])
+        for row in physical
+        if row["ordinal"] < 0
+    }:
+        try:
+            chain = billing._decision_rows(db, scope, ordinal)
+        except billing.PaidError as error:
+            raise ValueError(
+                "Invalid source audit for a physical billing attempt"
+            ) from error
+        if not chain or chain[-1]["id"] != effective[ordinal]["id"]:
+            raise ValueError(
+                "Physical billing projection differs from its source audit"
+            )
+    return effective
+
+
 def _retry_source(db, scope, rows, ordinal, receipt, event, audit_id):
-    """Prove the only eligible send is a physical replacement of this rejected decision."""
-    if len(rows) != ordinal or not rows or rows[-1]["ordinal"] != ordinal:
+    """Prove that the no-send applies to the latest physical attempt of this decision."""
+    if (
+        len(rows) != ordinal
+        or not rows
+        or billing.logical_ordinal(rows[-1]["ordinal"]) != ordinal
+    ):
         return None
-    physical = db.execute(
-        """SELECT * FROM paid_requests WHERE
-        (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?) ORDER BY id""",
-        tuple(scope[k] for k in SCOPE_FIELDS),
-    ).fetchall()
-    effective = {abs(r["ordinal"]): r for r in physical}
+    try:
+        effective = scoped_requests(db, tuple(scope[k] for k in SCOPE_FIELDS))
+    except ValueError:
+        return None
     if set(effective) != set(range(1, ordinal + 1)):
         return None
     columns = ("id", "ordinal", "endpoint", "payload_sha256", "status")
@@ -74,14 +113,16 @@ def _retry_source(db, scope, rows, ordinal, receipt, event, audit_id):
         for i, saved in enumerate(rows, 1)
     ):
         return None
-    source = effective[ordinal]
+    source = db.execute(
+        "SELECT * FROM paid_requests WHERE id=?", (effective[ordinal]["id"],)
+    ).fetchone()
     if (
-        source["ordinal"] != ordinal
+        billing.logical_ordinal(source["ordinal"]) != ordinal
         or not billing._retryable(db, source)
         or any(effective[i]["status"] != "settled" for i in range(1, ordinal))
         or source["payload_sha256"] != event["payload_sha256"]
         or source["endpoint"] != event["endpoint"]
-        or set(event["blocking_request_ids"]).intersection(r["id"] for r in physical)
+        or any(row["id"] in event["blocking_request_ids"] for row in effective.values())
     ):
         return None
     prior = receipt.get("recovery", [])
@@ -102,22 +143,22 @@ def _retry_source(db, scope, rows, ordinal, receipt, event, audit_id):
     ).fetchone()
     if not established:
         return None
-    # The named blockers must really have been open at the denial boundary. A financial
-    # source is distinct from these blockers and has already become retry-eligible.
-    for blocker in event["blocking_request_ids"]:
-        later = db.execute(
-            """SELECT 1 FROM paid_audits WHERE request_id=? AND id>?
-            AND event IN ('settled','rejected','quarantined_429') LIMIT 1""",
-            (blocker, audit_id),
-        ).fetchone()
-        earlier = db.execute(
-            """SELECT 1 FROM paid_audits WHERE request_id=? AND id<?
-            AND event='reserve' LIMIT 1""",
-            (blocker, audit_id),
-        ).fetchone()
-        if not (later and earlier):
-            return None
     return source["id"]
+
+
+def _closed_blocker(db, request_id, gate_id):
+    """Confirm this request was reserved, open at denial, and closed afterwards."""
+    events = db.execute(
+        """SELECT event,id FROM paid_audits WHERE request_id=?
+           AND event IN ('reserve','settled','rejected','quarantined_429') ORDER BY id""",
+        (request_id,),
+    ).fetchall()
+    return (
+        len(events) >= 2
+        and events[0]["event"] == "reserve"
+        and events[0]["id"] < gate_id < events[1]["id"]
+        and events[1]["event"] in {"settled", "rejected", "quarantined_429"}
+    )
 
 
 def no_send_proof(study, scope, receipt, rows):
@@ -175,6 +216,10 @@ def no_send_proof(study, scope, receipt, rows):
             if len(states) != len(blockers) or any(
                 state not in {"settled", "rejected", "quarantined_429"}
                 for state in states
+            ):
+                return None
+            if not all(
+                _closed_blocker(db, blocker, selected["id"]) for blocker in blockers
             ):
                 return None
             retry_source = None

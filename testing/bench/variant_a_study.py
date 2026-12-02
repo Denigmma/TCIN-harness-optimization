@@ -129,6 +129,7 @@ def preflight(study, design):
         "tests/test_variant_a_waves.py",
         "tests/test_remote_advisor_supervisor.py",
         "tests/test_variant_a_retry_gate.py",
+        "tests/test_variant_a_physical_retry.py",
     ]
     clean = {
         k: v
@@ -391,6 +392,7 @@ def run_block(
 
     _, cases, outcomes = corpus(DATA)
     if gpu_waves:
+        from testing.bench.variant_a_runner import pending_rate_limit
         from testing.bench.variant_a_waves import schedule
 
         def execute_job(job):
@@ -415,6 +417,9 @@ def run_block(
             index_episode,
             announce,
             wait_for_supervisor=wait_for_supervisor,
+            billing_delay=(lambda job, receipt: pending_rate_limit(study, job, receipt))
+            if retry_429
+            else None,
         )
     pending = iter(ordered_jobs(design, block))
     active = {}

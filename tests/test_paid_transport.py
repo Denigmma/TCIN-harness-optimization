@@ -949,3 +949,253 @@ def test_changed_dispatch_set_requires_two_new_snapshots(timed_ledger, monkeypat
         == "awaiting_second_snapshot"
     )
     assert pt.totals(db)["blocking_uncertain"] == 1 and not pt.retryable_429(db, 1)
+
+
+def repeated_provider_fixture(db, clock, monkeypatch):
+    sends = []
+    queries = []
+
+    def error(_, endpoint, raw):
+        assert endpoint == "chat/completions"
+        num = len(sends) + 1
+        gen = f"gen-separate-physical-{num}"
+        sends.append(raw)
+        body = {
+            "id": gen,
+            "error": {
+                "code": 429,
+                "metadata": {
+                    "provider_name": "DeepInfra",
+                    "limit_source": "upstream_provider_shared_pool",
+                },
+            },
+        }
+        headers = (
+            {"x-ratelimit-reset": str(round((clock[0] + 4200) * 1000))}
+            if num == 3
+            else {}
+        )
+        return (
+            429,
+            body,
+            pt._wire_evidence(headers, json.dumps(body).encode(), body, 429),
+        )
+
+    def lookup(_, gen):
+        queries.append((gen, clock[0]))
+        return {"http_status": 404}
+
+    monkeypatch.setattr(pt, "_http_post", error)
+    monkeypatch.setattr(pt, "_exact_generation_status", lookup)
+    monkeypatch.setattr(
+        pt.time, "sleep", lambda wait: clock.__setitem__(0, clock[0] + wait)
+    )
+    return sends, queries
+
+
+def one_quarantine(db, clock, attempt):
+    with pytest.raises(pt.PaidError, match="Ambiguous"):
+        (client(db) if attempt == 1 else authorize_retry(db)).post_chat(BODY)
+    first = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    assert first["status"] == "awaiting_second_snapshot"
+    clock[0] += 61
+    result = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    assert result["status"] == "quarantined_429"
+    return result["request_id"]
+
+
+def test_four_identified_failures_independent_money_provenance_clock_and_terminal_hold(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    sends, queries = repeated_provider_fixture(db, clock, monkeypatch)
+    full = pt._route_ceiling(pt.ROUTES[ACTOR], 600)
+    starts = []
+    for attempt in range(1, 5):
+        starts.append(clock[0])
+        rid = one_quarantine(db, clock, attempt)
+        assert pt.totals(db)["reserved_usd"] == attempt * full / pt.SCALE
+        assert pt.totals(db)["incurred_usd"] == 0
+        assert sum(q[0] == f"gen-separate-physical-{attempt}" for q in queries) == 2
+        if attempt == 4:
+            assert (
+                not pt.retryable_429(db, rid)
+                and pt.retry_not_before_utc(db, rid) is None
+            )
+            break
+        assert pt.retryable_429(db, rid) and not pt.retryable_429(db, rid - 1)
+        deadline = pt.retry_not_before_utc(db, rid)
+        if attempt >= 2:
+            minimum = 900 if attempt == 2 else 4200
+            assert starts[-1] + minimum < deadline <= starts[-1] + minimum + 5.001
+            raw, n_in, n_out, reserve = pt._prepared(
+                BODY, ACTOR, pt.ROUTES[ACTOR], "chat/completions", 600
+            )
+            with pytest.raises(pt.ProviderCooldown) as deferred:
+                authorize_retry(db)._begin(
+                    "chat/completions", raw, n_in, n_out, reserve, 1
+                )
+            assert deferred.value.not_before_utc == deadline
+        clock[0] = max(clock[0], deadline)
+    assert len(set(sends)) == 1 and len(sends) == 4
+    assert [r[0] for r in status(db)] == [1, -1, -1_000_001, -2_000_001]
+    assert all(r[1:] == ("quarantined_429", full, None) for r in status(db))
+    assert pt.totals(db)["decisions_held_after_four_rate_limits"] == 1
+    with pytest.raises(pt.PaidError, match="terminal"):
+        authorize_retry(db).post_chat(BODY)
+    assert len(sends) == 4
+
+
+def test_third_success_replays_and_keeps_other_logical_decisions_independent(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    sends, _ = repeated_provider_fixture(db, clock, monkeypatch)
+    one_quarantine(db, clock, 1)
+    rid = one_quarantine(db, clock, 2)
+    clock[0] = pt.retry_not_before_utc(db, rid)
+
+    def success(*args):
+        sends.append(args[-1])
+        return reply("gen-success-" + str(len(sends)))
+
+    monkeypatch.setattr(pt, "_http_post", success)
+    actor = authorize_retry(db)
+    answer = actor.post_chat(BODY)
+    assert client(db).post_chat(BODY) == answer
+    actor.post_chat(BODY)
+    assert [r[0] for r in status(db)] == [1, -1, -1_000_001, 2]
+    assert len(sends) == 4
+    with sqlite3.connect(db) as con:
+        con.row_factory = sqlite3.Row
+        rows = con.execute("SELECT * FROM paid_requests ORDER BY id").fetchall()
+        assert {k: r["id"] for k, r in pt.effective_rows(rows).items()} == {1: 3, 2: 4}
+        con.execute(
+            "UPDATE paid_audits SET details_json=json_set(details_json,'$.attempt', 99) WHERE request_id=3 AND event='retry_429'"
+        )
+    with pytest.raises(pt.PaidError, match="source"):
+        client(db).post_chat(BODY)
+    assert len(sends) == 4
+
+
+def test_two_physical_negatives_require_two_specific_spaced_negative_lookups(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    sends, _ = repeated_provider_fixture(db, clock, monkeypatch)
+    one_quarantine(db, clock, 1)
+    rid = one_quarantine(db, clock, 2)
+    assert pt.retryable_429(db, rid)
+    with sqlite3.connect(db) as con:
+        con.execute(
+            "UPDATE paid_audits SET created_utc=? WHERE request_id=? AND event='429_generation_get'",
+            (clock[0], rid),
+        )
+    assert not pt.retryable_429(db, rid)
+    with pytest.raises(pt.PaidError, match="terminal"):
+        authorize_retry(db).post_chat(BODY)
+    assert len(sends) == 2
+
+
+def test_repeated_429_requires_current_wallet_headroom_and_no_output(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    sends, _ = repeated_provider_fixture(db, clock, monkeypatch)
+    one_quarantine(db, clock, 1)
+    rid = one_quarantine(db, clock, 2)
+    clock[0] = pt.retry_not_before_utc(db, rid)
+    monkeypatch.setattr(
+        pt, "read_credit_status", lambda _: {"available": True, "remaining": 0.001}
+    )
+    with pytest.raises(pt.PaidError, match="current account"):
+        authorize_retry(db).post_chat(BODY)
+    assert len(sends) == 2 and len(status(db)) == 2
+    body = {"id": "gen-rate", "usage": {"output_tokens": 5}, "error": {"code": 429}}
+    assert pt._wire_evidence({}, b"", body, 429)["has_output"]
+
+
+def test_additional_physical_attempts_are_one_scientific_decision():
+    from testing.bench.variant_a_report import costs
+
+    base = {
+        "phase": "ordinary",
+        "actor_id": ACTOR,
+        "harness_id": "native",
+        "condition": "silent",
+        "episode_id": "case",
+        "turn": 1,
+        "status": "quarantined_429",
+        "reserved_pico": 200,
+        "cost_pico": None,
+        "input_tokens": None,
+        "output_tokens": None,
+    }
+    value = costs([{**base, "ordinal": p} for p in (1, -1, -1000001, -2000001, 2)])
+    assert (
+        value["dispatched_requests"],
+        value["unique_billing_decisions"],
+        value["retry_send_reservations"],
+    ) == (5, 2, 3)
+
+
+def test_ordinary_reserve_uses_persisted_ceiling_without_account_polls(
+    ledger, monkeypatch
+):
+    def no_account(*_):
+        pytest.fail("A normal dispatch cannot add two account GETs per POST")
+
+    monkeypatch.setattr(pt, "read_key_status", no_account)
+    monkeypatch.setattr(pt, "read_credit_status", no_account)
+    monkeypatch.setattr(pt, "_http_post", lambda *_: reply())
+    assert client(ledger).post_chat(BODY)["generation_id"] == "gen-test-01"
+
+
+def test_conflicting_second_generation_id_remains_fully_held(timed_ledger, monkeypatch):
+    db, clock = timed_ledger
+    repeated_provider_fixture(db, clock, monkeypatch)
+    one_quarantine(db, clock, 1)
+    previous = "gen-separate-physical-1"
+    error = {
+        "code": 429,
+        "metadata": {
+            "provider_name": "DeepInfra",
+            "limit_source": "upstream_provider_shared_pool",
+        },
+    }
+    body = {"id": previous, "error": error}
+    monkeypatch.setattr(
+        pt, "_http_post", lambda *_: (429, body, pt._wire_evidence({}, b"", body, 429))
+    )
+    with pytest.raises(pt.PaidError, match="Ambiguous"):
+        authorize_retry(db).post_chat(BODY)
+    with sqlite3.connect(db) as con:
+        row = con.execute(
+            "SELECT status,error_code,generation_id,reserved_pico FROM paid_requests WHERE id=2"
+        ).fetchone()
+        assert row == (
+            "unknown",
+            "conflicting_rate_limit_generation",
+            None,
+            pt._route_ceiling(pt.ROUTES[ACTOR], 600),
+        )
+    assert (
+        pt.reconcile_pending_429(db, api_key=KEY)["status"]
+        == "ineligible_blocking_request"
+    )
+    assert not pt.retryable_429(db, 2) and pt.totals(db)["blocking_uncertain"] == 1
+
+
+def test_partial_without_id_never_uses_legacy_aggregate_release(
+    timed_ledger, monkeypatch
+):
+    db, _ = timed_ledger
+    body = {"output": [{"type": "message"}], "error": {"code": 429}}
+    monkeypatch.setattr(
+        pt, "_http_post", lambda *_: (429, body, pt._wire_evidence({}, b"", body, 429))
+    )
+    with pytest.raises(pt.PaidError, match="Ambiguous"):
+        client(db).post_chat(BODY)
+    with pytest.raises(pt.PaidError, match="output"):
+        pt.reconcile_429(db, 1, api_key=KEY)
+    assert not pt.retryable_429(db, 1) and pt.totals(db)["blocking_uncertain"] == 1

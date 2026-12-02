@@ -38,7 +38,13 @@ def payment_prefix(rows):
     if not rows or any(r["status"] != "settled" for r in rows):
         raise ValueError("A parked GPU state requires settled actor decisions")
     return [
-        [r["id"], abs(r["ordinal"]), r["endpoint"], r["payload_sha256"]] for r in rows
+        [
+            r["id"],
+            billing.logical_ordinal(r["ordinal"]),
+            r["endpoint"],
+            r["payload_sha256"],
+        ]
+        for r in rows
     ]
 
 
@@ -465,6 +471,7 @@ def schedule(
     *,
     poll=2.0,
     wait_for_supervisor=False,
+    billing_delay=None,
 ):
     """Use one worker only while an episode can make progress under its current condition."""
     from scripts.remote_advisor_supervisor import (
@@ -476,6 +483,8 @@ def schedule(
     queue = AdvisorQueue(queue_dir)
     remaining = deque(jobs)
     parked = {}
+    rate_limited = {}
+    released_sources = {}
     active = {}
     holds = []
     done = 0
@@ -488,9 +497,14 @@ def schedule(
     clear_frontier(queue_dir)
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            while remaining or active or parked:
+            while remaining or active or parked or rate_limited:
                 if not holds:
                     tick()
+                    for job, (source, deadline) in list(rate_limited.items()):
+                        if deadline <= time.time():
+                            released_sources[job] = source
+                            remaining.append(job)
+                            del rate_limited[job]
                     if parked:
                         statuses = queue.read(list({key for key in parked.values()}))
                         for job, key in list(parked.items()):
@@ -509,10 +523,11 @@ def schedule(
                         job = remaining.popleft()
                         active[pool.submit(run, job)] = job
                 if not active:
-                    if holds or not parked:
+                    if holds or not (parked or rate_limited):
                         break
-                    publish_frontier(queue_dir, block, sorted(set(parked.values())))
-                    frontier = True
+                    if parked:
+                        publish_frontier(queue_dir, block, sorted(set(parked.values())))
+                        frontier = True
                     time.sleep(poll)
                     continue
                 ready, _ = wait(active, timeout=poll, return_when=FIRST_COMPLETED)
@@ -526,6 +541,21 @@ def schedule(
                         if status == "awaiting_gpu":
                             parked[job] = record["wave_checkpoint"]["request_id"]
                             continue
+                        if status == "infrastructure_error" and billing_delay:
+                            retry = billing_delay(job, record)
+                            if retry and (
+                                released_sources.get(job) != retry[0]
+                                or retry[1] > time.time()
+                            ):
+                                rate_limited[job] = retry
+                                announce(
+                                    study,
+                                    "rate_limit_deferred",
+                                    cell=job,
+                                    source_request_id=retry[0],
+                                    not_before_utc=retry[1],
+                                )
+                                continue
                     except Exception as error:  # noqa: BLE001 - return a durable infrastructure hold
                         status, reason = "infrastructure_error", type(error).__name__
                     if status in {"completed", "actor_failure"}:

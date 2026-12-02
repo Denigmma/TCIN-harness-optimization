@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from statistics import median
 
+from tcin_harness.paid_transport import attempt_number, logical_ordinal
 from testing.bench import journal
 from testing.bench import variant_a_wave_report as waves
 from testing.bench.variant_a_design import FROZEN
@@ -190,11 +191,12 @@ def billing(study):
             dict(r)
             for r in db.execute("""SELECT r.id AS billing_id,r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
                 r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
-                first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events
+                first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold
                 FROM paid_requests AS r LEFT JOIN (
                   SELECT request_id,min(CASE WHEN event IN ('received','unknown','rejected','audit_hold','settled')
                      THEN created_utc END) AS first_observation_utc,
-                     sum(CASE WHEN event='replay' THEN 1 ELSE 0 END) AS replay_events
+                     sum(CASE WHEN event='replay' THEN 1 ELSE 0 END) AS replay_events,
+                     max(CASE WHEN event='bounded_429_hold' THEN 1 ELSE 0 END) AS bounded_hold
                   FROM paid_audits WHERE request_id IS NOT NULL GROUP BY request_id
                 ) AS first ON first.request_id=r.id""")
         ], True
@@ -251,7 +253,7 @@ def costs(rows):
                 r.get(k)
                 for k in ("phase", "actor_id", "harness_id", "condition", "episode_id")
             )
-            logical.add((*identity, r["turn"], abs(r["ordinal"])))
+            logical.add((*identity, r["turn"], logical_ordinal(r["ordinal"])))
             spans[identity].append((start, end))
         if start is not None and end is not None and end >= start:
             times.append(end - start)
@@ -280,6 +282,14 @@ def costs(rows):
     return {
         "dispatched_requests": len(rows),
         "unique_billing_decisions": len(logical),
+        "dispatched_by_physical_attempt": dict(
+            collections.Counter(
+                attempt_number(r["ordinal"]) for r in rows if "ordinal" in r
+            )
+        ),
+        "decisions_held_after_four_rate_limits": sum(
+            r.get("bounded_hold", 0) for r in rows
+        ),
         "retry_send_reservations": sum(r.get("ordinal", 0) < 0 for r in rows),
         "cached_response_replays": sum(r.get("replay_events", 0) for r in rows),
         "requests_with_confirmed_charge": sum(r["cost_pico"] is not None for r in rows),

@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -134,6 +135,69 @@ HARD = 40 * SCALE
 MAX_BODY = 100_000
 MAX_REPLY = 4_000_000
 MAX_COMPLETION = 1536
+
+
+ORDINAL_STRIDE = 1_000_000
+MAX_RATE_ATTEMPTS = 4
+SCOPE_FIELDS = ("episode_id", "turn", "harness_id", "condition", "actor_id", "phase")
+
+
+def physical_ordinal(logical, attempt):
+    """Keep the original positive ordinal and its historical negative first retry."""
+    if type(logical) is not int or not 1 <= logical < ORDINAL_STRIDE:
+        raise ValueError("Invalid logical decision ordinal")
+    if type(attempt) is not int or not 1 <= attempt <= MAX_RATE_ATTEMPTS:
+        raise ValueError("Invalid physical attempt number")
+    return logical if attempt == 1 else -((attempt - 2) * ORDINAL_STRIDE + logical)
+
+
+def logical_ordinal(physical):
+    """Decode a stored ordinal without conflating retries of different decisions."""
+    if (
+        type(physical) is not int
+        or physical >= ORDINAL_STRIDE
+        or physical <= -(MAX_RATE_ATTEMPTS - 1) * ORDINAL_STRIDE
+        or not abs(physical) % ORDINAL_STRIDE
+    ):
+        raise ValueError("Invalid physical decision ordinal")
+    return abs(physical) % ORDINAL_STRIDE
+
+
+def attempt_number(physical):
+    """Return one-based physical attempt number for an encoded decision."""
+    logical_ordinal(physical)
+    return 1 if physical > 0 else 2 + abs(physical) // ORDINAL_STRIDE
+
+
+def effective_rows(rows):
+    """Project physical rows of one scope to final attempts, validating predecessor linkage fields."""
+    latest = {}
+    for value in sorted(rows, key=lambda x: x["id"]):
+        row = dict(value)
+        physical = row["ordinal"]
+        n = logical_ordinal(physical)
+        attempt = attempt_number(physical)
+        previous = latest.get(n)
+        if (
+            previous is None
+            and attempt != 1
+            or previous is not None
+            and (
+                attempt != attempt_number(previous["ordinal"]) + 1
+                or previous["status"] not in {"quarantined_429", "rejected"}
+                or previous["status"] == "rejected"
+                and previous.get("cost_pico") not in (0, None)
+                or previous.get("error_code")
+                not in {None, "http_429", "unexpected_http_429"}
+                or any(
+                    row.get(k) != previous.get(k)
+                    for k in ("payload_sha256", "endpoint", "route_tag", *SCOPE_FIELDS)
+                )
+            )
+        ):
+            raise ValueError("Invalid physical retry chain")
+        latest[n] = row
+    return latest
 
 
 @dataclass(frozen=True)
@@ -399,6 +463,9 @@ def totals(db_path):
         pause = con.execute(
             "SELECT value FROM paid_metadata WHERE key='429_not_before'"
         ).fetchone()
+        exhausted = con.execute(
+            "SELECT count(DISTINCT request_id) FROM paid_audits WHERE event='bounded_429_hold'"
+        ).fetchone()[0]
     costs = {"qualification": 0, "ordinary": 0}
     reserved = uncertain = 0
     counts = {}
@@ -413,6 +480,7 @@ def totals(db_path):
         "reserved_usd": reserved / SCALE,
         "uncertain": uncertain,
         "blocking_uncertain": uncertain - counts.get("quarantined_429", 0),
+        "decisions_held_after_four_rate_limits": exhausted,
         "quarantined_429": counts.get("quarantined_429", 0),
         "not_before_utc": float(pause[0]) if pause else 0,
         "qualification_usd": costs["qualification"] / SCALE,
@@ -637,8 +705,18 @@ def _wire_evidence(headers, raw, body, status):
     if status == 429:
         info["has_output"] = bool(
             isinstance(body, dict)
-            and any(body.get(k) for k in ("output", "output_text", "choices"))
+            and (
+                any(body.get(k) for k in ("output", "output_text", "choices"))
+                or isinstance(body.get("usage"), dict)
+                and any(
+                    body["usage"].get(k) for k in ("completion_tokens", "output_tokens")
+                )
+            )
         )
+        reset = headers.get("x-ratelimit-reset", "").strip()
+        if re.fullmatch(r"[0-9]{12,15}", reset):
+            # OpenRouter specifies an absolute Unix timestamp in milliseconds.
+            info["rate_limit_reset_utc"] = int(reset) / 1000
         delay = headers.get("retry-after", "").strip()
         try:
             seconds = (
@@ -816,29 +894,23 @@ class PaidClient:
                 proof = json.loads(no_send[0])
                 if proof["payload_sha256"] != digest or proof["endpoint"] != api:
                     raise PaidError("Mutation of a previously blocked no-send ordinal")
-            row = con.execute(
-                """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
-                    AND ordinal IN (?,?) ORDER BY ordinal LIMIT 1""",
-                (*self.scope, ordinal, -ordinal),
-            ).fetchone()
+            chain = _decision_rows(con, self.scope, ordinal)
+            row = chain[-1] if chain else None
+            physical = ordinal
             if row:
                 if row["payload_sha256"] != digest or row["endpoint"] != api:
                     raise PaidError("Mutation of a previously reserved ordinal")
                 if row["status"] == "settled":
                     _audit(con, row["id"], "replay", {})
                     return row["id"], json.loads(row["response_json"])
-                if not self.retry_rejected_429 or not _retryable(con, row):
+                if not self.retry_rejected_429 or not _retryable(con, row, chain):
                     raise PaidError(
                         "Previously issued ordinal is terminal or unresolved"
                     )
-                # The sign distinguishes physical sends under the existing unique key.
-                # Both retain the same logical decision, immutable payload and actor.
-                ordinal = -ordinal
-            pending_pause = con.execute(
-                "SELECT value FROM paid_metadata WHERE key='429_not_before'"
-            ).fetchone()
-            if pending_pause and time.time() < float(pending_pause[0]):
-                raise ProviderCooldown(pending_pause[0])
+                physical = physical_ordinal(ordinal, len(chain) + 1)
+            deadline = _deadline(con, row if chain else None)
+            if time.time() < deadline:
+                raise ProviderCooldown(deadline)
             n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429') THEN 1 ELSE 0 END),
                          coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
                          coalesce(sum(CASE WHEN phase='qualification' THEN
@@ -866,7 +938,7 @@ class PaidClient:
                 )
                 no_send_details.update(
                     scope_key=scope_key,
-                    ordinal=abs(ordinal),
+                    ordinal=ordinal,
                     endpoint=api,
                     payload_sha256=digest,
                     blocking_request_ids=blockers,
@@ -887,20 +959,63 @@ class PaidClient:
             ).fetchone()
             if observed_allowance is not None:
                 limits.append(int(observed_allowance[0]))
+            full_reserve = max(reserve, _route_ceiling(self.route, n_output))
+            required = full_reserve if row else reserve
             if (
-                n[1] + _route_ceiling(self.route, n_output) > HARD
-                or n[1] + reserve > min(limits)
+                n[1] + full_reserve > HARD
+                or n[1] + required > min(limits)
                 or self.phase == "qualification"
-                and n[2] + reserve > QUAL
+                and n[2] + required > QUAL
             ):
                 raise PaidError("Insufficient unreserved study allowance")
+            account_evidence = {}
+            if row:
+                # The account and key are shared. Retry reservations require a fresh
+                # capacity check. Ordinary decisions use the latest durable ceiling.
+                key_status = read_key_status(self._key)
+                balance = read_credit_status(self._key)
+                remaining = []
+                if (
+                    b["key_remaining"] is not None
+                    or key_status.get("limit") is not None
+                ):
+                    if key_status.get("limit_remaining") is None:
+                        raise PaidError("Current key allowance is unavailable")
+                    remaining.append(_money(key_status["limit_remaining"]))
+                if not balance.get("available") or balance.get("remaining") is None:
+                    raise PaidError("Current wallet allowance is unavailable")
+                remaining.append(_money(max(0, balance["remaining"])))
+                held = con.execute(
+                    "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status='quarantined_429'"
+                ).fetchone()[0]
+                headroom = min(remaining)
+                ceiling = n[1] - held + headroom
+                con.execute(
+                    """INSERT INTO paid_metadata(key,value) VALUES ('429_dispatch_limit_pico',?)
+                    ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                    (str(ceiling),),
+                )
+                if held + full_reserve > headroom:
+                    _audit(
+                        con,
+                        row["id"],
+                        "retry_capacity_hold",
+                        {
+                            "headroom_pico": headroom,
+                            "reserved_pico": held,
+                            "required_pico": full_reserve,
+                        },
+                    )
+                    con.commit()
+                    raise PaidError("Insufficient current account allowance")
+                account_evidence["available_account_headroom_pico"] = headroom
             rid = con.execute(
                 """INSERT INTO paid_requests(episode_id,turn,harness_id,condition,actor_id,phase,ordinal,
               endpoint,route_tag,payload_sha256,request_bytes,input_bound,output_bound,reserved_pico,status,created_utc)
               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'in_flight',?)""",
                 (
                     *self.scope,
-                    ordinal,
+                    physical,
                     api,
                     self.route.tag,
                     digest,
@@ -919,6 +1034,7 @@ class PaidClient:
                     "input_bound": n_input,
                     "output_bound": n_output,
                     "reserved_pico": reserve,
+                    **account_evidence,
                 },
             )
             if row:
@@ -926,7 +1042,12 @@ class PaidClient:
                     con,
                     rid,
                     "retry_429",
-                    {"source_request_id": row["id"], "logical_ordinal": abs(ordinal)},
+                    {
+                        "source_request_id": row["id"],
+                        "logical_ordinal": ordinal,
+                        "attempt": len(chain) + 1,
+                        "not_before_utc": deadline,
+                    },
                 )
             return rid, None
 
@@ -942,6 +1063,21 @@ class PaidClient:
     ):
         with _conn(self.db_path) as con:
             con.execute("BEGIN IMMEDIATE")
+            rate_limited = reason in {"http_429", "unexpected_http_429"}
+            if rate_limited and values.get("generation_id"):
+                other = con.execute(
+                    "SELECT id FROM paid_requests WHERE generation_id=? AND id<>?",
+                    (values["generation_id"], rid),
+                ).fetchone()
+                if other:
+                    # One upstream reference cannot attest to two physical sends.
+                    # Retain both write-ahead reservations and the conflicting evidence.
+                    values.pop("generation_id")
+                    reason = "conflicting_rate_limit_generation"
+                    audit_details = {
+                        **(audit_details or {}),
+                        "reference_already_on_request": other[0],
+                    }
             updates = {
                 "status": status,
                 "error_code": reason,
@@ -957,11 +1093,39 @@ class PaidClient:
             _audit(con, rid, status, {"reason": reason, **(audit_details or {})})
             if reconciliation is not None and status == "settled":
                 _audit(con, rid, "reconciled_received", reconciliation)
-            if reason in {"http_429", "unexpected_http_429"}:
+            if rate_limited:
+                row = con.execute(
+                    "SELECT ordinal,output_bound FROM paid_requests WHERE id=?", (rid,)
+                ).fetchone()
+                if status == "unknown":
+                    full = _route_ceiling(self.route, row["output_bound"])
+                    con.execute(
+                        "UPDATE paid_requests SET reserved_pico=max(reserved_pico, ?) WHERE id=?",
+                        (full, rid),
+                    )
+                if attempt_number(row["ordinal"]) == MAX_RATE_ATTEMPTS:
+                    _audit(
+                        con,
+                        rid,
+                        "bounded_429_hold",
+                        {
+                            "attempts": MAX_RATE_ATTEMPTS,
+                            "logical_ordinal": logical_ordinal(row["ordinal"]),
+                            "reason": "HTTP 429 on the fourth physical attempt of this decision",
+                            "http_status": 429,
+                            "limit_source": (audit_details or {})
+                            .get("wire", {})
+                            .get("limit_source"),
+                        },
+                    )
                 seconds = (
                     (audit_details or {}).get("wire", {}).get("retry_after_seconds", 60)
                 )
-                not_before = time.time() + max(60, seconds)
+                now = time.time()
+                reset = (
+                    (audit_details or {}).get("wire", {}).get("rate_limit_reset_utc", 0)
+                )
+                not_before = max(now + max(60, seconds), reset)
                 con.execute(
                     """INSERT INTO paid_metadata(key,value) VALUES ('429_not_before',?)
                     ON CONFLICT(key) DO UPDATE SET value=CAST(max(CAST(value AS REAL),CAST(excluded.value AS REAL)) AS TEXT)""",
@@ -1022,6 +1186,13 @@ class PaidClient:
                 and isinstance(err, dict)
                 and not header_id
                 and not body.get("id")
+                and not any(body.get(k) for k in ("choices", "output", "output_text"))
+                and not (
+                    isinstance(usage, dict)
+                    and any(
+                        usage.get(k) for k in ("completion_tokens", "output_tokens")
+                    )
+                )
                 and (explicit_zero or gateway_rejection and not usage)
             ):
                 self._outcome(
@@ -1330,7 +1501,7 @@ def _identified_rate_limit(con, row, key):
         or wire.get("response_type") != "json_error"
         or wire.get("error_code") != 429
         or wire.get("http_status") != 429
-        or wire.get("has_output") is True
+        or wire.get("has_output") is not False
         or detail.get("malformed_cost") is True
     ):
         raise PaidError(
@@ -1338,7 +1509,12 @@ def _identified_rate_limit(con, row, key):
         )
     audit = _exact_generation_status(key, row["generation_id"])
     code = audit["http_status"]
-    _audit(con, row["id"], "429_generation_get", audit)
+    _audit(
+        con,
+        row["id"],
+        "429_generation_get",
+        {"generation_id": row["generation_id"], **audit},
+    )
     if code == 404:
         return None
     if code != 200 or "total_cost" not in audit:
@@ -1428,6 +1604,13 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             raise PaidError(
                 "Only a recorded HTTP 429 without attributable usage qualifies"
             )
+        primary = con.execute(
+            "SELECT details_json FROM paid_audits WHERE event='unknown' AND request_id=? ORDER BY id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        info = json.loads(primary[0]) if primary else {}
+        if info.get("malformed_cost") or info.get("wire", {}).get("has_output"):
+            raise PaidError("Rate-limit error contains output or ambiguous cost")
         now = time.time()
         previous = con.execute(
             "SELECT details_json,created_utc FROM paid_audits WHERE event='429_account_snapshot' AND request_id=? ORDER BY id DESC LIMIT 1",
@@ -1624,44 +1807,163 @@ def reconcile_pending_429(db_path, *, api_key=None, wait=True):
     return {"request_id": ident, **result}
 
 
-def _retryable(con, row):
+def _decision_rows(con, scope, ordinal):
+    physical = [physical_ordinal(ordinal, i) for i in range(1, MAX_RATE_ATTEMPTS + 1)]
+    rows = con.execute(
+        """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
+        AND ordinal IN (?,?,?,?) ORDER BY id""",
+        (*scope, *physical),
+    ).fetchall()
+    try:
+        effective_rows(rows)
+    except ValueError:
+        raise PaidError("Invalid physical billing history") from None
+    for old, new in itertools.pairwise(rows):
+        audit = con.execute(
+            "SELECT details_json FROM paid_audits WHERE event='retry_429' AND request_id=?",
+            (new["id"],),
+        ).fetchall()
+        if len(audit) != 1:
+            raise PaidError("Missing or repeated source record for a physical retry")
+        ev = json.loads(audit[0][0])
+        if (
+            ev.get("source_request_id") != old["id"]
+            or ev.get("logical_ordinal") != ordinal
+            or ev.get("attempt", attempt_number(new["ordinal"]))
+            != attempt_number(new["ordinal"])
+        ):
+            raise PaidError("Physical retry belongs to a different source request")
+    return rows
+
+
+def _strong_negative(con, row):
+    """Require provider-side rate limiting, two spaced exact lookups and unchanged dispatches."""
     if (
-        not row
-        or row["ordinal"] <= 0
-        or not (
-            row["status"] == "quarantined_429"
-            and row["error_code"] == "unexpected_http_429"
-            or row["status"] == "rejected"
-            and row["error_code"] == "http_429"
-            and row["cost_pico"] == 0
-        )
+        not row["generation_id"]
+        or row["response_json"]
+        or row["output_tokens"]
+        or row["cost_pico"] not in (0, None)
     ):
         return False
-    return not con.execute(
-        """SELECT 1 FROM paid_requests WHERE
-        (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?) AND ordinal=?""",
-        tuple(
-            row[k]
-            for k in (
-                "episode_id",
-                "turn",
-                "harness_id",
-                "condition",
-                "actor_id",
-                "phase",
-            )
+    events = con.execute(
+        "SELECT event, details_json, created_utc FROM paid_audits WHERE request_id=? ORDER BY id",
+        (row["id"],),
+    )
+    by = {}
+    for kind, raw, at in events:
+        by.setdefault(kind, []).append((json.loads(raw), at))
+    details = by.get("unknown", [({}, 0)])[-1][0]
+    wire = details.get("wire", {})
+    if not (
+        wire.get("limit_source") == "upstream_provider_shared_pool"
+        and wire.get("provider_name") == ROUTES[row["actor_id"]].provider
+        and wire.get("http_status") == wire.get("error_code") == 429
+        and wire.get("generation_id") == row["generation_id"]
+        and wire.get("response_type") == "json_error"
+        and wire.get("has_output") is False
+        and details.get("malformed_cost") is not True
+    ):
+        return False
+    checks = by.get("429_generation_get", [])
+    snaps = by.get("429_account_snapshot", [])
+    if row["status"] == "quarantined_429" and len(checks) >= 2 and len(snaps) >= 2:
+        first, last = snaps[-2:]
+        seal = by.get("quarantined_429", [({}, 0)])[-1][0]
+        return bool(
+            checks[-2][0].get("http_status") == checks[-1][0].get("http_status") == 404
+            and checks[-1][1] - checks[-2][1] >= 60
+            and first[0].get("exact_generation_http_status")
+            == last[0].get("exact_generation_http_status")
+            == 404
+            and last[1] - first[1] >= 60
+            and first[0].get("dispatch_sha256")
+            == last[0].get("dispatch_sha256")
+            == seal.get("dispatch_sha256")
+            and seal.get("reconciliation_rule")
+            == "two_exact_404s_unchanged_dispatch_set_and_full_reserve"
+            and row["reserved_pico"]
+            >= _route_ceiling(ROUTES[row["actor_id"]], row["output_bound"])
         )
-        + (-row["ordinal"],),
+    return False
+
+
+def _retryable(con, row, chain=None):
+    if not row or not (
+        row["status"] == "quarantined_429"
+        and row["error_code"] == "unexpected_http_429"
+        or row["status"] == "rejected"
+        and row["error_code"] == "http_429"
+        and row["cost_pico"] == 0
+    ):
+        return False
+    if row["response_json"] or row["output_tokens"]:
+        return False
+    chain = (
+        chain
+        if chain is not None
+        else _decision_rows(
+            con, tuple(row[k] for k in SCOPE_FIELDS), logical_ordinal(row["ordinal"])
+        )
+    )
+    if row["id"] != chain[-1]["id"] or len(chain) >= MAX_RATE_ATTEMPTS:
+        return False
+    if len(chain) == 1:
+        return True
+    return len({r["generation_id"] for r in chain}) == len(chain) and all(
+        _strong_negative(con, r) for r in chain
+    )
+
+
+def _deadline(con, row=None):
+    global_pause = con.execute(
+        "SELECT value FROM paid_metadata WHERE key='429_not_before'"
     ).fetchone()
+    earliest = float(global_pause[0]) if global_pause else 0.0
+    if row is None or attempt_number(row["ordinal"]) < 2:
+        return earliest
+    attempt = attempt_number(row["ordinal"])
+    if attempt >= MAX_RATE_ATTEMPTS:
+        return earliest
+    record = con.execute(
+        "SELECT created_utc, details_json FROM paid_audits WHERE request_id=? AND event IN ('unknown','rejected') ORDER BY id LIMIT 1",
+        (row["id"],),
+    ).fetchone()
+    if not record:
+        raise PaidError("Missing original timestamp for a repeated rate limit")
+    at, info = record
+    wire = json.loads(info).get("wire", {})
+    # A stable positive jitter makes the same immutable ledger reconstructible after restart.
+    slot = hashlib.sha256(f"{row['id']}:{row['payload_sha256']}".encode()).digest()[0]
+    jitter = 1.0 + 4.0 * slot / 255
+    return (
+        max(
+            earliest,
+            at + (900 if attempt == 2 else 3600),
+            at + wire.get("retry_after_seconds", 0),
+            wire.get("rate_limit_reset_utc", 0),
+        )
+        + jitter
+    )
 
 
 def retryable_429(db_path, request_id):
-    """Inspect eligibility for the single explicit re-dispatch of a decision."""
+    """Test safe eligibility independent of the earliest permitted dispatch time."""
     with _conn(db_path) as con:
+        con.execute("BEGIN")
         row = con.execute(
             "SELECT * FROM paid_requests WHERE id=?", (request_id,)
         ).fetchone()
         return _retryable(con, row)
+
+
+def retry_not_before_utc(db_path, request_id):
+    """Read the fixed UTC deadline of an eligible retry, or None for a terminal/unsafe chain."""
+    with _conn(db_path) as con:
+        con.execute("BEGIN")
+        row = con.execute(
+            "SELECT * FROM paid_requests WHERE id=?", (request_id,)
+        ).fetchone()
+        return _deadline(con, row) if _retryable(con, row) else None
 
 
 if __name__ == "__main__":

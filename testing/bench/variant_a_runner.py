@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
+from tcin_harness import paid_transport as billing
 from tcin_harness.actors import Completion
 from tcin_harness.context import DEFAULT_MODE
 from testing.bench import journal
@@ -88,22 +89,13 @@ def _requests(study, phase, model, harness, condition, ident, turn, *, bodies=Fa
         model,
         phase,
     )
-    columns = (
-        "id,ordinal,endpoint,payload_sha256,status,error_code,cost_pico,created_utc"
-    )
-    if bodies:
-        columns += ",response_json"
+    from testing.bench.variant_a_gate import scoped_requests
+
     with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
-        rows = db.execute(
-            f"""SELECT {columns} FROM paid_requests WHERE
-            (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
-            ORDER BY id""",
-            scope,
-        )
-        effective = {abs(r["ordinal"]): dict(r) for r in rows}
-    if sorted(effective) != list(range(1, len(effective) + 1)):
-        raise ValueError("Noncontiguous logical billing ordinals")
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        effective = scoped_requests(db, scope, bodies=bodies)
     return [effective[i] for i in sorted(effective)]
 
 
@@ -229,7 +221,7 @@ def _reconciled_decision(study, receipt, row):
     if row["status"] != "settled" or not receipt["turns"]:
         return False
     failed = receipt["turns"][-1]
-    ordinal = abs(row["ordinal"])
+    ordinal = billing.logical_ordinal(row["ordinal"])
     if (
         failed.get("error_class") != "PaidError"
         or failed.get("status") != "infrastructure_error"
@@ -255,6 +247,61 @@ def _reconciled_decision(study, receipt, row):
             ).fetchone()
             is not None
         )
+
+
+def pending_rate_limit(study, job, receipt):
+    """Return the latest eligible source and its deadline without mutating any receipt."""
+    if (
+        not receipt
+        or receipt["status"] != "infrastructure_error"
+        or not receipt["turns"]
+    ):
+        return None
+    failed = receipt["turns"][-1]
+    if failed.get("error_class") not in {"PaidError", "AwaitingOtherBilling"}:
+        return None
+    model, harness, condition, ident = job
+    turn = len(_prefix(receipt)) + 1
+    rows = _requests(study, "ordinary", model, harness, condition, ident, turn)
+    if (
+        not rows
+        or failed.get("metrics", {}).get("model_calls") != len(rows) - 1
+        or any(row["status"] != "settled" for row in rows[:-1])
+        or rows[-1]["status"] not in {"rejected", "quarantined_429"}
+    ):
+        return None
+    source = rows[-1]["id"]
+    history = receipt.get("recovery", [])
+    if (
+        failed["error_class"] == "PaidError"
+        and history
+        and history[-1].get("last_request_id") == source
+    ):
+        # The latest attempted recovery failed without an additional dispatch.
+        # Its existing financial source cannot authorize another planner cycle.
+        return None
+    if failed["error_class"] == "AwaitingOtherBilling":
+        from testing.bench.variant_a_gate import SCOPE_FIELDS, no_send_proof
+
+        scope = dict(
+            zip(
+                SCOPE_FIELDS,
+                (
+                    episode_key("ordinary", model, harness, condition, ident),
+                    turn,
+                    harness,
+                    condition,
+                    model,
+                    "ordinary",
+                ),
+                strict=True,
+            )
+        )
+        proof = no_send_proof(study, scope, receipt, rows)
+        if not proof or proof.get("retry_source_request_id") != source:
+            return None
+    deadline = billing.retry_not_before_utc(Path(study) / "billing.sqlite3", source)
+    return (source, deadline) if deadline is not None else None
 
 
 def _prepare_recovery(
@@ -301,7 +348,7 @@ def _prepare_recovery(
     retry_turn = None
     reconciled = False
     if proof:
-        # A reserved original can have its single physical retry blocked before send.
+        # A proven earlier refusal can have its next physical attempt denied before send.
         if proof.get("retry_source_request_id") is not None:
             if not retry_rejected_429:
                 return receipt, None
@@ -322,9 +369,17 @@ def _prepare_recovery(
     else:
         if not retry_rejected_429:
             return receipt, None
-        from tcin_harness.paid_transport import retryable_429
-
-        if not retryable_429(Path(study) / "billing.sqlite3", last["id"]):
+        # For a third or fourth physical send the receipt must identify the
+        # rejection of the latest attempt, immediately after its settled prefix.
+        if billing.attempt_number(last["ordinal"]) >= 2 and (
+            not receipt["turns"]
+            or receipt.get("recovery")
+            and receipt["recovery"][-1].get("last_request_id") == last["id"]
+            or receipt["turns"][-1].get("metrics", {}).get("model_calls")
+            != len(rows) - 1
+        ):
+            return receipt, None
+        if not billing.retryable_429(Path(study) / "billing.sqlite3", last["id"]):
             return receipt, None
         retry_turn = turn
     digest = journal.digest(receipt)
@@ -349,7 +404,11 @@ def _prepare_recovery(
         "problem": problem,
         "archive_sha256": digest,
         "last_request_id": last["id"] if last else None,
-        "last_ordinal": abs(last["ordinal"]) if last else 0,
+        "last_ordinal": billing.logical_ordinal(last["ordinal"]) if last else 0,
+        "last_physical_ordinal": last["ordinal"] if last else None,
+        "last_physical_attempt": billing.attempt_number(last["ordinal"])
+        if last
+        else None,
         "payload_sha256": last["payload_sha256"] if last else None,
     }
     if proof:
@@ -595,6 +654,10 @@ def run_job(
     file = folder / "receipts" / (ident + ".json")
     with journal.run_lock(folder / "locks" / ident):
         previous = journal.read_json(file) if file.exists() else None
+        if wave_design is not None and retry_rejected_429:
+            retry = pending_rate_limit(study, job, previous)
+            if retry is not None and retry[1] > time.time():
+                return previous
         wave = clock = None
         if wave_design is not None and (
             not previous or previous["status"] not in {"completed", "actor_failure"}
