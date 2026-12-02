@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "predictor_source": "0d7b7608a5836ee000591635df183bebaef8a0b8046f7d3fd9420cb7d5023b1b",
+  "checkpoint_files_sha256": {
+    "harrier-0.6b": "d868abc9cc82ee3f61206f1533123d22af2ba93b9e75cc6ffd8bbf6fa308864c",
+    "qwen3-8b": "6159654c8a4f10f2e497f8246c75e1d76d2268eb67aa4461ba6043581e681771"
+  },
+  "mode": "private warm notebook",
+  "wave_sizes": [
+    2,
+    2
+  ],
+  "distinct_states": 2,
+  "predictions": [
+    {
+      "gpu": "Tesla T4",
+      "id": "16426fdb19ffd4ad53304e9eff49e5e49315cf8cd149e12aaf70fcd7c4c09024",
+      "intervene": true,
+      "predictor_seconds": 0.4626061859999595,
+      "strategy": "GATHER",
+      "tier": "harrier-0.6b",
+      "tool": "desk_find_files"
+    },
+    {
+      "gpu": "Tesla T4",
+      "id": "1930cd896bf4eeeacae573dcaada99c6f831272a28502ebffcf4cd5464e59907",
+      "intervene": true,
+      "predictor_seconds": 3.731281023000008,
+      "strategy": "GATHER",
+      "tier": "qwen3-8b",
+      "tool": "desk_reserve"
+    },
+    {
+      "gpu": "Tesla T4",
+      "id": "30161bb8b54969a8df086e9fa095780c836559e89c5647637eb8e72be6c59fcd",
+      "intervene": true,
+      "predictor_seconds": 1.9253176429999996,
+      "strategy": "GATHER",
+      "tier": "harrier-0.6b",
+      "tool": "desk_open_page"
+    },
+    {
+      "gpu": "Tesla T4",
+      "id": "3125ca73369e1fa148b0c203c04303270313cc14a80ca69980747276106ac6df",
+      "intervene": true,
+      "predictor_seconds": 2.753379788000018,
+      "strategy": "RETRY",
+      "tier": "qwen3-8b",
+      "tool": "desk_search_web"
+    }
+  ],
+  "worker_wall_seconds": 205.01546338900002,
+  "scope": "Two sequential native-predictor waves before enabling ordinary episodes.",
+  "kernel": "denismuradyan/tcin-variant-a-remote-advisor/2",
+  "verified_receipt_sha256": "256ddc398419da2025d65621381177069eaefeecad83e9636e8cce150307ab10"
+}

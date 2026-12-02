@@ -8,12 +8,14 @@ Use the project Python environment with the cloud extra. Warm mode also needs th
 
 Run these commands from the repository root. Start the production worker when the study dispatcher is ready to issue jobs. Its prewarm adds four synthetic, non-billable predictor requests.
 
+The study's macOS arm64 controller uses cloudflared 2026.11.2. The downloaded release archive has SHA-256 `f6d58eeec91ad1ec5fd1f7e4a587303772929b2625be5d24068033851c36ff55`. Use the platform-specific asset and its published digest when reproducing on another host. [Release 2026.11.2](https://github.com/cloudflare/cloudflared/releases/tag/2026.11.2)
+
 ```sh
 .venv/bin/python scripts/remote_advisor.py quota
 .venv/bin/python scripts/remote_advisor.py serve --prewarm --idle-seconds 240 --max-seconds 7200
 ```
 
-In another terminal, wait for the following command to succeed before dispatching paid episodes. It checks recent authenticated contact and completed predictions from both tiers. The local process must stay running.
+In another terminal, wait for the following command to succeed before dispatching paid episodes. For a prewarmed session it checks recent authenticated contact, at least 30 seconds of idle and lifetime headroom, and both sequential probe waves. Each wave is a shared synthetic state evaluated by the two authentic GPU predictors. The second input reaches the worker only after the first pair of answers arrives. The local process must stay running.
 
 ```sh
 .venv/bin/python scripts/remote_advisor.py ready
@@ -34,6 +36,8 @@ For a standalone synthetic transport check, use a fresh queue outside the produc
 ```
 
 The second input state becomes available only after both models answer the first one. The verifier requires two two-state waves in the pinned Kaggle log, the expected checkpoint digests, matching contexts, valid native decisions and four durable GPU results. It writes `verified-smoke.json` in the smoke queue.
+
+An admitted production session can verify the same sequence before ordinary work. With `serve --prewarm --publish-probe-to runs/remote-advisor-smoke/verified-smoke.json`, the worker returns an encrypted per-wave acknowledgement with its session, pinned public key, source digest, complete checkpoint file hashes and exact input IDs. The controller revalidates the four native outputs from SQLite and saves a verified receipt both in the named location and under its session directory. The SHA-256 of those exact bytes appears as `prewarm_receipt_sha256` in the production queue's `current.json`. The current session stays in the `prewarming` phase until both waves are verified. Ordinary pending rows cannot be claimed during either probe wave.
 
 ```python
 from tcin_harness.remote_advisor import RemoteAdvisor
@@ -63,3 +67,11 @@ On installations where warm transport is unavailable, the official Kaggle batch 
 Run the batch command for each wave of independent pending episodes. When fewer than eight episodes can progress, use an explicit tail flush. If output collection is interrupted, the same command collects the pinned version and verifies the entire set of input IDs before committing any predictions. Failures are retained as operational outcomes; a missing response must never be treated as an abstention.
 
 For unattended fallback, `serve-batches --min-batch 8 --batch-size 48` collects full waves automatically. The local `drain` command flushes the remaining smaller wave and closes the dispatcher. When the number of active episodes can fall below the minimum mid-study, add `--flush --coalesce-seconds 30` to permit an undersized wave after the coalescing interval. This fallback may need a new Kaggle admission for every dependent step. A warm worker can process all such steps in a single admitted session.
+
+## Measured preflight
+
+On 2 December 2026 private GPU version 2 served both stages on Tesla T4 hardware. The controller first observed `RUNNING` 2,809.8 seconds after confirmed submission. The worker recorded 205.0 seconds from the start of its exchange loop to completion of the fourth prediction, including the first load of both pinned checkpoints. The two Harrier predictor invocations took 1.925 and 0.463 seconds. The corresponding Qwen invocations took 2.753 and 3.731 seconds. Each returned a nonempty native feedback string. The study has separate task-outcome measurements for evaluating that feedback.
+
+Four ordinary post-tool states subsequently used the same loaded session. The controller and study marker matched on the SHA-256 of the entire live receipt, session and authenticated worker public key. The local evidence is in `runs/remote-advisor-smoke/verified-smoke.json` and the matching session directory under `runs/variant-a-v1/advisor/sessions/`. A deployment should use its own readiness check and fresh probe receipt.
+
+The first experimental version exited after its initial attestation deadline. Kaggle's live SSE contained the public key while its one-shot logs endpoint returned an empty snapshot during execution. The final snapshot contained the public key. That version served zero states. The corrected controller reads the official version-pinned live stream.

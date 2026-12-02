@@ -27,6 +27,10 @@ class PaidError(RuntimeError):
     """Report a sanitized billing or dispatch failure without exposing provider bodies."""
 
 
+class AwaitingOtherBilling(PaidError):
+    """No POST occurred for this decision because a separate charge is unresolved."""
+
+
 class ProviderCooldown(PaidError):
     """A local pre-reservation gate; no external request has been sent."""
 
@@ -631,6 +635,10 @@ def _wire_evidence(headers, raw, body, status):
         ):
             info["limit_source"] = meta["limit_source"]
     if status == 429:
+        info["has_output"] = bool(
+            isinstance(body, dict)
+            and any(body.get(k) for k in ("output", "output_text", "choices"))
+        )
         delay = headers.get("retry-after", "").strip()
         try:
             seconds = (
@@ -796,6 +804,18 @@ class PaidClient:
                 raise PaidError("Study baseline is missing or bound to another key")
             b = json.loads(baseline[0])
             digest = hashlib.sha256(payload).hexdigest()
+            scope_key = hashlib.sha256(
+                _json([*self.scope, ordinal]).encode()
+            ).hexdigest()
+            no_send = con.execute(
+                """SELECT details_json FROM paid_audits WHERE event='scope_no_send'
+                AND json_extract(details_json,'$.scope_key')=? ORDER BY id DESC LIMIT 1""",
+                (scope_key,),
+            ).fetchone()
+            if no_send:
+                proof = json.loads(no_send[0])
+                if proof["payload_sha256"] != digest or proof["endpoint"] != api:
+                    raise PaidError("Mutation of a previously blocked no-send ordinal")
             row = con.execute(
                 """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
                     AND ordinal IN (?,?) ORDER BY ordinal LIMIT 1""",
@@ -825,7 +845,38 @@ class PaidClient:
                             (CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END) ELSE 0 END),0)
                          FROM paid_requests""").fetchone()
             if n[0]:
-                raise PaidError(
+                blockers = [
+                    r[0]
+                    for r in con.execute("""SELECT id FROM paid_requests WHERE
+                    status NOT IN ('settled','rejected','quarantined_429') ORDER BY id""")
+                ]
+                no_send_details = dict(
+                    zip(
+                        (
+                            "episode_id",
+                            "turn",
+                            "harness_id",
+                            "condition",
+                            "actor_id",
+                            "phase",
+                        ),
+                        self.scope,
+                        strict=True,
+                    )
+                )
+                no_send_details.update(
+                    scope_key=scope_key,
+                    ordinal=abs(ordinal),
+                    endpoint=api,
+                    payload_sha256=digest,
+                    blocking_request_ids=blockers,
+                )
+                con.execute("""CREATE INDEX IF NOT EXISTS paid_no_send_lookup ON paid_audits(
+                    json_extract(details_json,'$.scope_key')) WHERE event='scope_no_send'""")
+                if not no_send or json.loads(no_send[0]) != no_send_details:
+                    _audit(con, None, "scope_no_send", no_send_details)
+                con.commit()
+                raise AwaitingOtherBilling(
                     "Unresolved earlier provider request blocks all new paid dispatch"
                 )
             limits = [ORDINARY, HARD] + [
@@ -1220,6 +1271,113 @@ def _route_ceiling(route, cap):
     )
 
 
+def _exact_generation_status(key, gen):
+    """GET once; a 404 is provisional absence and never proves a zero charge."""
+    with httpx.Client(timeout=12, trust_env=False, follow_redirects=False) as client:
+        try:
+            response = client.get(
+                BASE + "/generation",
+                params={"id": gen},
+                headers={"Authorization": "Bearer " + key},
+            )
+            status = response.status_code
+            if status != 200:
+                return {"http_status": status}
+            source = response.json()["data"]
+            if source.get("id") != gen:
+                raise PaidError("The generation lookup returned a different identifier")
+            record = {"http_status": 200, "generation_id": gen}
+            for k in (
+                "provider_name",
+                "model",
+                "native_tokens_prompt",
+                "native_tokens_completion",
+                "total_cost",
+            ):
+                if source.get(k) is not None:
+                    record[k] = source[k]
+            if source.get("finish_reason") in (
+                "stop",
+                "length",
+                "tool_calls",
+                "content_filter",
+            ):
+                record["completed_generation"] = True
+            return record
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            raise PaidError("The exact generation lookup is unavailable") from None
+
+
+def _identified_rate_limit(con, row, key):
+    """Check structured upstream provenance before releasing the global hold on a 429."""
+    evidence = con.execute(
+        """SELECT details_json FROM paid_audits WHERE
+        request_id=? AND event='unknown' ORDER BY id DESC LIMIT 1""",
+        (row["id"],),
+    ).fetchone()
+    detail = json.loads(evidence[0]) if evidence else {}
+    wire = detail.get("wire", {})
+    route = ROUTES[row["actor_id"]]
+    if (
+        wire.get("generation_id") != row["generation_id"]
+        or wire.get("limit_source") != "upstream_provider_shared_pool"
+        or wire.get("provider_name") != route.provider
+        or wire.get("response_type") != "json_error"
+        or wire.get("error_code") != 429
+        or wire.get("http_status") != 429
+        or wire.get("has_output") is True
+        or detail.get("malformed_cost") is True
+    ):
+        raise PaidError(
+            "A generation-bearing error lacks verifiable upstream rate-limit evidence"
+        )
+    audit = _exact_generation_status(key, row["generation_id"])
+    code = audit["http_status"]
+    _audit(con, row["id"], "429_generation_get", audit)
+    if code == 404:
+        return None
+    if code != 200 or "total_cost" not in audit:
+        return {"status": "generation_unavailable", "lookup_http_status": code}
+    charge = _money(audit["total_cost"])
+    provider = audit.get("provider_name")
+    model = audit.get("model")
+    n_in = audit.get("native_tokens_prompt")
+    n_out = audit.get("native_tokens_completion")
+    mismatch = (
+        provider not in {None, route.provider}
+        or model not in {None, row["actor_id"], route.canonical}
+        or charge > 0
+        and (provider is None or model is None)
+        or charge > row["reserved_pico"]
+        or n_in is not None
+        and (not _integer(n_in) or n_in > row["input_bound"])
+        or n_out is not None
+        and (not _integer(n_out) or n_out > row["output_bound"])
+    )
+    state = "audit_hold" if mismatch else "rejected"
+    reason = (
+        "unexpected_route_cost_or_tokens"
+        if mismatch
+        else "http_429_charged"
+        if charge
+        else "http_429_generation_observed"
+        if n_out or audit.get("completed_generation") is True
+        else "http_429"
+    )
+    con.execute(
+        """UPDATE paid_requests SET status=?,error_code=?,cost_pico=?,actual_provider=?,
+        input_tokens=?,output_tokens=? WHERE id=?""",
+        (state, reason, charge, provider, n_in, n_out, row["id"]),
+    )
+    _audit(
+        con,
+        row["id"],
+        state,
+        {"reason": reason, "exact_generation_receipt": True, "charge_pico": charge},
+    )
+    return {"status": state, "receipted_cost_usd": charge / SCALE, "error_code": reason}
+
+
 def reconcile_429(db_path, request_id, *, api_key=None):
     """Take a read-only account snapshot; two stable snapshots quarantine one 429.
 
@@ -1241,6 +1399,16 @@ def reconcile_429(db_path, request_id, *, api_key=None):
         )
         if _binding(key) != b["binding"]:
             raise PaidError("The study ledger belongs to a different key")
+        if row["status"] == "rejected" and row["error_code"] in {
+            "http_429",
+            "http_429_charged",
+            "http_429_generation_observed",
+        }:
+            return {
+                "status": "rejected",
+                "error_code": row["error_code"],
+                "receipted_cost_usd": row["cost_pico"] / SCALE,
+            }
         if row["status"] == "quarantined_429":
             return {
                 "status": "quarantined_429",
@@ -1249,13 +1417,26 @@ def reconcile_429(db_path, request_id, *, api_key=None):
         if (
             row["status"] != "unknown"
             or row["error_code"] != "unexpected_http_429"
-            or row["generation_id"] is not None
             or row["cost_pico"] is not None
             or row["route_tag"] != ROUTES[row["actor_id"]].tag
         ):
             raise PaidError(
                 "Only a recorded HTTP 429 without attributable usage qualifies"
             )
+        now = time.time()
+        previous = con.execute(
+            "SELECT details_json,created_utc FROM paid_audits WHERE event='429_account_snapshot' AND request_id=? ORDER BY id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if previous and now - previous["created_utc"] < 60:
+            return {
+                "status": "awaiting_second_snapshot",
+                "after_seconds": 60 - (now - previous["created_utc"]),
+            }
+        if row["generation_id"] is not None:
+            exact = _identified_rate_limit(con, row, key)
+            if exact is not None:
+                return exact
         n_other = con.execute(
             "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429')",
             (request_id,),
@@ -1281,28 +1462,43 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             "confirmed_pico": observed,
             "activity": activity,
             "utc_date": date,
+            "exact_generation_http_status": 404 if row["generation_id"] else None,
         }
         now = time.time()
-        previous = con.execute(
-            "SELECT details_json,created_utc FROM paid_audits WHERE event='429_account_snapshot' AND request_id=? ORDER BY id DESC LIMIT 1",
-            (request_id,),
-        ).fetchone()
-        if previous and now - previous["created_utc"] < 60:
-            return {
-                "status": "awaiting_second_snapshot",
-                "after_seconds": 60 - (now - previous["created_utc"]),
-            }
         _audit(con, request_id, "429_account_snapshot", snapshot)
         matched = observed == delta_key == delta_credit
         prior = json.loads(previous["details_json"]) if previous else {}
+        # The account credit can change because another application spends on its own key.
+        # This second rule is restricted to two authenticated 404s on a pre-output upstream 429.
+        key_granularity_pico = 10_000
+
+        def key_agrees(s):
+            return (
+                s.get("exact_generation_http_status") == 404
+                and s.get("credit_delta_pico") is not None
+                and abs(s["key_delta_pico"] - s["confirmed_pico"])
+                <= key_granularity_pico
+            )
+
+        identified_matches = row["generation_id"] is not None and key_agrees(snapshot)
+        identified_stable = (
+            identified_matches
+            and key_agrees(prior)
+            and prior["confirmed_pico"] == observed
+        )
         comparable = all(
             prior.get(k) == snapshot[k]
-            for k in ("key_delta_pico", "credit_delta_pico", "confirmed_pico")
+            for k in (
+                "key_delta_pico",
+                "credit_delta_pico",
+                "confirmed_pico",
+                "exact_generation_http_status",
+            )
         )
-        if not matched or not comparable:
+        if not (matched and comparable or identified_stable):
             return {
                 "status": "awaiting_second_snapshot"
-                if matched
+                if matched or identified_matches
                 else "account_difference",
                 "snapshot": snapshot,
                 "after_seconds": 60,
@@ -1322,12 +1518,46 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             {
                 "original_reserve_pico": row["reserved_pico"],
                 "full_context_reserve_pico": reserve,
-                "generation_identified": False,
+                "generation_identified": row["generation_id"] is not None,
                 "delay_seconds": now - previous["created_utc"],
                 "receipted_cost_pico": None,
+                "reconciliation_rule": "two_exact_404s_key_within_1e-8_usd_full_reserve"
+                if identified_stable and not (matched and comparable)
+                else "two_matching_key_and_account_snapshots",
+                "key_residual_pico": delta_key - observed,
+                "account_residual_pico": None
+                if delta_credit is None
+                else delta_credit - observed,
             },
         )
         return {"status": "quarantined_429", "reserve_usd": reserve / SCALE}
+
+
+def reconcile_pending_429(db_path, *, api_key=None, wait=True):
+    """Reconcile a single pending identified upstream 429. This method sends GETs only.
+
+    At most one timed second snapshot is requested; other blocking states are left alone.
+    The registered runner can then resume its single eligible same-payload retry.
+    """
+    with _conn(db_path) as con:
+        rows = con.execute("""SELECT id,status,error_code,generation_id,cost_pico FROM paid_requests
+            WHERE status NOT IN ('settled','rejected','quarantined_429') ORDER BY id""").fetchall()
+    if not rows:
+        return {"status": "no_blocking_request"}
+    if (
+        len(rows) != 1
+        or rows[0]["status"] != "unknown"
+        or rows[0]["error_code"] != "unexpected_http_429"
+        or not rows[0]["generation_id"]
+        or rows[0]["cost_pico"] is not None
+    ):
+        return {"status": "ineligible_blocking_request"}
+    ident = rows[0]["id"]
+    result = reconcile_429(db_path, ident, api_key=api_key)
+    if wait and result["status"] == "awaiting_second_snapshot":
+        time.sleep(max(0, min(60, result["after_seconds"])) + 0.05)
+        result = reconcile_429(db_path, ident, api_key=api_key)
+    return {"request_id": ident, **result}
 
 
 def _retryable(con, row):

@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from collections import Counter
 
 from tcin_harness.remote_advisor import TIERS, canonical, request, verify_weights
@@ -26,6 +27,20 @@ def smoke_report(queue, registration, logs):
         raise ValueError(
             "The pinned Kaggle log did not attest two consecutive two-state waves"
         )
+    reports = verified_states(queue, owner)
+    return {
+        "version": registration["version"],
+        "mode": "private warm notebook",
+        "wave_sizes": waves,
+        "distinct_states": 2,
+        "predictions": reports,
+        "worker_wall_seconds": meta["wall_seconds"],
+        "scope": "Native-predictor transport and reuse across waves on synthetic states.",
+    }
+
+
+def verified_states(queue, owner, ids=None):
+    """Revalidate the persisted native decisions for the same two states and two models."""
     rows = []
     counts = Counter()
     probe_states = {}
@@ -33,6 +48,8 @@ def smoke_report(queue, registration, logs):
         jobs = db.execute("SELECT payload,result FROM jobs WHERE owner=?", (owner,))
         for encoded, completed in jobs:
             job = json.loads(encoded)
+            if ids is not None and job["id"] not in ids:
+                continue
             if request(job["tier"], job["record"]) != job or not completed:
                 raise ValueError("Missing or invalid durable smoke record")
             answer = json.loads(completed)
@@ -70,12 +87,70 @@ def smoke_report(queue, registration, logs):
         raise ValueError(
             "Each predictor must answer the exact same pair of probe states"
         )
-    return {
-        "version": registration["version"],
-        "mode": "private warm notebook",
-        "wave_sizes": waves,
-        "distinct_states": len(probe_states),
-        "predictions": sorted(rows, key=lambda x: x["id"]),
-        "worker_wall_seconds": meta["wall_seconds"],
-        "scope": "Native-predictor transport and reuse across waves on synthetic states.",
-    }
+    return sorted(rows, key=lambda x: x["id"])
+
+
+class LiveProbe:
+    """Require two distinct authenticated GPU waves before enabling ordinary inference."""
+
+    def __init__(self, items):
+        self.groups = [items[:2], items[2:]]
+        self.ids = [[r["id"] for r in group] for group in self.groups]
+        self.proofs = []
+        self.evidence = None
+
+    def next_ids(self):
+        return self.ids[len(self.proofs)] if len(self.proofs) < 2 else None
+
+    def finish(self, broker, body):
+        from scripts.remote_advisor_kaggle import PREDICTION_HASH
+        from tcin_harness.remote_advisor import MODEL_FILES_HASH
+
+        proof = body.get("probe")
+        if proof is None:
+            if self.next_ids():
+                raise ValueError(
+                    "An authenticated probe receipt is required before ordinary work"
+                )
+            return
+        stage = proof["stage"]
+        if (
+            stage not in (0, 1)
+            or set(proof["ids"]) != set(self.ids[stage])
+            or (
+                set(proof["ids"]) != {o["id"] for o in body["outputs"]}
+                or proof["session"] != broker.session
+                or proof["worker_public"] != broker.peer
+                or proof["predictor_source"] != PREDICTION_HASH
+            )
+        ):
+            raise ValueError("Wrong probe identity, model source, worker or input set")
+        verify_weights(proof["sha256"])
+        if stage < len(self.proofs):
+            if self.proofs[stage] != proof:
+                raise ValueError("Inconsistent replayed probe evidence")
+            return
+        if stage != len(self.proofs):
+            raise ValueError("Out-of-order probe")
+        if stage == 0:
+            self.proofs.append(proof)
+            broker.queue.submit(self.groups[1])
+            return
+        results = verified_states(
+            broker.queue, broker.session, set(self.ids[0] + self.ids[1])
+        )
+        self.evidence = {
+            "version": broker.version,
+            "session": broker.session,
+            "worker_public": broker.peer,
+            "predictor_source": PREDICTION_HASH,
+            "checkpoint_files_sha256": MODEL_FILES_HASH,
+            "mode": "private warm notebook",
+            "wave_sizes": [2, 2],
+            "distinct_states": 2,
+            "predictions": results,
+            "worker_wall_seconds": proof["wall_seconds"],
+            "verified_at": time.time(),
+            "scope": "Two sequential native-predictor waves before enabling ordinary episodes.",
+        }
+        self.proofs.append(proof)

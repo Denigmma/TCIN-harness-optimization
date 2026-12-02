@@ -1,0 +1,213 @@
+{
+  "incident": "Scope-limited first block transport hold on December 2. File times and controller events identify eleven sibling decisions in the same interval. The legacy cause is inferred; scoped ordinal absence proves none was sent.",
+  "blocker": {
+    "id": 65,
+    "episode_id": "variant-a-v1/ordinary/qwen/qwen3-32b/native/qwen3-8b/calendar-book-07",
+    "payload_sha256": "e5604f26d3872e79effb951cd48390d127c8f504110a699a9979c9637f42776b",
+    "unknown_utc": 1796242596.598243
+  },
+  "receipts": {
+    "c3472063e3a1e1af5cb0b1e94f9805c5ae97329dbace2ecd8ad7751dd37ed7c0": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/anthropic/claude-haiku-5.5/codex-cli/silence/calendar-book-07",
+        "turn": 1,
+        "harness_id": "codex-cli",
+        "condition": "silence",
+        "actor_id": "anthropic/claude-haiku-5.5",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "responses",
+      "digest_kind": "codex-frame",
+      "payload_sha256": "9d8c1c175fcce47922d808378585ed5aca4f9244aac074580b58399bdd40b922",
+      "receipt_published_utc": 1796242656.6212907,
+      "controller_hold_utc": 1796242657.346487
+    },
+    "6253e529313be0571cf73016c1ce570e8828779d1c53acef5fa574959eea7d42": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/anthropic/claude-haiku-5.5/langgraph/silence/calendar-book-07",
+        "turn": 1,
+        "harness_id": "langgraph",
+        "condition": "silence",
+        "actor_id": "anthropic/claude-haiku-5.5",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "cda0c6c3bbabc254d2957989cd86ce7fa909c9664d4fd6831e69d31b4afa36a1",
+      "receipt_published_utc": 1796242656.6077921,
+      "controller_hold_utc": 1796242656.6145668
+    },
+    "d46931d4296e5115bfef17f504d327b0280dcc5264c35212edae1578203a048d": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/deepseek/deepseek-v4.1-flash/codex-cli/qwen3-8b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "codex-cli",
+        "condition": "qwen3-8b",
+        "actor_id": "deepseek/deepseek-v4.1-flash",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "responses",
+      "digest_kind": "codex-frame",
+      "payload_sha256": "226344181694de52e0f7e963e01f71cdda42862b08bde5f5fe929a34bf316df6",
+      "receipt_published_utc": 1796242656.6165354,
+      "controller_hold_utc": 1796242657.3449159
+    },
+    "ef29a582bc5c1b05d00ca1ba2a3e298c6a07317fe804e8f2172bf458200e57ef": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/deepseek/deepseek-v4.1-flash/native/harrier-0.6b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "native",
+        "condition": "harrier-0.6b",
+        "actor_id": "deepseek/deepseek-v4.1-flash",
+        "phase": "ordinary"
+      },
+      "ordinal": 2,
+      "paid_prefix": [
+        [
+          64,
+          "4982ddb156cbe0b77b5d4e1ed5fe9ed77e8c3b22a2a202a031896beba222ce44"
+        ]
+      ],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "423ad7774f5aa93c5384822bfc7c8e5759c8dddb419d405ee6b5097cf61fd58e",
+      "receipt_published_utc": 1796242656.6118236,
+      "controller_hold_utc": 1796242656.623289
+    },
+    "52bc3ecf6d28463267e7c85681f62beae23456bbd5e37a67e8a0ebd576085cef": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/openai/gpt-6-luna/langgraph/silence/calendar-book-07",
+        "turn": 1,
+        "harness_id": "langgraph",
+        "condition": "silence",
+        "actor_id": "openai/gpt-6-luna",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "3a54b448f5993297af6090a928d7fc5456f896fb0f35a068e56e23b12a372d04",
+      "receipt_published_utc": 1796242656.6192055,
+      "controller_hold_utc": 1796242656.6256971
+    },
+    "9869a1baacdd35eefa1d02371385b56f46033ddaa4428a31775c85b846c01ecc": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/openai/gpt-6-luna/native/harrier-0.6b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "native",
+        "condition": "harrier-0.6b",
+        "actor_id": "openai/gpt-6-luna",
+        "phase": "ordinary"
+      },
+      "ordinal": 2,
+      "paid_prefix": [
+        [
+          63,
+          "3a54b448f5993297af6090a928d7fc5456f896fb0f35a068e56e23b12a372d04"
+        ]
+      ],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "9fb80bbac39d643daebcae0a00b4f5f35ed5d99070e7c571cfd9d2880222d9e4",
+      "receipt_published_utc": 1796242656.6061742,
+      "controller_hold_utc": 1796242656.6182
+    },
+    "a77056ff66511e466400fcfc0dc69275c081ad6c4c11b595aea563ccbdfd23ee": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/qwen/qwen3-14b/codex-cli/qwen3-8b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "codex-cli",
+        "condition": "qwen3-8b",
+        "actor_id": "qwen/qwen3-14b",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "responses",
+      "digest_kind": "codex-frame",
+      "payload_sha256": "ac335d8e2bce8d12d94c8bfe6285a18ef15ae8433f3b72af85b62d790bc8db02",
+      "receipt_published_utc": 1796242656.6193573,
+      "controller_hold_utc": 1796242657.345723
+    },
+    "5a4b480e74d9258269b0cdcbde1dd1e42279a2ea14d9ab41618611e3194a4039": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/qwen/qwen3-14b/langgraph/harrier-0.6b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "langgraph",
+        "condition": "harrier-0.6b",
+        "actor_id": "qwen/qwen3-14b",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "d089d61e15645304bcf0b6bd7d233645dace866fd99913f35a8fce5adc2c6145",
+      "receipt_published_utc": 1796242656.6140158,
+      "controller_hold_utc": 1796242656.624514
+    },
+    "619e5da6b6f6bc2f22b848db811765728d9e6069fbb21ea8e53d569164b94190": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/qwen/qwen3-14b/native/harrier-0.6b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "native",
+        "condition": "harrier-0.6b",
+        "actor_id": "qwen/qwen3-14b",
+        "phase": "ordinary"
+      },
+      "ordinal": 2,
+      "paid_prefix": [
+        [
+          62,
+          "d089d61e15645304bcf0b6bd7d233645dace866fd99913f35a8fce5adc2c6145"
+        ]
+      ],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "04ac391b862b5d533bcd0aef79ada94713b55beab9367e9de834838ab4ed48e1",
+      "receipt_published_utc": 1796242656.6047807,
+      "controller_hold_utc": 1796242656.610006
+    },
+    "12357b94c934b332de7edd436f4333fae0e8ac513c5b9c3dec45c45dc096dc4c": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/qwen/qwen3-32b/codex-cli/qwen3-8b/calendar-book-07",
+        "turn": 1,
+        "harness_id": "codex-cli",
+        "condition": "qwen3-8b",
+        "actor_id": "qwen/qwen3-32b",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "responses",
+      "digest_kind": "codex-frame",
+      "payload_sha256": "4caf866ab2903fca26656b04b0b8b9375781c28b5eb9b0c478eb8ee3fe345b22",
+      "receipt_published_utc": 1796242656.6120412,
+      "controller_hold_utc": 1796242657.340398
+    },
+    "a098551741605681b5799a085f9d15b363bff018beced01066a843103c1f877f": {
+      "scope": {
+        "episode_id": "variant-a-v1/ordinary/qwen/qwen3-32b/langgraph/silence/calendar-book-07",
+        "turn": 1,
+        "harness_id": "langgraph",
+        "condition": "silence",
+        "actor_id": "qwen/qwen3-32b",
+        "phase": "ordinary"
+      },
+      "ordinal": 1,
+      "paid_prefix": [],
+      "endpoint": "chat/completions",
+      "digest_kind": "chat/completions",
+      "payload_sha256": "e5604f26d3872e79effb951cd48390d127c8f504110a699a9979c9637f42776b",
+      "receipt_published_utc": 1796242656.6166623,
+      "controller_hold_utc": 1796242656.621671
+    }
+  }
+}

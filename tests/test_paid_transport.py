@@ -686,3 +686,185 @@ def test_generation_cost_conflict_never_issues_reconciled_marker(ledger, monkeyp
             ).fetchone()[0]
             == 0
         )
+
+
+def limited_upstream(monkeypatch, db, **wire_overrides):
+    """Simulate a structured provider rate-limit response with its own generation reference."""
+    error = {
+        "code": 429,
+        "message": "Too many requests",
+        "metadata": {
+            "provider_name": "DeepInfra",
+            "limit_source": "upstream_provider_shared_pool",
+        },
+    }
+    body = {"id": "gen-rate-reference", "error": error}
+    wire = pt._wire_evidence({}, json.dumps(body).encode(), body, 429)
+    wire.update(wire_overrides)
+    monkeypatch.setattr(pt, "_http_post", lambda *_: (429, body, wire))
+    with pytest.raises(pt.PaidError, match="Ambiguous"):
+        client(db).post_chat(BODY)
+    monkeypatch.setattr(
+        pt, "_http_post", lambda *_: pytest.fail("Reconciliation must never generate")
+    )
+
+
+def test_identified_404_reserves_full_context_while_account_has_other_activity(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    limited_upstream(monkeypatch, db)
+    generation_gets = []
+
+    def missing(_, gen):
+        assert gen == "gen-rate-reference"
+        generation_gets.append(gen)
+        return {"http_status": 404}
+
+    monkeypatch.setattr(pt, "_exact_generation_status", missing)
+    monkeypatch.setattr(pt, "read_key_status", lambda _: {"usage": 44.06003410646})
+    monkeypatch.setattr(
+        pt, "read_credit_status", lambda _: {"available": True, "remaining": 170.1234}
+    )
+    monkeypatch.setattr(
+        pt.time, "sleep", lambda delay: clock.__setitem__(0, clock[0] + delay)
+    )
+    result = pt.reconcile_pending_429(db, api_key=KEY)
+    assert result["status"] == "quarantined_429" and len(generation_gets) == 2
+    assert pt.retryable_429(db, 1)
+    with sqlite3.connect(db) as con:
+        r = con.execute(
+            "SELECT generation_id,cost_pico,reserved_pico FROM paid_requests"
+        ).fetchone()
+        assert r == (
+            "gen-rate-reference",
+            None,
+            pt._route_ceiling(pt.ROUTES[ACTOR], 600),
+        )
+        evidence = json.loads(
+            con.execute(
+                "SELECT details_json FROM paid_audits WHERE event='quarantined_429'"
+            ).fetchone()[0]
+        )
+        assert (
+            evidence["key_residual_pico"] == 6460
+            and evidence["account_residual_pico"] > 0
+        )
+        assert (
+            evidence["generation_identified"]
+            and len(
+                list(
+                    con.execute(
+                        "SELECT id FROM paid_audits WHERE event='429_generation_get'"
+                    )
+                )
+            )
+            == 2
+        )
+    assert pt.reconcile_pending_429(db, api_key=KEY)["status"] == "no_blocking_request"
+
+
+@pytest.mark.parametrize(
+    ("amount", "status", "retryable"),
+    [(0, "rejected", True), (0.0001, "rejected", False), (1, "audit_hold", False)],
+)
+def test_exact_429_zero_charge_and_anomaly_are_distinct(
+    timed_ledger, monkeypatch, amount, status, retryable
+):
+    db, _ = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(
+        pt,
+        "_exact_generation_status",
+        lambda _, gen: {
+            "http_status": 200,
+            "generation_id": gen,
+            "provider_name": "DeepInfra",
+            "model": ACTOR,
+            "native_tokens_prompt": 0,
+            "native_tokens_completion": 0,
+            "total_cost": amount,
+        },
+    )
+    outcome = pt.reconcile_pending_429(db, api_key=KEY)
+    assert outcome["status"] == status and pt.totals(db)["incurred_usd"] == amount
+    assert pt.retryable_429(db, 1) is retryable
+    assert pt.totals(db)["blocking_uncertain"] == int(status == "audit_hold")
+
+
+def test_unknown_without_id_or_failed_metadata_get_stays_blocked(
+    timed_ledger, monkeypatch
+):
+    db, _ = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(pt, "_exact_generation_status", lambda *_: {"http_status": 503})
+    assert (
+        pt.reconcile_pending_429(db, api_key=KEY)["status"] == "generation_unavailable"
+    )
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE paid_requests SET generation_id=NULL WHERE id=1")
+    assert (
+        pt.reconcile_pending_429(db, api_key=KEY)["status"]
+        == "ineligible_blocking_request"
+    )
+    assert pt.totals(db)["blocking_uncertain"] == 1
+
+
+def test_awaiting_neighbor_is_not_a_physical_send_and_pins_payload(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    limited_upstream(monkeypatch, db)
+    clock[0] += 61
+    with pytest.raises(pt.AwaitingOtherBilling):
+        client(db, episode="neighbor").post_chat(BODY)
+    with pytest.raises(pt.AwaitingOtherBilling):
+        client(db, episode="neighbor").post_chat(BODY)
+    with sqlite3.connect(db) as con:
+        rows = con.execute(
+            "SELECT request_id,details_json FROM paid_audits WHERE event='scope_no_send'"
+        ).fetchall()
+        assert len(rows) == 1 and rows[0][0] is None
+        e = json.loads(rows[0][1])
+        assert (
+            e["blocking_request_ids"] == [1]
+            and e["episode_id"] == "neighbor"
+            and e["ordinal"] == 1
+        )
+        assert len(e["payload_sha256"]) == 64 and e["phase"] == "ordinary"
+    monkeypatch.setattr(
+        pt,
+        "_exact_generation_status",
+        lambda _, gen: {"http_status": 200, "generation_id": gen, "total_cost": 0},
+    )
+    pt.reconcile_pending_429(db, api_key=KEY)
+    with pytest.raises(pt.PaidError, match="Mutation"):
+        client(db, episode="neighbor").post_chat(
+            {**BODY, "messages": [{"role": "user", "content": "different"}]}
+        )
+    assert len(status(db)) == 1
+    monkeypatch.setattr(pt, "_http_post", lambda *_: reply())
+    client(db, episode="neighbor").post_chat(BODY)
+    assert len(status(db)) == 2
+
+
+def test_zero_cost_with_observed_completion_does_not_repeat(timed_ledger, monkeypatch):
+    db, _ = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(
+        pt,
+        "_exact_generation_status",
+        lambda _, gen: {
+            "http_status": 200,
+            "generation_id": gen,
+            "provider_name": "DeepInfra",
+            "model": ACTOR,
+            "total_cost": 0,
+            "native_tokens_completion": 1,
+            "completed_generation": True,
+        },
+    )
+    result = pt.reconcile_pending_429(db, api_key=KEY)
+    assert result[
+        "error_code"
+    ] == "http_429_generation_observed" and not pt.retryable_429(db, 1)

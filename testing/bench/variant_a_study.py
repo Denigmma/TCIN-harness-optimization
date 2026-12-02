@@ -189,6 +189,12 @@ def fingerprint(design, *, with_gpu=True):
     for name in ("variant_a_runner", "variant_a_design", "variant_a_study"):
         p = Path(__file__).with_name(name + ".py")
         sources[name] = file_hash(p)
+    for path in (
+        ROOT / "testing/bench/variant_a_gate.py",
+        ROOT / "testing/bench/manifests/variant-a-gate65-siblings.json",
+    ):
+        if path.is_file():
+            sources[str(path.relative_to(ROOT))] = file_hash(path)
     return {
         "sources": sources,
         "design": journal.digest(design),
@@ -217,7 +223,18 @@ def wait_for_provider(study):
     """Observe the service-wide retry deadline before submitting another scenario."""
     data = totals(study / "billing.sqlite3")
     if data["blocking_uncertain"]:
-        raise RuntimeError("Unresolved charge requires read-only reconciliation")
+        from tcin_harness.paid_transport import (
+            reconcile_pending_429,
+            reconcile_received,
+        )
+
+        db = study / "billing.sqlite3"
+        reconcile_pending_429(db, wait=True)
+        if totals(db)["blocking_uncertain"]:
+            reconcile_received(db)
+        data = totals(db)
+        if data["blocking_uncertain"]:
+            raise RuntimeError("Unresolved charge requires read-only reconciliation")
     delay = data["not_before_utc"] - time.time()
     if delay > 0:
         announce(study, "rate_limit_pause", seconds=round(delay, 1))
@@ -411,6 +428,10 @@ def await_workers(study, design, wait):
     marker = queue / "current.json"
     while True:
         phase = journal.read_json(marker).get("phase") if marker.exists() else None
+        if ready_worker(study, design) and (queue / "verified-smoke.json").is_file():
+            current = journal.read_json(study / "advisor/current.json")
+            if current.get("prewarm_receipt_sha256"):
+                return combined_gpu_evidence(study, design, queue, current)
         if phase == "complete":
             smoke = gpu_evidence(design, queue)
             if ready_worker(study, design):
@@ -422,7 +443,147 @@ def await_workers(study, design, wait):
         time.sleep(10)
 
 
-def run_blocks(study, design, workers, retry_429=False, wait=False):
+def combined_gpu_evidence(study, design, queue, current):
+    """Verify two real forward passes per model before admitting a combined GPU session."""
+    from scripts.remote_advisor_kaggle import PREDICTION_HASH
+
+    receipt = queue / "verified-smoke.json"
+    local = study / "advisor/sessions" / current["session"] / receipt.name
+    digest = current["prewarm_receipt_sha256"]
+    if (
+        not local.is_file()
+        or file_hash(local) != digest
+        or file_hash(receipt) != digest
+    ):
+        raise ValueError(
+            "The controller and ordinary GPU do not share the verified receipt"
+        )
+    verified = journal.read_json(local)
+    if any(verified[k] != current[k] for k in ("session", "version", "worker_public")):
+        raise ValueError("Smoke receipt does not identify this active private GPU")
+    weights = {
+        tier: journal.digest(rec["sha256"])
+        for tier, rec in design["checkpoints"].items()
+    }
+    if (
+        verified["checkpoint_files_sha256"] != weights
+        or verified["predictor_source"] != PREDICTION_HASH
+        or verified["wave_sizes"] != [2, 2]
+        or verified["distinct_states"] != 2
+    ):
+        raise ValueError("The combined GPU smoke did not verify both frozen predictors")
+    rows = verified["predictions"]
+    if (
+        len(rows) != 4
+        or len({p["id"] for p in rows}) != 4
+        or any(sum(p["tier"] == tier for p in rows) != 2 for tier in weights)
+        or any(not p["gpu"] or p["predictor_seconds"] <= 0 for p in rows)
+    ):
+        raise ValueError("Incomplete GPU warm-up predictions")
+    return {
+        "version": current["version"],
+        "session": current["session"],
+        "receipt_sha256": digest,
+        "verified_states": dict.fromkeys(weights, 2),
+        "devices": sorted({p["gpu"] for p in rows}),
+        "mode": "combined",
+    }
+
+
+def register_runtime(study, current, repair=None):
+    """Keep immutable initial and subsequent transport revisions on the same frozen design."""
+    state = study / "protocol"
+    journal.durable_directory(state)
+    roots = sorted(state.glob("revision-*.json"))
+    if not (state / "main.json").is_file():
+        journal.verify_run(state, "main.json", current, resume=True)
+        return
+    before = (
+        journal.read_json(roots[-1])["runtime"]
+        if roots
+        else journal.read_json(state / "main.json")
+    )
+    if before == current:
+        return
+    changed = {
+        k
+        for k in before["sources"].keys() | current["sources"].keys()
+        if before["sources"].get(k) != current["sources"].get(k)
+    }
+    allowed = {
+        "src/tcin_harness/paid_transport.py",
+        "variant_a_runner",
+        "variant_a_study",
+        "testing/bench/variant_a_gate.py",
+        "testing/bench/manifests/variant-a-gate65-siblings.json",
+    }
+    if (
+        not repair
+        or before["design"] != current["design"]
+        or before["cli"] != current["cli"]
+        or not changed
+        or not changed <= allowed
+    ):
+        raise ValueError(f"Unregistered runtime changes: {sorted(changed)}")
+    db = study / "billing.sqlite3"
+    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as conn:
+        last, total = conn.execute(
+            "SELECT max(id),COUNT(*) FROM paid_requests WHERE phase='ordinary'"
+        ).fetchone()
+    if not total:
+        raise ValueError("A transport revision must document a real ordinary request")
+    row = {
+        "runtime": current,
+        "previous_sha256": journal.digest(before),
+        "changed": sorted(changed),
+        "reason": repair,
+        "through_billing_id": last,
+        "utc": time.time(),
+    }
+    journal.save(state / f"revision-{len(roots) + 1:03}.json", row)
+    announce(
+        study,
+        "transport_revision",
+        changed=sorted(changed),
+        through_billing_id=last,
+        reason=repair,
+    )
+
+
+def managed_block(study, design, block, workers, retry_429):
+    """Resume audited rate-limit or delayed billing holds only when the ledger advances."""
+    last_progress = None
+    while True:
+        done, halted = run_block(study, design, block, workers, retry_429)
+        if (
+            not halted
+            or not retry_429
+            or any(
+                h[-1] not in {"PaidError", "AwaitingOtherBilling", "ProviderCooldown"}
+                for h in halted
+            )
+        ):
+            return done, halted
+        finance = wait_for_provider(study)
+        with sqlite3.connect(
+            f"file:{study / 'billing.sqlite3'}?mode=ro", uri=True
+        ) as conn:
+            progress = conn.execute(
+                "SELECT max(id),count(*) FROM paid_requests WHERE phase='ordinary'"
+            ).fetchone()
+        if progress == last_progress:
+            return done, halted
+        last_progress = progress
+        announce(
+            study,
+            "audited_resume",
+            block=block,
+            through_billing_id=progress[0],
+            unresolved_reserve=finance["reserved_usd"],
+        )
+
+
+def run_blocks(study, design, workers, retry_429=False, wait=False, repair=None):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
     from testing.bench.variant_a_store import check, rebuild
@@ -434,9 +595,7 @@ def run_blocks(study, design, workers, retry_429=False, wait=False):
         raise RuntimeError(
             "One or more of the fifteen live transport checks is incomplete"
         )
-    state = study / "protocol"
-    journal.durable_directory(state)
-    journal.verify_run(state, "main.json", fingerprint(design), resume=True)
+    register_runtime(study, fingerprint(design), repair)
     rebuild(study, design)
     for block, cases in enumerate(design["blocks"], 1):
         jobs = ordered_jobs(design, block)
@@ -467,8 +626,15 @@ def run_blocks(study, design, workers, retry_429=False, wait=False):
             return
         if not ready_worker(study, design):
             await_workers(study, design, wait)
-        announce(study, "block_start", block=block, cases=cases, projected=projected)
-        done, halted = run_block(study, design, block, workers, retry_429)
+        announce(
+            study,
+            "block_start",
+            block=block,
+            cases=cases,
+            projected=projected,
+            workers=workers,
+        )
+        done, halted = managed_block(study, design, block, workers, retry_429)
         integrity = check(study, design)
         if not integrity["ok"]:
             journal.save(study / "index-mismatch.json", integrity)
@@ -506,6 +672,10 @@ def main():
     p.add_argument("stage", choices=("preflight", "qualify", "run", "status"))
     p.add_argument("--study", type=Path, default=STUDY)
     p.add_argument("--live", action="store_true")
+    p.add_argument(
+        "--register-transport-repair",
+        help="Document a real, tested runtime repair with invariant data and model settings.",
+    )
     p.add_argument(
         "--wait-for-gpu",
         action="store_true",
@@ -566,7 +736,14 @@ def main():
             announce(study, "ordinary_dispatcher", waiting_for_cuda=args.wait_for_gpu)
             smoke = await_workers(study, design, args.wait_for_gpu)
             journal.save(study / "gpu-evidence.json", smoke)
-            run_blocks(study, design, args.workers, args.retry_429, args.wait_for_gpu)
+            run_blocks(
+                study,
+                design,
+                args.workers,
+                args.retry_429,
+                args.wait_for_gpu,
+                args.register_transport_repair,
+            )
 
 
 if __name__ == "__main__":

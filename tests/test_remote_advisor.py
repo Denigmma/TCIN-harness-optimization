@@ -318,6 +318,24 @@ def test_standby_spends_only_on_pending_demand_and_honors_drain(tmp_path):
     assert not await_next_demand(q, 0)
 
 
+def test_readiness_avoids_expiring_idle_window_before_first_paid_turn():
+    from scripts.remote_advisor import ready_now
+    from tcin_harness.remote_advisor import TIERS
+
+    state = {
+        "phase": "connected",
+        "warmed_tiers": list(TIERS),
+        "last_seen": 1050,
+        "last_work": 1000,
+        "idle_seconds": 480,
+        "first_running_at": 900,
+        "max_seconds": 18_000,
+    }
+    assert ready_now(state, now=1060)
+    assert not ready_now({**state, "last_seen": 1475}, now=1475)
+    assert not ready_now({**state, "max_seconds": 120}, now=1060)
+
+
 def test_warm_recovery_protects_active_and_releases_terminal(tmp_path, monkeypatch):
     from scripts import remote_advisor as controller
 
@@ -428,3 +446,47 @@ def test_smoke_verifier_requires_two_authenticated_waves_and_shared_inputs(tmp_p
         q, meta, "Scored 2 private requests\nScored 2 private requests"
     )
     assert len(report["predictions"]) == 4 and report["distinct_states"] == 2
+    from scripts.remote_advisor_kaggle import PREDICTION_HASH
+    from scripts.remote_advisor_verify import LiveProbe
+
+    live = LiveProbe(sample)
+    broker = SimpleNamespace(
+        session="smoke", peer="verified-public", queue=q, version=2
+    )
+    for stage, group in enumerate(live.ids):
+        body = {
+            "outputs": [{"id": key} for key in group],
+            "probe": {
+                "ids": group,
+                "stage": stage,
+                "session": "smoke",
+                "worker_public": "verified-public",
+                "sha256": maps,
+                "predictor_source": PREDICTION_HASH,
+                "wall_seconds": 4.0,
+            },
+        }
+        with pytest.raises(ValueError):
+            live.finish(
+                broker,
+                {**body, "probe": {**body["probe"], "worker_public": "different"}},
+            )
+        assert live.next_ids() == group
+        live.finish(broker, body)
+        live.finish(broker, body)
+        if stage == 0:
+            assert live.evidence is None
+    assert live.next_ids() is None
+    assert len(live.evidence["predictions"]) == 4 and live.evidence["version"] == 2
+
+
+def test_cold_ordinary_state_cannot_precede_held_back_probe(tmp_path):
+    from scripts.remote_advisor import smoke_items
+
+    q = AdvisorQueue(tmp_path)
+    regular = request("qwen3-8b", visible())
+    q.submit([regular])
+    probe = smoke_items("distinct")[:2]
+    q.submit(probe)
+    leased = q.claim("w", 48, only_ids=[r["id"] for r in probe])
+    assert {r["id"] for r in leased} == {r["id"] for r in probe}

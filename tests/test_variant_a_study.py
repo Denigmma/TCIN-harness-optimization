@@ -136,3 +136,80 @@ def test_dispatch_requires_recent_contact_and_both_warm_tiers(tmp_path):
     record["last_seen"] -= 180
     journal.save(home / "current.json", record)
     assert not ready_worker(tmp_path, design)
+
+
+def test_combined_gpu_gate_checks_version_weights_and_both_predictors(tmp_path):
+    from scripts.remote_advisor_kaggle import PREDICTION_HASH
+    from testing.bench.variant_a_study import combined_gpu_evidence, file_hash
+
+    design = journal.read_json(FROZEN)
+    identities = {
+        "version": 2,
+        "session": "synthetic-session",
+        "worker_public": "test-public",
+    }
+    tiers = list(design["checkpoints"])
+    rec = {
+        **identities,
+        "predictor_source": PREDICTION_HASH,
+        "wave_sizes": [2, 2],
+        "distinct_states": 2,
+        "checkpoint_files_sha256": {
+            t: journal.digest(design["checkpoints"][t]["sha256"]) for t in tiers
+        },
+        "predictions": [
+            {
+                "id": str(i),
+                "tier": tiers[i % 2],
+                "predictor_seconds": 0.1,
+                "gpu": "fixture",
+            }
+            for i in range(4)
+        ],
+    }
+    smoke = tmp_path / "smoke"
+    local = tmp_path / "advisor/sessions" / identities["session"]
+    for folder in (smoke, local):
+        journal.durable_directory(folder)
+        journal.save(folder / "verified-smoke.json", rec)
+    current = {
+        **identities,
+        "prewarm_receipt_sha256": file_hash(local / "verified-smoke.json"),
+    }
+    assert combined_gpu_evidence(tmp_path, design, smoke, current)[
+        "verified_states"
+    ] == dict.fromkeys(tiers, 2)
+    with pytest.raises(ValueError, match="identify"):
+        combined_gpu_evidence(tmp_path, design, smoke, {**current, "version": 3})
+    journal.save(local / "verified-smoke.json", {**rec, "predictions": []})
+    with pytest.raises(ValueError, match="share"):
+        combined_gpu_evidence(tmp_path, design, smoke, current)
+
+
+def test_operational_repair_preserves_first_registration_and_rejects_science_changes(
+    tmp_path,
+):
+    from testing.bench.variant_a_study import register_runtime
+
+    before = {
+        "sources": {"variant_a_runner": "old", "variant_a_design": "frozen"},
+        "design": "panel",
+        "cli": "stable",
+    }
+    register_runtime(tmp_path, before)
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        db.execute("create table paid_requests(id integer,phase text)")
+        db.execute("insert into paid_requests values(65,'ordinary')")
+    after = {
+        **before,
+        "sources": {**before["sources"], "variant_a_runner": "recovered"},
+    }
+    with pytest.raises(ValueError, match="Unregistered"):
+        register_runtime(tmp_path, after)
+    register_runtime(tmp_path, after, "Tested safe response replay after a rate limit")
+    assert journal.read_json(tmp_path / "protocol/main.json") == before
+    revision = journal.read_json(tmp_path / "protocol/revision-001.json")
+    assert revision["runtime"] == after and revision["through_billing_id"] == 65
+    register_runtime(tmp_path, after)
+    with pytest.raises(ValueError, match="Unregistered"):
+        register_runtime(tmp_path, {**after, "design": "different cases"}, "retry")

@@ -149,6 +149,22 @@ def run(cfg):
             items = cmd["items"]
             outputs = env.evaluate(items)
             payload = {"op": "finish", "outputs": outputs}
+            identifiers = [r["id"] for r in items]
+            for index, group in enumerate(cfg.get("probe_ids", [])):
+                if set(identifiers) == set(group):
+                    if len(env.loaded) != 2:
+                        raise RuntimeError(
+                            "Both real trained predictors must finish each probe"
+                        )
+                    payload["probe"] = {
+                        "stage": index,
+                        "ids": identifiers,
+                        "session": session,
+                        "worker_public": worker,
+                        "predictor_source": cfg["predictor_source"],
+                        "sha256": meta["sha256"],
+                        "wall_seconds": time.monotonic() - start,
+                    }
             last_work = last_contact = time.monotonic()
             print(f"Scored {len(items)} private requests", flush=True)
         else:

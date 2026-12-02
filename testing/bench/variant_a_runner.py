@@ -262,15 +262,34 @@ def _prepare_recovery(
     problem = receipt.get("problem") or (
         receipt["turns"][-1].get("error_class") if receipt["turns"] else None
     )
-    if problem not in {"AdvisorTimeout", "PaidError"}:
+    if problem not in {"AdvisorTimeout", "PaidError", "AwaitingOtherBilling"}:
         return receipt, None
     rows = _requests(study, phase, model, harness, condition, ident, turn)
-    if not rows or any(r["status"] != "settled" for r in rows[:-1]):
+    from testing.bench.variant_a_gate import no_send_proof
+
+    scope = {
+        "episode_id": episode_key(phase, model, harness, condition, ident),
+        "turn": turn,
+        "harness_id": harness,
+        "condition": condition,
+        "actor_id": model,
+        "phase": phase,
+    }
+    proof = (
+        no_send_proof(study, scope, receipt, rows)
+        if problem in {"PaidError", "AwaitingOtherBilling"}
+        else None
+    )
+    if (not rows and not proof) or any(r["status"] != "settled" for r in rows[:-1]):
         return receipt, None
-    last = rows[-1]
+    last = rows[-1] if rows else None
     retry_turn = None
     reconciled = False
-    if problem == "AdvisorTimeout":
+    if proof:
+        pass  # The exact unissued ordinal will be checked against the restored body.
+    elif problem == "AwaitingOtherBilling":
+        return receipt, None
+    elif problem == "AdvisorTimeout":
         if (
             phase != "ordinary"
             or last["status"] != "settled"
@@ -310,10 +329,12 @@ def _prepare_recovery(
         "turn": turn,
         "problem": problem,
         "archive_sha256": digest,
-        "last_request_id": last["id"],
-        "last_ordinal": abs(last["ordinal"]),
-        "payload_sha256": last["payload_sha256"],
+        "last_request_id": last["id"] if last else None,
+        "last_ordinal": abs(last["ordinal"]) if last else 0,
+        "payload_sha256": last["payload_sha256"] if last else None,
     }
+    if proof:
+        event["no_send"] = proof
     if reconciled:
         event["reconciled_request_id"] = last["id"]
     record.update(
@@ -335,6 +356,7 @@ def options_factory(
     limit=1536,
     *,
     retry_turn=None,
+    recovery=(),
     completed=(),
     prompts=(),
     initial_state=None,
@@ -384,6 +406,14 @@ def options_factory(
                 max_output_tokens=limit,
                 **({"retry_rejected_429": True} if turn == retry_turn else {}),
             )
+            if (
+                recovery
+                and recovery[-1]["turn"] == turn
+                and recovery[-1].get("no_send")
+            ):
+                from testing.bench.variant_a_gate import GuardedClient
+
+                active = GuardedClient(active, recovery[-1]["no_send"])
             if engine is not None:
                 engine.post_responses = active.post_responses
                 return {"codex_engine": engine}
@@ -461,6 +491,7 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
         case_id,
         "qualification",
         retry_turn=retry_turn,
+        recovery=receipt.get("recovery", []),
         completed=turns,
         prompts=prompts,
         initial_state=qualification_world(),
@@ -584,6 +615,7 @@ def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
             ident,
             "ordinary",
             retry_turn=retry_turn,
+            recovery=previous.get("recovery", []) if previous else [],
             completed=completed,
             prompts=cases[ident]["messages"],
             initial_state=cases[ident]["world"],

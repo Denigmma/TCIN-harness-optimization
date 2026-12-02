@@ -434,3 +434,66 @@ def test_received_reply_settled_by_get_resumes_exact_original_ordinal(
     if phase == "qualification":
         assert result["passed"] and result["answers_match"]
     assert run() == result and len(provider.raw) == 4
+
+
+def test_twelve_episodes_hold_then_resume_eleven_unissued_siblings(study, monkeypatch):
+    """Use a real write-ahead ledger; a single held paid answer blocks eleven new sends."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    root, db, provider = study
+    _, cases, outcomes = corpus(DATA)
+    ids = list(cases)[:12]
+    jobs = [(MODEL, "native", "silence", c) for c in ids]
+
+    def run(job):
+        return runner.run_job(root, job, cases, outcomes, 95)
+
+    def send(key, endpoint, payload):
+        code, result, header = provider.send(key, endpoint, payload)
+        if len(provider.raw) == 1:
+            del result["provider"]
+        return code, result, header
+
+    monkeypatch.setattr(billing, "_http_post", send)
+
+    def hold(*_):
+        raise TimeoutError("Synthetic reconciliation hold")
+
+    monkeypatch.setattr(billing, "_generation", hold)
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        broken = list(pool.map(run, jobs))
+    assert len(provider.raw) == 1 and len(table(db)) == 1
+    assert sum(r["problem"] == "AwaitingOtherBilling" for r in broken) == 11
+    assert sum(r["problem"] == "PaidError" for r in broken) == 1
+    with sqlite3.connect(db) as con:
+        proofs = [
+            json.loads(r[0])
+            for r in con.execute(
+                "SELECT details_json FROM paid_audits WHERE event='scope_no_send'"
+            )
+        ]
+    assert len(proofs) == 11 and all(p["ordinal"] == 1 for p in proofs)
+    assert all(p["blocking_request_ids"] == [table(db)[0][0]] for p in proofs)
+    assert [run(j) for j in jobs] == broken and len(provider.raw) == 1
+
+    monkeypatch.setattr(
+        billing,
+        "_generation",
+        lambda _key, gen: {
+            "id": gen,
+            "model": MODEL,
+            "provider_name": "DeepInfra",
+            "total_cost": 0.00001,
+            "native_tokens_prompt": 50,
+            "native_tokens_completion": 12,
+        },
+    )
+    billing.reconcile_received(db)
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        final = list(pool.map(run, jobs))
+    assert all(r["status"] == "completed" and len(r["turns"]) == 2 for r in final)
+    assert sum("no_send" in r["recovery"][-1] for r in final) == 11
+    assert len(provider.raw) == len(table(db)) == 48
+    assert all(r[4] == "settled" for r in table(db))
+    assert billing.totals(db)["incurred_usd"] == 0.00048

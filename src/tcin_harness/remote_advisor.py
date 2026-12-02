@@ -153,7 +153,7 @@ class AdvisorQueue:
                 [(item["id"], canonical(item), time.time()) for item in items],
             )
 
-    def claim(self, owner, limit, lease=900):
+    def claim(self, owner, limit, lease=900, only_ids=None):
         """Lease pending records in arrival order, recovering abandoned claims by expiry."""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -167,10 +167,17 @@ class AdvisorQueue:
                     (time.time() + lease, owner),
                 )
                 return [json.loads(v) for (v,) in previous]
+            eligible = (
+                (" AND id IN (" + ",".join("?" for _ in only_ids) + ")")
+                if only_ids
+                else ""
+            )
             rows = db.execute(
                 """SELECT id,payload FROM jobs WHERE result IS NULL AND error IS NULL
-                AND (owner IS NULL OR until < ?) ORDER BY created,id LIMIT ?""",
-                (time.time(), limit),
+                AND (owner IS NULL OR until < ?)"""
+                + eligible
+                + " ORDER BY created,id LIMIT ?",
+                (time.time(), *(only_ids or []), limit),
             ).fetchall()
             db.executemany(
                 "UPDATE jobs SET owner=?, until=?,claimed_at=COALESCE(claimed_at,?) WHERE id=?",

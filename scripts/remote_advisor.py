@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import queue as threadsafe_queue
@@ -27,7 +28,7 @@ from scripts.remote_advisor_kaggle import (
     SubmissionRefused,
     create_stage,
 )
-from scripts.remote_advisor_verify import smoke_report
+from scripts.remote_advisor_verify import LiveProbe, smoke_report
 from tcin_harness.remote_advisor import (
     DEFAULT_QUEUE,
     PROTOCOL,
@@ -152,8 +153,13 @@ class Broker:
         self.lock = threading.Lock()
         self.stopped = False
         self.last_seen = None
+        self.last_work = None
         self.warmed = set()
         self.second_wave = second_wave
+        self.probe = None
+        self.version = None
+        self.publish_probe_to = None
+        self.probe_hash = None
 
     def attest(self, peer):
         """Trust only the ephemeral key read from this private Kaggle version's log."""
@@ -178,6 +184,17 @@ class Broker:
             self.last_seen = time.time()
             if body["op"] == "finish":
                 self.queue.finish(self.session, body["outputs"])
+                if self.probe:
+                    self.probe.finish(self, body)
+                    if self.probe.evidence and not self.probe_hash:
+                        evidence = self.probe.evidence
+                        atomic(self.home / "verified-smoke.json", evidence)
+                        if self.publish_probe_to is not None:
+                            atomic(self.publish_probe_to, evidence)
+                        self.probe_hash = hashlib.sha256(
+                            canonical(evidence).encode()
+                        ).hexdigest()
+                self.last_work = self.last_seen
                 self.warmed.update(self.queue.tiers([r["id"] for r in body["outputs"]]))
                 if self.second_wave and self.warmed == set(TIERS):
                     self.queue.submit(self.second_wave)
@@ -196,7 +213,11 @@ class Broker:
             ):
                 cmd = {"op": "stop"}
             else:
-                items = self.queue.claim(self.session, self.limit)
+                items = self.queue.claim(
+                    self.session,
+                    self.limit,
+                    only_ids=self.probe.next_ids() if self.probe else None,
+                )
                 cmd = {"op": "work", "items": items} if items else {"op": "wait"}
             result = seal(
                 self.aead, canonical(cmd).encode(), ("reply:" + ticket).encode()
@@ -335,7 +356,7 @@ def submit(stage, seconds):
     return int(match.group(1))
 
 
-def warm(args, q, second_wave=None):
+def warm(args, q, second_wave=None, probe=None):
     """Start a local single-route relay and stop all local processes on completion."""
     if not q.status().get("pending", 0):
         raise SystemExit("No pending records. No GPU was started.")
@@ -346,11 +367,20 @@ def warm(args, q, second_wave=None):
     broker = Broker(
         q, session, key, home, args.batch_size, args.stop_after, second_wave
     )
+    broker.probe = probe
+    broker.publish_probe_to = args.publish_probe_to
     server = broker.server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     relay = None
     log_reader = None
-    meta = {"session": session, "mode": "warm", "phase": "local"}
+    meta = {
+        "session": session,
+        "mode": "warm",
+        "phase": "local",
+        "idle_seconds": args.idle_seconds,
+        "max_seconds": args.max_seconds,
+        "prewarm_required": bool(probe),
+    }
     active = q.home / "current.json"
     try:
         # The relay can reach just the ephemeral loopback port of the advice-only HTTP handler.
@@ -397,6 +427,7 @@ def warm(args, q, second_wave=None):
             "max_seconds": args.max_seconds,
             "attest_seconds": 600,
             "outage_seconds": 150,
+            "probe_ids": probe.ids if probe else [],
         }
         stage = home / "stage"
         create_stage(cfg, stage)
@@ -407,6 +438,7 @@ def warm(args, q, second_wave=None):
             publish_warm(active, home, {**meta, "phase": "failed"})
             raise
         meta.update(version=version, phase="submitted", submitted_at=time.time())
+        broker.version = version
         publish_warm(active, home, meta)
         print(f"Submitted private GPU version {version}; queue {q.home}", flush=True)
         started = time.monotonic()
@@ -466,8 +498,12 @@ def warm(args, q, second_wave=None):
                     home,
                     {
                         **meta,
-                        "phase": "connected",
+                        "phase": "prewarming"
+                        if probe and not broker.probe_hash
+                        else "connected",
                         "last_seen": broker.last_seen,
+                        "last_work": broker.last_work,
+                        "prewarm_receipt_sha256": broker.probe_hash,
                         "warmed_tiers": sorted(broker.warmed),
                         "counts": q.status(),
                     },
@@ -542,6 +578,22 @@ def await_next_demand(q, seconds):
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.5)
+
+
+def ready_now(state, *, now, grace=30):
+    """Require two verified tiers and enough idle and lifetime headroom for a first actor turn."""
+    return (
+        state.get("phase") == "connected"
+        and (
+            not state.get("prewarm_required")
+            or bool(state.get("prewarm_receipt_sha256"))
+        )
+        and set(state.get("warmed_tiers", [])) == set(TIERS)
+        and now - state.get("last_seen", 0) <= 150
+        and now + grace < (state.get("last_work") or 0) + state.get("idle_seconds", 0)
+        and now + grace
+        < (state.get("first_running_at") or 0) + state.get("max_seconds", 0)
+    )
 
 
 def recover_warm(q, version=None):
@@ -638,6 +690,11 @@ def main():
     )
     parser.add_argument("--recover-version", type=int)
     parser.add_argument(
+        "--publish-probe-to",
+        type=Path,
+        help="Also persist verified live evidence at this local study marker",
+    )
+    parser.add_argument(
         "--smoke-waves",
         action="store_true",
         help="In a fresh test queue, enqueue the second pair only after both initial answers",
@@ -668,13 +725,9 @@ def main():
         if not (q.home / "current.json").exists():
             raise SystemExit("No attested GPU worker")
         state = json.loads((q.home / "current.json").read_bytes())
-        if (
-            state.get("phase") != "connected"
-            or set(state.get("warmed_tiers", [])) != set(TIERS)
-            or time.time() - state.get("last_seen", 0) > 150
-        ):
+        if (q.home / "serve-drain").exists() or not ready_now(state, now=time.time()):
             raise SystemExit(
-                "Both advisors have not yet served an authenticated recent GPU request"
+                "Two active warmed advisors with at least 30s of idle and lifetime headroom are required"
             )
         print("Both pinned advisors are ready")
     elif args.command == "status":
@@ -746,11 +799,13 @@ def main():
                     q.submit(probes[:2])
                     second = probes[2:]
                     args.stop_after = 4
-                elif args.prewarm:
-                    q.submit(smoke_items(secrets.token_hex(8)))
                 (q.home / "serve-drain").unlink(missing_ok=True)
                 for number in range(args.max_sessions):
-                    warm(args, q, second)
+                    probe = None
+                    if args.prewarm:
+                        probe = LiveProbe(smoke_items(secrets.token_hex(8)))
+                        q.submit(probe.groups[0])
+                    warm(args, q, second, probe)
                     if args.smoke_waves or number + 1 == args.max_sessions:
                         break
                     if not await_next_demand(q, args.standby_seconds):
