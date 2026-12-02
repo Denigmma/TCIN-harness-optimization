@@ -12,6 +12,8 @@ The separate ToolACE preservation check has 48 positive and 24 no-call observati
 
 Recall@1 and Recall@3 are row-wise fractions of relevant tools recovered, averaged over labelled call observations. Each natural call in this panel has one gold API, so these fractions equal Hit@1 and Hit@3. MRR uses the reciprocal rank of the first recorded gold tool. No-call observations enter the operational analysis on their own denominator. Paired 95% percentile intervals use 5,000 dialogue-cluster resamples within source, with the original row weighting. A secondary sensitivity calculation resamples API-Bank's ten task templates. Variants from the same template can be correlated.
 
+The natural panel has 21 candidates throughout API-Bank and two to six throughout ToolACE. Source and catalogue width therefore coincide in this panel. The paired rankings within each source test the operational rule at those observed widths. They provide no independent estimate of a threshold that optimizes performance across domains.
+
 ## Controlled boundary test
 
 Twelve call observations from distinct source-dialogues were selected by digest, six per source. Each history has two catalogues of fourteen and fifteen real API schemas. Both retain all gold tools. The additional API is inserted at a deterministic position while the existing order stays fixed. Where the source contains fewer than fifteen candidates, real distractors are drawn from the frozen earlier API-Bank catalogue. These comparisons describe a designed perturbation in which adding a candidate and switching the ranking rule occur together. The stress pairs also occur in the natural cohort. They do not add independent dialogues to the primary result.

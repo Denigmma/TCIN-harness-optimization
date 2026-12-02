@@ -29,7 +29,7 @@ def sample(size):
         },
         "pair": None,
         "visible_sha256": digest({k: row[k] for k in ("context", "tools")}),
-        "marginal": {v: (i + 1) / 100 for i, v in enumerate(names)},
+        "marginal": {v: (i + 1) / 1000 for i, v in enumerate(names)},
         "cosine": {v: 1 - i / 100 for i, v in enumerate(names)},
         "native_ranking": learned,
         "ranked_candidates": names if semantic else learned,
@@ -37,7 +37,7 @@ def sample(size):
         "native_intervene": True,
         "native_tool": learned[0],
         "native_feedback": message.format(learned[0]),
-        "native_effects": dict.fromkeys(names, 0.3),
+        "native_effects": dict.fromkeys([*names, "NO_TOOL"], 0.3),
         "estimated_effect": 0.3,
         "intervene": True,
         "tool": chosen,
@@ -97,3 +97,48 @@ def test_underpowered_cluster_and_selection():
     assert len({(r["source"], r["dialogue_id"]) for r in selected}) == 12
     a = interval(rows, [0.25] * len(rows))
     assert a["ci95"] == [0.25, 0.25] and a["dialogues"] == 20
+
+
+def test_reject_incomplete_effects_and_unjustified_native_gate():
+    r, x = sample(15)
+    x["native_effects"].pop("NO_TOOL")
+    with pytest.raises(ValueError, match="effect map"):
+        checked(r, x)
+    r, x = sample(15)
+    x["native_effects"][x["native_tool"]] = -0.1
+    with pytest.raises(ValueError, match="Native gate"):
+        checked(r, x)
+    r, x = sample(15)
+    x["marginal"] = dict.fromkeys(x["marginal"], 0.1)
+    with pytest.raises(ValueError, match="total marginal"):
+        checked(r, x)
+
+
+def test_paired_sent_correct_action_counts():
+    row, raw = sample(15)
+    bad_switch = checked(row, raw)
+    good_switch = {**bad_switch, "positive_tools": [bad_switch["tool"]]}
+    abstention = {
+        **bad_switch,
+        "native_intervene": False,
+        "intervene": False,
+        "native_feedback": "",
+        "feedback": "",
+    }
+    no_tool = {
+        **bad_switch,
+        "native_tool": "NO_TOOL",
+        "tool": "NO_TOOL",
+        "positive_tools": [],
+    }
+    from scripts.collect_support_confirmation import operational
+
+    result = operational([bad_switch, good_switch, abstention, no_tool])
+    assert result["paired_correct_real_sent"] == {
+        "rescued": 1,
+        "lost": 1,
+        "both_correct": 0,
+        "neither": 2,
+    }
+    assert result["native_abstentions"] == result["native_abstentions_preserved"] == 1
+    assert result["native"]["sent_no_tool"] == result["rule"]["sent_no_tool"] == 1

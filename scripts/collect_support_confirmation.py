@@ -89,6 +89,27 @@ def operational(rows):
             not r["native_intervene"] and r["intervene"] for r in rows
         ),
     }
+    out["native_abstentions"] = sum(not r["native_intervene"] for r in rows)
+    out["native_abstentions_preserved"] = sum(
+        not r["native_intervene"] and not r["intervene"] for r in rows
+    )
+    paired = []
+    for r in rows:
+        native_hit = bool(
+            r["native_intervene"]
+            and r["native_tool"] != NO_TOOL
+            and r["native_tool"] in r["positive_tools"]
+        )
+        routed_hit = bool(
+            r["intervene"] and r["tool"] != NO_TOOL and r["tool"] in r["positive_tools"]
+        )
+        paired.append((native_hit, routed_hit))
+    out["paired_correct_real_sent"] = {
+        "rescued": paired.count((False, True)),
+        "lost": paired.count((True, False)),
+        "both_correct": paired.count((True, True)),
+        "neither": paired.count((False, False)),
+    }
     for method, prefix in (("native", "native_"), ("rule", "")):
         issued = sum(bool(r[prefix + "intervene"]) for r in rows)
         suggested = [
@@ -105,6 +126,9 @@ def operational(rows):
             "precision_given_real_suggestion": hits / len(suggested)
             if suggested
             else None,
+            "sent_no_tool": sum(
+                r[prefix + "intervene"] and r[prefix + "tool"] == NO_TOOL for r in rows
+            ),
             "selected_no_tool": no_tool,
             "selected_no_tool_rate": no_tool / len(rows),
             "silent_or_no_real_suggestion": len(rows) - len(suggested),
@@ -167,6 +191,23 @@ def checked(row, raw):
             not math.isfinite(v) or not lo <= v <= hi for v in mapping.values()
         ):
             raise ValueError(f"Invalid candidate scores: {row['id']}")
+    if sum(raw["marginal"].values()) > 1.00001:
+        raise ValueError("Impossible total marginal mass over real tool candidates")
+    effects = raw["native_effects"]
+    if (
+        not isinstance(effects, dict)
+        or set(effects) != names | {NO_TOOL}
+        or not all(math.isfinite(v) for v in effects.values())
+    ):
+        raise ValueError(
+            "Invalid selected-strategy effect map for the release checkpoint"
+        )
+    if raw["native_tool"] not in effects or raw["native_intervene"] != (
+        effects[raw["native_tool"]] > 0
+    ):
+        raise ValueError(
+            "Native gate disagrees with the trained effect of its selected tool"
+        )
     learned, cosine = (
         sorted(names, key=lambda x: (-raw[m][x], x)) for m in ("marginal", "cosine")
     )
