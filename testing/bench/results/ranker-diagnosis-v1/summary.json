@@ -269,6 +269,41 @@
         "distinct_top1": 1
       },
       "unchanged_top1_under_context_swap": 24,
+      "emitted_feedback": {
+        "native": {
+          "call_states": 24,
+          "sent_any": 3,
+          "sent_real_tool": 3,
+          "sent_no_tool": 0,
+          "abstained": 21,
+          "sent_correct_top1": 0
+        },
+        "support": {
+          "call_states": 24,
+          "sent_any": 0,
+          "sent_real_tool": 0,
+          "sent_no_tool": 0,
+          "abstained": 24,
+          "sent_correct_top1": 0
+        },
+        "paired": {
+          "correct_preserved": 0,
+          "correct_rescued": 0,
+          "correct_lost": 0,
+          "neither_correct": 24,
+          "ranked_correct_top1": 13,
+          "ranked_correct_while_native_silent": 12,
+          "preserved_native_abstention": 21,
+          "native_send_preserved": 0,
+          "native_no_tool_send_preserved": 0,
+          "substitution_attempt": 3,
+          "veto": 3,
+          "vetoed_candidate_was_gold": 1,
+          "changed_sent_to_sent": 0,
+          "feedback_string_changed": 3,
+          "new_feedback_on_native_abstention": 0
+        }
+      },
       "gate_behavior": {
         "observed_call": {
           "states": 24,
@@ -559,6 +594,41 @@
         "distinct_top1": 34
       },
       "unchanged_top1_under_context_swap": 26,
+      "emitted_feedback": {
+        "native": {
+          "call_states": 35,
+          "sent_any": 15,
+          "sent_real_tool": 14,
+          "sent_no_tool": 1,
+          "abstained": 20,
+          "sent_correct_top1": 9
+        },
+        "support": {
+          "call_states": 35,
+          "sent_any": 15,
+          "sent_real_tool": 14,
+          "sent_no_tool": 1,
+          "abstained": 20,
+          "sent_correct_top1": 9
+        },
+        "paired": {
+          "correct_preserved": 9,
+          "correct_rescued": 0,
+          "correct_lost": 0,
+          "neither_correct": 26,
+          "ranked_correct_top1": 14,
+          "ranked_correct_while_native_silent": 5,
+          "preserved_native_abstention": 20,
+          "native_send_preserved": 15,
+          "native_no_tool_send_preserved": 1,
+          "substitution_attempt": 0,
+          "veto": 0,
+          "vetoed_candidate_was_gold": 0,
+          "changed_sent_to_sent": 0,
+          "feedback_string_changed": 0,
+          "new_feedback_on_native_abstention": 0
+        }
+      },
       "gate_behavior": {
         "observed_call": {
           "states": 35,
@@ -574,6 +644,11 @@
         }
       }
     }
+  },
+  "emission_replay_source_sha256": {
+    "support_ranker.py": "e365b930e17864fc27d75b5266558a23bf4eda36144658c4c97826831b678c61",
+    "decision.py": "463c3c3d9d78c070c13dd0f3c9e97af1cf6e20a75d86dd0a871cf685f108af50",
+    "predict.py": "d2721aaf0d7f580454f3158ac9630b519ca79fb032e8363c89a59c38c3b23f54"
   },
   "runtime": "single-thread CPU, FP32 task heads from saved 8B vectors; no backbone loaded",
   "api_fixed_catalogue": {

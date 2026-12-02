@@ -6,6 +6,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import fmean, median
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -14,9 +16,11 @@ from safetensors.torch import load_file
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tcin_model.data import NO_TOOL, STRATEGIES
+from tcin_model.data import NO_TOOL, STRATEGIES, describe_tools
 from tcin_model.network import TCINHeads
-from testing.bench.qwen_capacity import checksum, read
+from tcin_model.predict import format_scores
+from tcin_model.support_ranker import SupportRanker
+from testing.bench.qwen_capacity import checksum, external, read
 from testing.bench.qwen_representation import normalize
 
 RESULT = ROOT / "testing/bench/results/ranker-diagnosis-v1"
@@ -241,6 +245,132 @@ def training_support():
     return {"data_sha256": hashes, "sources": out}
 
 
+def replay_feedback(
+    head, input_record, index, ctx, raw, schema, archived, archived_cosines
+):
+    """Run the shipped policy on its original call panel with precomputed backbone evidence."""
+    names, texts = describe_tools(input_record)
+    if (
+        names[:-1] != index["names"]
+        or checksum(input_record["context"]) != archived["input_sha256"]
+        or checksum(json.dumps(input_record["tools"], sort_keys=True))
+        != archived["catalogue_sha256"]
+        or input_record["gold"] != archived["gold"]
+    ):
+        raise ValueError(f"Different source context, schema or gold: {index['id']}")
+    native = format_scores(
+        head.module(ctx, schema), names, head.temps, trained_gate=True
+    )
+    if (
+        native["tool"] != archived["conditional"]["decision"]
+        or native["intervene"] != archived["intervene"]
+    ):
+        raise ValueError(
+            f"Native tool or intervention disagrees with archive: {index['id']}"
+        )
+    # Substitute only the backbone outputs. Keep the production routing, selection,
+    # effect check, tie breaking and text rendering, including their short circuits.
+    native_shim = SimpleNamespace(predict=lambda record: native)
+    scores = dict(zip(names[:-1], (schema @ raw).tolist(), strict=True))
+    raw_top3 = sorted(scores, key=lambda n: (-scores[n], n))[:3]
+    if raw_top3 != archived_cosines["original"]["top3"]:
+        raise ValueError(
+            f"Original dot-product order disagrees with the archive: {index['id']}"
+        )
+    with patch(
+        "tcin_model.support_ranker.frozen_cosines", return_value=scores
+    ) as frozen:
+        routed = SupportRanker(native_shim).predict(input_record)
+    semantic = routed["catalogue_route"] == "semantic"
+    if semantic:
+        frozen.assert_called_once_with(
+            native_shim, input_record["context"], names[:-1], texts
+        )
+    else:
+        frozen.assert_not_called()
+    if routed["native_feedback"] != native["feedback"]:
+        raise ValueError("The support policy changed its reported native reference")
+    return {
+        "route": routed["catalogue_route"],
+        "ranked_first": routed["ranked_candidates"][0],
+        "native_strategy": native["strategy"],
+        "native_tool": native["tool"],
+        "native_effect": native["estimated_effect"],
+        "native_intervene": native["intervene"],
+        "native_feedback": native["feedback"],
+        "support_tool": routed["tool"],
+        "support_effect": routed["estimated_effect"],
+        "support_intervene": routed["intervene"],
+        "support_feedback": routed["feedback"],
+    }
+
+
+def count_feedback(rows):
+    """Count delivered correct endpoints per call and among hints, including abstentions."""
+    out = {}
+    operations = [r["operations"] for r in rows]
+    for method in ("native", "support"):
+        tools = [a[f"{method}_tool"] for a in operations]
+        sent = [a[f"{method}_intervene"] for a in operations]
+        messages = [a[f"{method}_feedback"] for a in operations]
+        if sent != [bool(m) for m in messages]:
+            raise ValueError("Message presence and intervention flag disagree")
+        real = [
+            flag and tool != NO_TOOL for flag, tool in zip(sent, tools, strict=True)
+        ]
+        correct = [
+            delivered and tool in row["gold"]
+            for delivered, tool, row in zip(real, tools, rows, strict=True)
+        ]
+        out[method] = {
+            "call_states": len(rows),
+            "sent_any": sum(sent),
+            "sent_real_tool": sum(real),
+            "sent_no_tool": sum(sent) - sum(real),
+            "abstained": len(rows) - sum(sent),
+            "sent_correct_top1": sum(correct),
+        }
+    paired = Counter()
+    transitions = {
+        (True, True): "correct_preserved",
+        (False, True): "correct_rescued",
+        (True, False): "correct_lost",
+        (False, False): "neither_correct",
+    }
+    for name in transitions.values():
+        paired[name] = 0
+    for row, h in zip(rows, operations, strict=True):
+        native_sent, support_sent = h["native_intervene"], h["support_intervene"]
+        changed_tool = h["native_tool"] != h["support_tool"]
+        ranked_correct = h["ranked_first"] in row["gold"]
+        native_correct = native_sent and h["native_tool"] in row["gold"]
+        support_correct = support_sent and h["support_tool"] in row["gold"]
+        paired[transitions[native_correct, support_correct]] += 1
+        paired["ranked_correct_top1"] += ranked_correct
+        paired["ranked_correct_while_native_silent"] += (
+            ranked_correct and not native_sent
+        )
+        paired["preserved_native_abstention"] += not native_sent and not support_sent
+        paired["native_send_preserved"] += native_sent and support_sent
+        paired["native_no_tool_send_preserved"] += (
+            native_sent
+            and support_sent
+            and h["native_tool"] == h["support_tool"] == NO_TOOL
+        )
+        paired["substitution_attempt"] += native_sent and changed_tool
+        paired["veto"] += native_sent and not support_sent
+        paired["vetoed_candidate_was_gold"] += (
+            native_sent and not support_sent and h["support_tool"] in row["gold"]
+        )
+        paired["changed_sent_to_sent"] += native_sent and support_sent and changed_tool
+        paired["feedback_string_changed"] += (
+            h["native_feedback"] != h["support_feedback"]
+        )
+        paired["new_feedback_on_native_abstention"] += support_sent and not native_sent
+    out["paired"] = dict(paired)
+    return out
+
+
 def main():
     """Numerically decompose the released rankings with all inference restricted to the small heads."""
     torch.set_num_threads(1)
@@ -269,8 +399,13 @@ def main():
         "checkpoint_sha256": src["environment"]["checkpoint_sha256"],
         "training": training_support(),
         "positive_sources": {},
+        "emission_replay_source_sha256": {
+            name: checksum((ROOT / "src/tcin_model" / name).read_bytes())
+            for name in ("support_ranker.py", "decision.py", "predict.py")
+        },
         "runtime": "single-thread CPU, FP32 task heads from saved 8B vectors; no backbone loaded",
     }
+    call_inputs = {r["id"]: r for r in external(ROOT) if r["gold"]}
     X = {k: torch.from_numpy(a) for k, a in vecs.items()}
     norm_s = normalize(schemas)
     rows = []
@@ -358,6 +493,17 @@ def main():
                     k: float(v[names.index(gold[0])] - v[names.index(other)])
                     for k, v in methods.items()
                 }
+            if key in call_inputs:
+                d["operations"] = replay_feedback(
+                    head,
+                    call_inputs[key],
+                    r,
+                    X["adapted"][i],
+                    X["original"][i],
+                    torch.from_numpy(schemas[ids]),
+                    original_gpu[key],
+                    shape_gpu[key],
+                )
             comparisons = [
                 ("head", d["stages"]["head"], original_gpu[key]["marginal"]),
                 (
@@ -454,6 +600,7 @@ def main():
                 == r["stages"]["head_other_context"]["top3"][0]
                 for r in chosen
             ),
+            "emitted_feedback": count_feedback(chosen),
             "gate_behavior": {
                 key: {
                     "states": len(rr),
