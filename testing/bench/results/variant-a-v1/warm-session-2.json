@@ -1,0 +1,61 @@
+{
+  "kernel": "denismuradyan/tcin-variant-a-remote-advisor/2",
+  "mode": "continuous warm service",
+  "record_scope": "Distinct ordinary post-tool states scored during the first completed Kaggle session; two unpaired state samples, one per advisor.",
+  "completed_provider_predictions": 114,
+  "prewarm_predictions": 4,
+  "ordinary_unique_states": 110,
+  "worker_loop_seconds": 3188.515487594,
+  "first_observed_running_to_confirmed_complete_seconds": 3232.825,
+  "predictor_source": "0d7b7608a5836ee000591635df183bebaef8a0b8046f7d3fd9420cb7d5023b1b",
+  "verified_receipt_sha256": "256ddc398419da2025d65621381177069eaefeecad83e9636e8cce150307ab10",
+  "final_receipt_sha256": "d7332109baa6a0582e7762fc549d0faf0416b6689112edb53016ea0bd8f2e195",
+  "models": [
+    {
+      "devices": {
+        "Tesla T4": 54
+      },
+      "predictor_seconds": {
+        "max": 0.5021799499999702,
+        "median": 0.26335297000008495,
+        "n": 54,
+        "p95_nearest_rank": 0.3007376130000239,
+        "sum": 13.748350071999653
+      },
+      "queue_seconds": {
+        "max": 2.5894341468811035,
+        "median": 0.7379209995269775,
+        "n": 54,
+        "p95_nearest_rank": 1.876629114151001,
+        "sum": 41.078045129776
+      },
+      "scope": "ordinary",
+      "sent_hints": 31,
+      "tier": "harrier-0.6b",
+      "unique_states": 54
+    },
+    {
+      "devices": {
+        "Tesla T4": 56
+      },
+      "predictor_seconds": {
+        "max": 6.035718363000001,
+        "median": 2.954195753000022,
+        "n": 56,
+        "p95_nearest_rank": 3.0616481829999884,
+        "sum": 167.372546576001
+      },
+      "queue_seconds": {
+        "max": 4.981015205383301,
+        "median": 0.7616783380508423,
+        "n": 56,
+        "p95_nearest_rank": 2.0020570755004883,
+        "sum": 48.49436283111572
+      },
+      "scope": "ordinary",
+      "sent_hints": 35,
+      "tier": "qwen3-8b",
+      "unique_states": 56
+    }
+  ]
+}

@@ -74,6 +74,8 @@ On 2 December 2026 private GPU version 2 served both stages on Tesla T4 hardware
 
 Four ordinary post-tool states subsequently used the same loaded session. The controller and study marker matched on the SHA-256 of the entire live receipt, session and authenticated worker public key. The local evidence is in `runs/remote-advisor-smoke/verified-smoke.json` and the matching session directory under `runs/variant-a-v1/advisor/sessions/`. A deployment should use its own readiness check and fresh probe receipt.
 
+At the planned handoff, the final private version-2 receipt and its SQLite owner both recorded 114 distinct predictions, including the four probes. Harrier emitted 31 hints in 54 ordinary states, with median and nearest-rank p95 predictor times of 0.263 and 0.301 seconds. Qwen emitted 35 hints in 56 ordinary states, with median 2.954 and p95 3.062 seconds. The 110 ordinary predictor calls took 181.12 seconds in aggregate. The worker loop was alive for 3,188.5 seconds and the controller observed 3,232.8 seconds from first running status to receipt collection. These measurements include different scopes, and the per-state predictor interval is wall time around the synchronized native computation. The remaining free allowance announced by Kaggle at closure was 49,602.49 seconds.
+
 The first experimental version exited after its initial attestation deadline. Kaggle's live SSE contained the public key while its one-shot logs endpoint returned an empty snapshot during execution. The final snapshot contained the public key. That version served zero states. The corrected controller reads the official version-pinned live stream.
 
 ## Free-quota wave supervision
