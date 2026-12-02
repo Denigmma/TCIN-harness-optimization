@@ -37,7 +37,11 @@ def save(study, arm, case, success=True, status="completed"):
         "family": case.rsplit("-", 1)[0],
         "success": False if status == "actor_failure" else success,
         "status": status,
-        "turns": [t, t] if status == "completed" else [],
+        "turns": [t, t]
+        if status == "completed"
+        else [{**t, "status": "budget_exhausted"}]
+        if status == "actor_failure"
+        else [],
     }
     target = arm_path(study, "actor", "native", arm) / (case + ".json")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +112,7 @@ def test_separate_queue_gpu_and_unknown_charge():
                     "id": "same",
                     "wait_seconds": 2 if not hit else 0.1,
                     "queue_seconds": 1,
-                    "gpu_seconds": 0.25,
+                    "gpu_seconds": 0 if hit else 0.25,
                     "cache_hit": hit,
                 }
             }
@@ -126,7 +130,9 @@ def test_separate_queue_gpu_and_unknown_charge():
     )
     assert data["queue_seconds_on_measured_misses"] == {"n": 1, "p50": 1, "p95": 1}
     assert (
-        data["gpu_seconds_per_unique_remote_state"]["n"] == 1
+        data["gpu_seconds_per_unique_remote_state"]
+        == {"n": 1, "p50": 0.25, "p95": 0.25}
+        and data["unique_states_gpu_seconds_sum"] == 0.25
         and data["cache_hits"] == 1
     )
     assert data["advisor_wait_seconds_including_transport_and_compute"]["n"] == 2
@@ -147,3 +153,147 @@ def test_separate_queue_gpu_and_unknown_charge():
         cost["requests_with_token_counts"] == 0
         and cost["known_reasoning_tokens"] is None
     )
+
+
+def test_retry_time_tokens_and_recovery_denominators():
+    import json
+
+    scope = {
+        "episode_id": "case-01",
+        "turn": 1,
+        "actor_id": "model",
+        "harness_id": "native",
+        "condition": "silent",
+        "phase": "ordinary",
+    }
+    first = {
+        **scope,
+        "status": "quarantined_429",
+        "cost_pico": None,
+        "reserved_pico": 9,
+        "ordinal": 1,
+        "created_utc": 1,
+        "first_observation_utc": 2,
+        "usage_json": None,
+        "input_tokens": None,
+        "output_tokens": None,
+    }
+    retry = {
+        **first,
+        "status": "settled",
+        "ordinal": -1,
+        "created_utc": 67,
+        "first_observation_utc": 72,
+        "cost_pico": 4,
+        "replay_events": 2,
+        "usage_json": json.dumps(
+            {
+                "input_tokens": 10,
+                "output_tokens": 2,
+                "output_tokens_details": {"reasoning_tokens": 3},
+            }
+        ),
+    }
+    result = costs([first, retry])
+    assert (
+        result["dispatched_requests"],
+        result["retry_send_reservations"],
+        result["unique_billing_decisions"],
+    ) == (2, 1, 1)
+    assert (
+        result["requests_with_confirmed_charge"],
+        result["requests_without_confirmed_charge"],
+    ) == (1, 1)
+    assert result["known_input_tokens"] == 10 and result["known_output_tokens"] == 2
+    assert (
+        result["requests_with_token_counts"]
+        == result["requests_using_saved_response_token_counts"]
+        == 1
+    )
+    assert result["requests_with_reported_reasoning_above_output_count"] == 1
+    assert result["cached_response_replays"] == 2
+    assert result["send_to_first_recorded_outcome_seconds"] == {
+        "n": 2,
+        "p50": 3,
+        "p95": 5,
+    }
+    assert result["observed_episode_first_send_to_last_outcome_seconds"]["p50"] == 71
+    assert result["incurred_usd"] == 4e-12 and result["reserved_unsettled_usd"] == 9e-12
+
+
+def test_archived_failed_turn_not_completed_prefix_or_quality(tmp_path):
+    d = design()
+    for c, ident in product(d["config"]["conditions"], d["blocks"][0]):
+        save(tmp_path, c, ident, True)
+    p = arm_path(tmp_path, "actor", "native", "small") / "alpha-01.json"
+    rec = journal.read_json(p)
+    failed = {
+        **rec,
+        "status": "infrastructure_error",
+        "success": False,
+        "turns": [
+            {**rec["turns"][0], "metrics": {"tool_calls": 44, "elapsed_seconds": 55}},
+            {
+                **rec["turns"][1],
+                "status": "infrastructure_error",
+                "metrics": {"model_calls": 2, "tool_calls": 3, "elapsed_seconds": 4},
+            },
+        ],
+    }
+    digest = journal.digest(failed)
+    path = p.parent.parent / "attempts" / rec["id"] / (digest + ".json")
+    path.parent.mkdir(parents=True)
+    journal.save(path, failed)
+    rec["recovery"] = [{"turn": 2, "archive_sha256": digest}]
+    journal.save(p, rec)
+    result = build(tmp_path, d)
+    assert (
+        result["complete_prefix_blocks"] == 1 and result["contrasts"][0]["paired"] == 2
+    )
+    cell = next(r for r in result["cells"] if r["condition"] == "small")
+    assert cell["prefix_recovery"]["failed_attempt_count"] == 1
+    assert cell["prefix_recovery"]["failed_attempt_tool_calls"] == 3
+    assert cell["prefix_recovery"]["observed_all_attempt_turn_seconds_sum"] == 4
+    path.unlink()
+    assert (
+        next(r for r in build(tmp_path, d)["cells"] if r["condition"] == "small")[
+            "prefix_recovery"
+        ]["missing_archives"]
+        == 1
+    )
+
+
+def test_partial_counter_and_infra_never_become_an_actor_failure(tmp_path):
+    import pytest
+
+    from testing.bench.variant_a_report import outcome
+
+    r = {
+        "id": "alpha-01",
+        "family": "alpha",
+        "status": "actor_failure",
+        "success": False,
+        "turns": [{"status": "infrastructure_error"}],
+    }
+    with pytest.raises(ValueError, match="actor-side"):
+        outcome(r, r["id"])
+    path = arm_path(tmp_path, "actor", "native", "small") / "alpha-01.json"
+    path.parent.mkdir(parents=True)
+    journal.save(
+        path,
+        {
+            **r,
+            "status": "in_flight",
+            "turns": [],
+            "active_turn_metrics": {"model_calls": 1, "tool_calls": 2},
+        },
+    )
+    result = build(tmp_path, design())
+    sample = next(c["observed"] for c in result["cells"] if c["condition"] == "small")
+    assert (
+        sample["partial_turn_metric_snapshots"] == 1
+        and sample["turn_receipts"] == 0
+        and sample["tool_calls"] == 2
+    )
+    assert sample["turn_wall_seconds"]["n"] == 0
+    assert result["complete_prefix_blocks"] == 0

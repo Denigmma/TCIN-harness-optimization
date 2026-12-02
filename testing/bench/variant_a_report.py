@@ -45,6 +45,16 @@ def outcome(r, case):
     if r["status"] == "actor_failure":
         if r.get("success") is not False:
             raise ValueError("An actor failure cannot be a successful task")
+        turns = r["turns"]
+        if not (
+            1 <= len(turns) <= 2
+            and all(t.get("status") == "completed" for t in turns[:-1])
+            and turns[-1].get("status")
+            in {"actor_output_limited", "actor_output_stopped", "budget_exhausted"}
+        ):
+            raise ValueError(
+                "An actor failure requires its terminal actor-side failure receipt"
+            )
         return False
     turns = r["turns"]
     if len(turns) != 2 or any(
@@ -74,11 +84,26 @@ def exposure(receipts):
     queue = []
     gpu = {}
     elapsed = []
+    advisor_elapsed = []
+    actor_elapsed = []
+    receipt_partial = 0
     cache = []
     for r in receipts:
         at_least_one = False
         for t in r["turns"]:
             m = t.get("metrics", {})
+            counts["turn_receipts"] += int(not t.get("partial", False))
+            receipt_partial += int(t.get("partial", False))
+            for key in (
+                "model_calls",
+                "tool_calls",
+                "advisor_calls",
+                "feedback_messages",
+            ):
+                counts[key + "_measured_turns"] += int(key in m)
+            counts["model_calls"] += m.get("model_calls", 0)
+            if "advisor_seconds" in m and m.get("advisor_calls", 0) > 0:
+                advisor_elapsed.append(m["advisor_seconds"])
             counts["tool_calls"] += m.get("tool_calls", 0)
             counts["advisor_calls"] += m.get("advisor_calls", 0)
             counts["feedback_messages"] += m.get("feedback_messages", 0)
@@ -86,6 +111,8 @@ def exposure(receipts):
             if "elapsed_seconds" in m:
                 elapsed.append(m["elapsed_seconds"])
             for e in t.get("trace", []):
+                if e.get("event") == "actor" and e.get("seconds") is not None:
+                    actor_elapsed.append(e["seconds"])
                 advice = e.get("advisor") or {}
                 remote = (
                     advice.get("remote_advisor", {}) if isinstance(advice, dict) else {}
@@ -101,14 +128,22 @@ def exposure(receipts):
                     "cache_hit"
                 ):
                     queue.append(remote["queue_seconds"])
-                if remote.get("gpu_seconds") is not None and remote.get("id"):
-                    gpu[remote["id"]] = remote["gpu_seconds"]
+                if (
+                    remote.get("gpu_seconds") is not None
+                    and remote.get("id")
+                    and remote.get("cache_hit") is not True
+                ):
+                    gpu[remote["id"]] = max(
+                        gpu.get(remote["id"], 0), remote["gpu_seconds"]
+                    )
         counts["feedback_exposed_episodes"] += int(at_least_one)
     return {
         "recorded_episodes": len(receipts),
         **{
             k: counts[k]
             for k in (
+                "turn_receipts",
+                "model_calls",
                 "tool_calls",
                 "advisor_calls",
                 "feedback_messages",
@@ -116,7 +151,15 @@ def exposure(receipts):
                 "remote_observations",
             )
         },
+        "partial_turn_metric_snapshots": receipt_partial,
+        "measured_turns_by_counter": {
+            k: counts[k + "_measured_turns"]
+            for k in ("model_calls", "tool_calls", "advisor_calls", "feedback_messages")
+        },
         "turn_wall_seconds": quantiles(elapsed),
+        "observed_turn_wall_seconds_sum": sum(elapsed),
+        "actor_decision_wall_seconds_including_replays": quantiles(actor_elapsed),
+        "advisor_time_per_turn_with_completed_call": quantiles(advisor_elapsed),
         "advisor_wait_seconds_including_transport_and_compute": quantiles(wait),
         "queue_seconds_on_measured_misses": quantiles(queue),
         "gpu_seconds_per_unique_remote_state": quantiles(gpu.values()),
@@ -138,8 +181,15 @@ def billing(study):
         db.execute("BEGIN")
         return [
             dict(r)
-            for r in db.execute("""SELECT actor_id,harness_id,condition,phase,episode_id,status,
-            cost_pico,reserved_pico,input_tokens,output_tokens,usage_json FROM paid_requests""")
+            for r in db.execute("""SELECT r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
+                r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
+                first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events
+                FROM paid_requests AS r LEFT JOIN (
+                  SELECT request_id,min(CASE WHEN event IN ('received','unknown','rejected','audit_hold','settled')
+                     THEN created_utc END) AS first_observation_utc,
+                     sum(CASE WHEN event='replay' THEN 1 ELSE 0 END) AS replay_events
+                  FROM paid_audits WHERE request_id IS NOT NULL GROUP BY request_id
+                ) AS first ON first.request_id=r.id""")
         ], True
     finally:
         db.close()
@@ -161,8 +211,45 @@ def costs(rows):
 
     cached = []
     reason = []
+    billed_input = []
+    billed_output = []
+    paired_tokens = reason_anomalies = response_only = 0
+    times = []
+    retry_times = []
+    spans = collections.defaultdict(list)
+    logical = set()
     for r in rows:
         use = json.loads(r.get("usage_json") or "{}")
+        n_in = r["input_tokens"]
+        n_out = r["output_tokens"]
+        fallback_in = use.get("input_tokens", use.get("prompt_tokens"))
+        fallback_out = use.get("output_tokens", use.get("completion_tokens"))
+        response_only += int(
+            n_in is None
+            and type(fallback_in) is int
+            or n_out is None
+            and type(fallback_out) is int
+        )
+        n_in = fallback_in if n_in is None else n_in
+        n_out = fallback_out if n_out is None else n_out
+        if type(n_in) is int:
+            billed_input.append(n_in)
+        if type(n_out) is int:
+            billed_output.append(n_out)
+        paired_tokens += int(type(n_in) is int and type(n_out) is int)
+        start = r.get("created_utc")
+        end = r.get("first_observation_utc")
+        if "episode_id" in r and "ordinal" in r:
+            identity = tuple(
+                r.get(k)
+                for k in ("phase", "actor_id", "harness_id", "condition", "episode_id")
+            )
+            logical.add((*identity, r["turn"], abs(r["ordinal"])))
+            spans[identity].append((start, end))
+        if start is not None and end is not None and end >= start:
+            times.append(end - start)
+            if r.get("ordinal", 0) < 0:
+                retry_times.append(end - start)
         value = detail(
             use, ("input_tokens_details", "prompt_tokens_details"), "cached_tokens"
         )
@@ -175,8 +262,27 @@ def costs(rows):
         )
         if value is not None:
             reason.append(value)
+            reason_anomalies += int(n_out is not None and value > n_out)
+    complete_spans = [
+        max(end for _, end in seq) - min(start for start, _ in seq)
+        for seq in spans.values()
+        if all(
+            start is not None and end is not None and end >= start for start, end in seq
+        )
+    ]
     return {
         "dispatched_requests": len(rows),
+        "unique_billing_decisions": len(logical),
+        "retry_send_reservations": sum(r.get("ordinal", 0) < 0 for r in rows),
+        "cached_response_replays": sum(r.get("replay_events", 0) for r in rows),
+        "requests_with_confirmed_charge": sum(r["cost_pico"] is not None for r in rows),
+        "requests_without_confirmed_charge": sum(r["cost_pico"] is None for r in rows),
+        "send_to_first_recorded_outcome_seconds": quantiles(times),
+        "retry_send_to_first_recorded_outcome_seconds": quantiles(retry_times),
+        "observed_episode_first_send_to_last_outcome_seconds": quantiles(
+            complete_spans
+        ),
+        "episodes_with_send_reservations": len(spans),
         "status_counts": dict(counter),
         "incurred_usd": sum(r["cost_pico"] or 0 for r in rows) / PICO,
         "reserved_unsettled_usd": sum(
@@ -185,12 +291,13 @@ def costs(rows):
             if r["status"] not in closed
         )
         / PICO,
-        "known_input_tokens": sum(r["input_tokens"] or 0 for r in rows),
-        "known_output_tokens": sum(r["output_tokens"] or 0 for r in rows),
-        "requests_with_token_counts": sum(
-            r["input_tokens"] is not None and r["output_tokens"] is not None
-            for r in rows
-        ),
+        "known_input_tokens": sum(billed_input),
+        "known_output_tokens": sum(billed_output),
+        "requests_with_token_counts": paired_tokens,
+        "requests_with_input_count": len(billed_input),
+        "requests_with_output_count": len(billed_output),
+        "requests_using_saved_response_token_counts": response_only,
+        "requests_with_reported_reasoning_above_output_count": reason_anomalies,
         "known_cached_input_tokens": sum(cached) if cached else None,
         "cache_count_reported_requests": len(cached),
         "known_reasoning_tokens": sum(reason) if reason else None,
@@ -217,7 +324,12 @@ def paired_counts(pairs):
 def contrast(pairs):
     """Resample complete families, preserving paired direction and shared cases across arms."""
     if not pairs:
-        return {**paired_counts([]), "family_ci95": None, "by_family": {}}
+        return {
+            **paired_counts([]),
+            "resampled_task_families": 0,
+            "family_ci95": None,
+            "by_family": {},
+        }
     by = collections.defaultdict(list)
     for case, control, treatment in pairs:
         by[case.rsplit("-", 1)[0]].append((control, treatment))
@@ -231,6 +343,7 @@ def contrast(pairs):
     draws.sort()
     return {
         **paired_counts([(b, t) for _, b, t in pairs]),
+        "resampled_task_families": len(groups),
         "family_ci95": [draws[49], draws[1949]] if len(groups) > 1 else None,
         "by_family": family,
     }
@@ -258,6 +371,111 @@ def qualification(study, actor, harness, bills):
         "wire_and_answer_ratio": correct / closed if closed else None,
         "status_counts": dict(collections.Counter(r["status"] for r in attempts)),
         "billing": costs(bills),
+    }
+
+
+def _telemetry_turn(t):
+    """Project only costs, counts and timing fields used by this report."""
+    events = []
+    for e in t.get("trace", []):
+        if e.get("event") == "actor" and e.get("seconds") is not None:
+            events.append({"event": "actor", "seconds": e["seconds"]})
+        a = e.get("advisor")
+        remote = a.get("remote_advisor") if isinstance(a, dict) else None
+        if remote:
+            events.append(
+                {
+                    "advisor": {
+                        "remote_advisor": {
+                            k: remote[k]
+                            for k in (
+                                "id",
+                                "wait_seconds",
+                                "queue_seconds",
+                                "gpu_seconds",
+                                "cache_hit",
+                            )
+                            if k in remote
+                        }
+                    }
+                }
+            )
+    return {"metrics": t.get("metrics", {}), "trace": events}
+
+
+def _archived_failures(receipt, path):
+    """Read each referenced failed turn once, excluding previously completed prefix turns."""
+    turns = []
+    missing = 0
+    visited = set()
+    for e in receipt.get("recovery", []):
+        digest = e["archive_sha256"]
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(c not in "0123456789abcdef" for c in digest)
+        ):
+            raise ValueError("Invalid archive digest")
+        if digest in visited:
+            continue
+        visited.add(digest)
+        archive = path.parent.parent / "attempts" / receipt["id"] / (digest + ".json")
+        if not archive.is_file():
+            missing += 1
+            continue
+        previous = read(archive)
+        if (
+            journal.digest(previous) != digest
+            or previous["id"] != receipt["id"]
+            or previous["status"] != "infrastructure_error"
+        ):
+            raise ValueError("Archived failed attempt does not match its saved receipt")
+        n = e["turn"]
+        if (
+            len(previous["turns"]) == n
+            and previous["turns"][-1]["status"] != "completed"
+        ):
+            turns.append(_telemetry_turn(previous["turns"][-1]))
+        elif len(previous["turns"]) == n - 1:
+            turns.append(
+                {
+                    "partial": True,
+                    "metrics": previous.get("active_turn_metrics", {}),
+                    "trace": [],
+                }
+            )
+        else:
+            raise ValueError("Recovery does not identify a failed turn")
+    return turns, missing
+
+
+def _attempts(recs):
+    latest = exposure(recs)
+    old = [
+        {"turns": r["archived_failure_turns"]}
+        for r in recs
+        if r["archived_failure_turns"]
+    ]
+    historical = exposure(old)
+    return {
+        "recovered_episodes": sum(
+            bool(r["archived_failure_turns"] or r["missing_archives"]) for r in recs
+        ),
+        "missing_archives": sum(r["missing_archives"] for r in recs),
+        "failed_attempt_wall_seconds": historical["turn_wall_seconds"],
+        "observed_failed_attempt_wall_seconds_sum": historical[
+            "observed_turn_wall_seconds_sum"
+        ],
+        "observed_all_attempt_turn_seconds_sum": latest[
+            "observed_turn_wall_seconds_sum"
+        ]
+        + historical["observed_turn_wall_seconds_sum"],
+        "failed_attempt_model_decisions_or_replays": historical["model_calls"],
+        "failed_attempt_tool_calls": historical["tool_calls"],
+        "failed_attempts_with_partial_counters": historical[
+            "partial_turn_metric_snapshots"
+        ],
+        "failed_attempt_count": sum(len(r["turns"]) for r in old),
     }
 
 
@@ -315,21 +533,18 @@ def build(study, design=None):
             if verdict is not None:
                 verdicts[key] = verdict
             # Retain no prompts, hidden reasoning, large chat histories or tool observations.
+            current_turns = [_telemetry_turn(t) for t in r["turns"]]
+            if "active_turn_metrics" in r:
+                current_turns.append(
+                    {"partial": True, "metrics": r["active_turn_metrics"], "trace": []}
+                )
+            failed, missing_archives = _archived_failures(r, file)
             cache[key] = {
                 "id": ident,
                 "status": r["status"],
-                "turns": [
-                    {
-                        "metrics": t.get("metrics", {}),
-                        "trace": [
-                            {"advisor": {"remote_advisor": remote}}
-                            for e in t.get("trace", [])
-                            if isinstance(a := e.get("advisor"), dict)
-                            and (remote := a.get("remote_advisor"))
-                        ],
-                    }
-                    for t in r["turns"]
-                ],
+                "turns": current_turns,
+                "archived_failure_turns": failed,
+                "missing_archives": missing_archives,
             }
         expected = len(ids) * len(cells)
         known = sum(statuses[k] for k in KNOWN)
@@ -387,6 +602,7 @@ def build(study, design=None):
     for cell in cells:
         actor, harness, arm = cell
         recs = [cache[(*cell, c)] for c in cases if (*cell, c) in cache]
+        in_prefix = [r for r in recs if r["id"] in full]
         candidates.append(
             {
                 "actor": actor,
@@ -394,6 +610,11 @@ def build(study, design=None):
                 "condition": arm,
                 "all_billing": costs(charges[cell]),
                 "observed": exposure(recs),
+                "all_recovery": _attempts(recs),
+                "prefix_recovery": _attempts(in_prefix),
+                "prefix_status_counts": dict(
+                    collections.Counter(r["status"] for r in in_prefix)
+                ),
                 "all_status_counts": dict(
                     collections.Counter(r["status"] for r in recs)
                 ),
@@ -405,7 +626,7 @@ def build(study, design=None):
                         if r["episode_id"].rsplit("/", 1)[-1] in full
                     ]
                 ),
-                "prefix_observed": exposure([r for r in recs if r["id"] in full]),
+                "prefix_observed": exposure(in_prefix),
             }
         )
         if arm == "silence":
@@ -451,8 +672,26 @@ def build(study, design=None):
         "cells": candidates,
         "qualification": results,
         "ledger_present": have_ledger,
+        "prefix_observed": exposure([r for r in cache.values() if r["id"] in full]),
+        "ordinary_observed": exposure(list(cache.values())),
         "study_billing": costs(raw),
         "ordinary_billing": costs([r for r in raw if r["phase"] == "ordinary"]),
+        "prefix_billing": costs(
+            [
+                r
+                for r in raw
+                if r["phase"] == "ordinary"
+                and r["episode_id"].rsplit("/", 1)[-1] in full
+            ]
+        ),
+        "ordinary_outside_prefix_billing": costs(
+            [
+                r
+                for r in raw
+                if r["phase"] == "ordinary"
+                and r["episode_id"].rsplit("/", 1)[-1] not in full
+            ]
+        ),
         "qualification_billing": costs(
             [r for r in raw if r["phase"] == "qualification"]
         ),
@@ -472,6 +711,8 @@ def render(result):
         (
             f"Confirmed study cost USD {result['study_billing']['incurred_usd']:.7f}. "
             f"Unsettled reserve USD {result['study_billing']['reserved_unsettled_usd']:.7f}."
+            if result["ledger_present"]
+            else "The billing ledger is unavailable; expense and token coverage are unknown."
         ),
         "",
     ]
@@ -489,12 +730,55 @@ def render(result):
             ]
         )
         for r in result["contrasts"]:
-            s, e = r["family_ci95"]
+            ci = r["family_ci95"]
+            interval = (
+                f"[{100 * ci[0]:+.1f}, {100 * ci[1]:+.1f}]"
+                if ci is not None
+                else "[unavailable]"
+            )
             label = r["condition"] + (" (primary)" if r["primary"] else "")
             lines.append(
                 f"| {r['actor']} | {r['harness']} | {label} | {r['paired']} | {r['control_passed']} / {r['treatment_passed']} | "
-                f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} [{100 * s:+.1f}, {100 * e:+.1f}] |"
+                f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} {interval} |"
             )
+    if result["ledger_present"]:
+        lines.extend(
+            [
+                "",
+                "## Recorded physical requests",
+                "",
+                "| Scope | Reservations / retries | Known charges / reservations | USD incurred / held | Input / output tokens observed | Requests with both token counts |",
+                "| --- | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for label, key in (
+            ("Qualification", "qualification_billing"),
+            ("Ordinary, complete prefix", "prefix_billing"),
+            ("Ordinary, outside prefix", "ordinary_outside_prefix_billing"),
+            ("Study total", "study_billing"),
+        ):
+            b = result[key]
+            lines.append(
+                f"| {label} | {b['dispatched_requests']} / {b['retry_send_reservations']} | "
+                f"{b['requests_with_confirmed_charge']} / {b['dispatched_requests']} | {b['incurred_usd']:.7f} / {b['reserved_unsettled_usd']:.7f} | "
+                f"{b['known_input_tokens']} / {b['known_output_tokens']} | {b['requests_with_token_counts']} |"
+            )
+    p = result["prefix_observed"]
+    if result["complete_prefix_blocks"]:
+        lines.extend(
+            [
+                "",
+                "## Exposure on the same prefix",
+                "",
+                (
+                    f"Observed {p['model_calls']} model decisions or replays and {p['tool_calls']} tool calls "
+                    f"across {p['recorded_episodes']} episode receipts. Tool-call counters were present for "
+                    f"{p['measured_turns_by_counter']['tool_calls']} returned turns or partial snapshots. "
+                    f"Feedback was delivered in {p['feedback_exposed_episodes']} episodes; "
+                    f"{p['turn_wall_seconds']['n']} turn durations were available."
+                ),
+            ]
+        )
     lines.extend(
         [
             "",
