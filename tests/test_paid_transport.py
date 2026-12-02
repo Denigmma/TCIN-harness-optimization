@@ -451,6 +451,10 @@ def test_quarantine_keeps_cost_unknown_and_only_one_controlled_resend(
         failed.post_chat(BODY)
     assert pt.totals(db)["not_before_utc"] == clock[0] + 110
     assert not pt.retryable_429(db, 1)
+    assert (
+        pt.reconcile_429(db, 1, api_key=KEY)["status"] == "awaiting_provider_deadline"
+    )
+    clock[0] += 110
     assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "awaiting_second_snapshot"
     assert pt.reconcile_429(db, 1, api_key=KEY)["after_seconds"] == 60
     clock[0] += 61
@@ -462,13 +466,7 @@ def test_quarantine_keeps_cost_unknown_and_only_one_controlled_resend(
     assert t["uncertain"] == t["quarantined_429"] == 1 and t["blocking_uncertain"] == 0
     assert t["reserved_usd"] == bound / pt.SCALE and t["incurred_usd"] == 0
     assert pt.retryable_429(db, 1)
-    bound_client = authorize_retry(db)
-    payload, prompt, cap, reserve = pt._prepared(
-        BODY, ACTOR, pt.ROUTES[ACTOR], "chat/completions", 600
-    )
-    with pytest.raises(pt.ProviderCooldown) as deferred:
-        bound_client._begin("chat/completions", payload, prompt, cap, reserve, 1)
-    assert deferred.value.not_before_utc == t["not_before_utc"]
+    assert clock[0] >= t["not_before_utc"]
     waits = []
 
     def advance(seconds):
@@ -492,7 +490,7 @@ def test_quarantine_keeps_cost_unknown_and_only_one_controlled_resend(
     assert not pt.retryable_429(db, 1) and not pt.retryable_429(db, 2)
     assert client(db).post_chat(BODY) == receipt
     assert len(sends) == 2 and len(status(db)) == 2
-    assert sum(waits) == 49
+    assert sum(waits) == 0
     assert status(db)[1][0:2] == (-1, "settled")
     assert pt.totals(db)["reserved_usd"] == bound / pt.SCALE
     assert pt.reconcile_429(db, 1, api_key=KEY)["status"] == "quarantined_429"
@@ -997,6 +995,9 @@ def one_quarantine(db, clock, attempt):
     with pytest.raises(pt.PaidError, match="Ambiguous"):
         (client(db) if attempt == 1 else authorize_retry(db)).post_chat(BODY)
     first = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    if first["status"] == "awaiting_provider_deadline":
+        clock[0] = first["not_before_utc"]
+        first = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
     assert first["status"] == "awaiting_second_snapshot"
     clock[0] += 61
     result = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
@@ -1031,11 +1032,12 @@ def test_four_identified_failures_independent_money_provenance_clock_and_termina
             raw, n_in, n_out, reserve = pt._prepared(
                 BODY, ACTOR, pt.ROUTES[ACTOR], "chat/completions", 600
             )
-            with pytest.raises(pt.ProviderCooldown) as deferred:
-                authorize_retry(db)._begin(
-                    "chat/completions", raw, n_in, n_out, reserve, 1
-                )
-            assert deferred.value.not_before_utc == deadline
+            if clock[0] < deadline:
+                with pytest.raises(pt.ProviderCooldown) as deferred:
+                    authorize_retry(db)._begin(
+                        "chat/completions", raw, n_in, n_out, reserve, 1
+                    )
+                assert deferred.value.not_before_utc == deadline
         clock[0] = max(clock[0], deadline)
     assert len(set(sends)) == 1 and len(sends) == 4
     assert [r[0] for r in status(db)] == [1, -1, -1_000_001, -2_000_001]

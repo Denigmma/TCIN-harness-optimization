@@ -122,6 +122,7 @@ def preflight(study, design):
     validate_registry(design)
     tests = [
         "tests/test_paid_transport.py",
+        "tests/test_paid_transport_overlap.py",
         "tests/test_harness_codex.py",
         "tests/test_bench_resume.py",
         "tests/test_variant_a_study.py",

@@ -703,6 +703,27 @@ def _wire_evidence(headers, raw, body, status):
         ):
             info["limit_source"] = meta["limit_source"]
     if status == 429:
+        # Some gateways reflect upstream timing guidance inside error.metadata.headers.
+        # Keep only timing hints; arbitrary metadata and header values must stay private.
+        upstream_headers = (
+            error.get("metadata", {}).get("headers")
+            if isinstance(error, dict) and isinstance(error.get("metadata"), dict)
+            else None
+        )
+        timing = (
+            {
+                k.lower(): str(v)
+                for k, v in (upstream_headers or {}).items()
+                if isinstance(k, str)
+                and k.lower() in {"retry-after", "x-ratelimit-reset"}
+                and isinstance(v, (str, int))
+            }
+            if isinstance(upstream_headers, dict)
+            else {}
+        )
+        info["explicit_wait_header_present"] = any(
+            k in headers or k in timing for k in ("retry-after", "x-ratelimit-reset")
+        )
         info["has_output"] = bool(
             isinstance(body, dict)
             and (
@@ -713,21 +734,25 @@ def _wire_evidence(headers, raw, body, status):
                 )
             )
         )
-        reset = headers.get("x-ratelimit-reset", "").strip()
-        if re.fullmatch(r"[0-9]{12,15}", reset):
-            # OpenRouter specifies an absolute Unix timestamp in milliseconds.
-            info["rate_limit_reset_utc"] = int(reset) / 1000
-        delay = headers.get("retry-after", "").strip()
-        try:
-            seconds = (
-                int(delay)
-                if re.fullmatch(r"[0-9]{1,9}", delay)
-                else int(parsedate_to_datetime(delay).timestamp() - time.time()) + 1
-            )
-            if seconds >= 0:
-                info["retry_after_seconds"] = seconds
-        except (ValueError, TypeError, OverflowError):
-            pass
+        for hints in (headers, timing):
+            reset = str(hints.get("x-ratelimit-reset", "")).strip()
+            if re.fullmatch(r"[0-9]{12,15}", reset):
+                info["rate_limit_reset_utc"] = max(
+                    info.get("rate_limit_reset_utc", 0), int(reset) / 1000
+                )
+            delay = str(hints.get("retry-after", "")).strip()
+            try:
+                seconds = (
+                    int(delay)
+                    if re.fullmatch(r"[0-9]{1,9}", delay)
+                    else int(parsedate_to_datetime(delay).timestamp() - time.time()) + 1
+                )
+                if seconds >= 0:
+                    info["retry_after_seconds"] = max(
+                        info.get("retry_after_seconds", 0), seconds
+                    )
+            except (ValueError, TypeError, OverflowError):
+                continue
     return info
 
 
@@ -760,6 +785,38 @@ def _http_post(key, api, payload):
             result,
             _wire_evidence(r.headers, raw, result, r.status_code),
         )
+
+
+def _early_no_send(con):
+    """Only raise the local no-send signal early for verified header-free upstream throttling."""
+    rows = con.execute("""SELECT id,status,error_code,generation_id,actor_id,cost_pico FROM paid_requests
+        WHERE status NOT IN ('settled','rejected','quarantined_429') ORDER BY id LIMIT 2""").fetchall()
+    if len(rows) != 1:
+        return False
+    row = rows[0]
+    if (
+        row["status"] != "unknown"
+        or row["error_code"] != "unexpected_http_429"
+        or row["cost_pico"] is not None
+        or not row["generation_id"]
+    ):
+        return False
+    item = con.execute(
+        "SELECT details_json FROM paid_audits WHERE event='unknown' AND request_id=? ORDER BY id DESC LIMIT 1",
+        (row["id"],),
+    ).fetchone()
+    detail = json.loads(item[0]) if item else {}
+    wire = detail.get("wire", {})
+    return bool(
+        wire.get("explicit_wait_header_present") is False
+        and not detail.get("malformed_cost")
+        and wire.get("has_output") is False
+        and wire.get("generation_id") == row["generation_id"]
+        and wire.get("http_status") == wire.get("error_code") == 429
+        and wire.get("response_type") == "json_error"
+        and wire.get("provider_name") == ROUTES[row["actor_id"]].provider
+        and wire.get("limit_source") == "upstream_provider_shared_pool"
+    )
 
 
 def _generation(key, gen):
@@ -909,7 +966,7 @@ class PaidClient:
                     )
                 physical = physical_ordinal(ordinal, len(chain) + 1)
             deadline = _deadline(con, row if chain else None)
-            if time.time() < deadline:
+            if time.time() < deadline and not _early_no_send(con):
                 raise ProviderCooldown(deadline)
             n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429') THEN 1 ELSE 0 END),
                          coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
@@ -951,6 +1008,9 @@ class PaidClient:
                 raise AwaitingOtherBilling(
                     "Unresolved earlier provider request blocks all new paid dispatch"
                 )
+            # Even early local reporting can never open the POST gate.
+            if time.time() < deadline:
+                raise ProviderCooldown(deadline)
             limits = [ORDINARY, HARD] + [
                 b[k] for k in ("key_remaining", "credit_remaining") if b[k] is not None
             ]
@@ -1609,6 +1669,16 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             (request_id,),
         ).fetchone()
         info = json.loads(primary[0]) if primary else {}
+        wire = info.get("wire", {})
+        if (
+            wire.get("explicit_wait_header_present") is True
+            or "rate_limit_reset_utc" in wire
+            or "retry_after_seconds" in wire
+        ):
+            # Apply explicit server guidance also to all read-only authentication/billing endpoints.
+            gate = _deadline(con)
+            if time.time() < gate:
+                return {"status": "awaiting_provider_deadline", "not_before_utc": gate}
         if info.get("malformed_cost") or info.get("wire", {}).get("has_output"):
             raise PaidError("Rate-limit error contains output or ambiguous cost")
         now = time.time()
@@ -1801,6 +1871,10 @@ def reconcile_pending_429(db_path, *, api_key=None, wait=True):
         return {"status": "ineligible_blocking_request"}
     ident = rows[0]["id"]
     result = reconcile_429(db_path, ident, api_key=api_key)
+    while wait and result["status"] == "awaiting_provider_deadline":
+        while time.time() < result["not_before_utc"]:
+            time.sleep(min(30, max(0, result["not_before_utc"] - time.time())))
+        result = reconcile_429(db_path, ident, api_key=api_key)
     if wait and result["status"] == "awaiting_second_snapshot":
         time.sleep(max(0, min(60, result["after_seconds"])) + 0.05)
         result = reconcile_429(db_path, ident, api_key=api_key)
