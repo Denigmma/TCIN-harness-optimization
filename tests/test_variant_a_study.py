@@ -113,3 +113,26 @@ def test_no_live_permission_from_an_unfinished_gpu_smoke(tmp_path):
     journal.save(tmp_path / "current.json", {"phase": "submitted"})
     with pytest.raises(RuntimeError, match="pending"):
         gpu_evidence({}, tmp_path)
+
+
+def test_dispatch_requires_recent_contact_and_both_warm_tiers(tmp_path):
+    import time
+
+    from testing.bench.variant_a_study import ready_worker
+
+    design = journal.read_json(FROZEN)
+    home = tmp_path / "advisor"
+    journal.durable_directory(home)
+    record = {
+        "phase": "connected",
+        "last_seen": time.time(),
+        "warmed_tiers": ["harrier-0.6b"],
+    }
+    journal.save(home / "current.json", record)
+    assert not ready_worker(tmp_path, design)
+    record["warmed_tiers"].append("qwen3-8b")
+    journal.save(home / "current.json", record)
+    assert ready_worker(tmp_path, design)
+    record["last_seen"] -= 180
+    journal.save(home / "current.json", record)
+    assert not ready_worker(tmp_path, design)

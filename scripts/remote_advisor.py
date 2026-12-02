@@ -187,6 +187,7 @@ class Broker:
             stats = self.queue.status()
             draining = (
                 (self.home / "drain").exists()
+                or (self.queue.home / "serve-drain").exists()
                 or self.stop_after
                 and stats.get("done", 0) >= self.stop_after
             )
@@ -530,6 +531,19 @@ def read_receipt(home, session):
     return value
 
 
+def await_next_demand(q, seconds):
+    """Keep only the local controller alive while waiting for the next finite GPU wave."""
+    deadline = time.monotonic() + seconds
+    while True:
+        if (q.home / "serve-drain").exists():
+            return False
+        if q.status().get("pending", 0):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+
+
 def recover_warm(q, version=None):
     """Release leases only after the previous attested worker's terminal status is verified."""
     path = q.home / "current.json"
@@ -607,6 +621,13 @@ def main():
     parser.add_argument("--stop-after", type=int, default=0)
     parser.add_argument("--idle-seconds", type=int, default=120)
     parser.add_argument("--max-seconds", type=int, default=7200)
+    parser.add_argument(
+        "--max-sessions",
+        type=int,
+        default=1,
+        help="Permit additional finite warm versions only in response to unfinished work",
+    )
+    parser.add_argument("--standby-seconds", type=int, default=300)
     parser.add_argument("--queue-seconds", type=int, default=4 * 3600)
     parser.add_argument("--min-batch", type=int, default=8)
     parser.add_argument("--coalesce-seconds", type=float, default=30)
@@ -629,6 +650,10 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.batch_size <= 256 or not 1 <= args.min_batch <= 256:
         parser.error("Choose a batch size between 1 and 256")
+    if args.max_sessions < 1 or args.standby_seconds < 0:
+        parser.error(
+            "A positive session bound and nonnegative local standby are required"
+        )
 
     q = AdvisorQueue(args.queue_dir)
     if args.command == "quota":
@@ -667,12 +692,15 @@ def main():
         atomic(q.home / "verified-smoke.json", report)
         print(canonical(report))
     elif args.command == "drain":
+        (q.home / "serve-drain").touch()
         dispatcher = q.home / "batch-controller.json"
         if dispatcher.exists() and json.loads(dispatcher.read_bytes()).get("active"):
             (q.home / "batch-drain").touch()
             return
-        active = json.loads((q.home / "current.json").read_bytes())
-        (q.home / "sessions" / active["session"] / "drain").touch()
+        current = q.home / "current.json"
+        if current.exists():
+            active = json.loads(current.read_bytes())
+            (q.home / "sessions" / active["session"] / "drain").touch()
     else:
         with (q.home / "dispatcher.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -720,7 +748,13 @@ def main():
                     args.stop_after = 4
                 elif args.prewarm:
                     q.submit(smoke_items(secrets.token_hex(8)))
-                warm(args, q, second)
+                (q.home / "serve-drain").unlink(missing_ok=True)
+                for number in range(args.max_sessions):
+                    warm(args, q, second)
+                    if args.smoke_waves or number + 1 == args.max_sessions:
+                        break
+                    if not await_next_demand(q, args.standby_seconds):
+                        break
 
 
 if __name__ == "__main__":

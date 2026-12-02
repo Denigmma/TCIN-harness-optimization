@@ -60,6 +60,36 @@ def test_only_registered_workbench_records_and_tiers():
         )
 
 
+def test_complete_frozen_panel_observable_prefixes_are_accepted_across_user_turns():
+    from collections import Counter
+
+    from tcin_harness import run_turn
+    from tcin_harness.remote_advisor import TIERS
+
+    counts = Counter()
+    for line in (DATA / "original/cases.jsonl").read_text().splitlines():
+        case = json.loads(line)
+        history, state = [], case["world"]
+        for turn, message in enumerate(case["messages"], 1):
+
+            def validate(record, turn_number=turn):
+                for tier in TIERS:
+                    request(tier, record)
+                counts[turn_number] += 1
+                return {"feedback": "", "intervene": False}
+
+            result = run_turn(
+                message=message,
+                history=history,
+                state=state,
+                actor_id="offline-scripted",
+                harness_id="native",
+                advisor=validate,
+            )
+            history, state = result["history"], result["state"]
+    assert set(counts) == {1, 2} and min(counts.values()) >= 80
+
+
 def test_durable_timeout_reuse_and_stale_lease(tmp_path):
     record = visible()
     a = RemoteAdvisor("harrier-0.6b", tmp_path, timeout=0)
@@ -275,6 +305,17 @@ def test_submission_is_free_only_and_demands_explicit_admission(tmp_path, monkey
         controller.submit(stage, 300)
     reply = "Kernel version 7 successfully pushed. Please check progress."
     assert controller.submit(stage, 300) == 7
+
+
+def test_standby_spends_only_on_pending_demand_and_honors_drain(tmp_path):
+    from scripts.remote_advisor import await_next_demand
+
+    q = AdvisorQueue(tmp_path)
+    assert not await_next_demand(q, 0)
+    q.submit([request("qwen3-8b", visible())])
+    assert await_next_demand(q, 0)
+    (tmp_path / "serve-drain").touch()
+    assert not await_next_demand(q, 0)
 
 
 def test_warm_recovery_protects_active_and_releases_terminal(tmp_path, monkeypatch):

@@ -392,7 +392,37 @@ def run_block(study, design, block, workers, retry_429=False):
     return done, halted
 
 
-def run_blocks(study, design, workers, retry_429=False):
+def ready_worker(study, design):
+    """Verify fresh authenticated contact and live forwards for both registered weights."""
+    path = study / "advisor/current.json"
+    if not path.is_file():
+        return False
+    gpu = journal.read_json(path)
+    return (
+        gpu.get("phase") == "connected"
+        and set(gpu.get("warmed_tiers", [])) == set(design["checkpoints"])
+        and 0 <= time.time() - gpu.get("last_seen", 0) <= 120
+    )
+
+
+def await_workers(study, design, wait):
+    """Keep the one-off experiment ready without sending actors to an unavailable GPU."""
+    queue = ROOT / "runs/remote-advisor-smoke"
+    marker = queue / "current.json"
+    while True:
+        phase = journal.read_json(marker).get("phase") if marker.exists() else None
+        if phase == "complete":
+            smoke = gpu_evidence(design, queue)
+            if ready_worker(study, design):
+                return smoke
+        if not wait:
+            raise RuntimeError(
+                "The live GPU smoke and the two warmed ordinary advisors are required"
+            )
+        time.sleep(10)
+
+
+def run_blocks(study, design, workers, retry_429=False, wait=False):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
     from testing.bench.variant_a_store import check, rebuild
@@ -435,20 +465,16 @@ def run_blocks(study, design, workers, retry_429=False):
                 incurred=finance["incurred_usd"],
             )
             return
-        gpu = journal.read_json(study / "advisor/current.json")
-        if (
-            gpu.get("phase") != "connected"
-            or time.time() - gpu.get("last_seen", 0) > 120
-        ):
-            raise RuntimeError(
-                "The ordinary CUDA worker must be connected before dispatch"
-            )
+        if not ready_worker(study, design):
+            await_workers(study, design, wait)
         announce(study, "block_start", block=block, cases=cases, projected=projected)
         done, halted = run_block(study, design, block, workers, retry_429)
         integrity = check(study, design)
         if not integrity["ok"]:
             journal.save(study / "index-mismatch.json", integrity)
-            raise RuntimeError("The SQL outcome index differs from its episode receipts")
+            raise RuntimeError(
+                "The SQL outcome index differs from its episode receipts"
+            )
         analysis = build(study)
         journal.save(study / "independent-report.json", analysis)
         journal.atomic_write(study / "independent-report.md", render(analysis))
@@ -480,6 +506,11 @@ def main():
     p.add_argument("stage", choices=("preflight", "qualify", "run", "status"))
     p.add_argument("--study", type=Path, default=STUDY)
     p.add_argument("--live", action="store_true")
+    p.add_argument(
+        "--wait-for-gpu",
+        action="store_true",
+        help="Wait for both registered warm checkpoints before a block.",
+    )
     p.add_argument("--only", nargs=2, metavar=("ACTOR", "HARNESS"))
     p.add_argument("--attempt", type=int, default=1)
     p.add_argument(
@@ -532,9 +563,10 @@ def main():
                 snapshot(study, f"qual-{time.time_ns()}")
             print(f"All 15 technical qualifications completed: {passed}")
         else:
-            smoke = gpu_evidence(design, ROOT / "runs/remote-advisor-smoke")
+            announce(study, "ordinary_dispatcher", waiting_for_cuda=args.wait_for_gpu)
+            smoke = await_workers(study, design, args.wait_for_gpu)
             journal.save(study / "gpu-evidence.json", smoke)
-            run_blocks(study, design, args.workers, args.retry_429)
+            run_blocks(study, design, args.workers, args.retry_429, args.wait_for_gpu)
 
 
 if __name__ == "__main__":

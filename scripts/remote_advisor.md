@@ -22,6 +22,8 @@ In another terminal, wait for the following command to succeed before dispatchin
 
 When the dispatcher has stopped issuing requests, run `.venv/bin/python scripts/remote_advisor.py drain`. The worker finishes pending and leased inputs and exits. It also exits on idle, loss of contact or its lifetime limit. The controller downloads the versioned private receipt. Kaggle enforces a separate outer runtime limit, including time allowed for dependency setup.
 
+For the full Variant A run the planned worker window is five hours with an eight-minute idle cutoff. `--max-sessions 3 --standby-seconds 300` lets the controller open a later finite version only if new unfinished work exists. During standby the local queue poll consumes no accelerator time. Each admission checks that Kaggle pay-to-scale is disabled and preserves the returned quota in the session directory. A confirmed terminal version, its controller journal, staged source and receipt remain under `sessions/`.
+
 ## Client
 
 For a standalone synthetic transport check, use a fresh queue outside the production directory:
