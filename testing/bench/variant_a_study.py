@@ -126,6 +126,8 @@ def preflight(study, design):
         "tests/test_bench_resume.py",
         "tests/test_variant_a_study.py",
         "tests/test_variant_a_recovery.py",
+        "tests/test_variant_a_waves.py",
+        "tests/test_remote_advisor_supervisor.py",
         "tests/test_variant_a_retry_gate.py",
     ]
     clean = {
@@ -192,6 +194,12 @@ def fingerprint(design, *, with_gpu=True):
         sources[name] = file_hash(p)
     for path in (
         ROOT / "testing/bench/variant_a_gate.py",
+        ROOT / "testing/bench/variant_a_waves.py",
+        ROOT / "testing/bench/variant_a_store.py",
+        ROOT / "scripts/remote_advisor_supervisor.py",
+        ROOT / "scripts/remote_advisor.py",
+        ROOT / "scripts/remote_advisor_verify.py",
+        ROOT / "scripts/remote_advisor_kaggle.py",
         ROOT / "testing/bench/manifests/variant-a-gate65-siblings.json",
     ):
         if path.is_file():
@@ -345,6 +353,12 @@ def snapshot(study, tag):
                 *study.glob("arms/*/*/*/attempts/**/*.json"),
                 *study.glob("qualification/**/*.json"),
                 *study.glob("protocol/*.json"),
+                *study.glob("advisor/sessions/*/controller.json"),
+                *study.glob("advisor/sessions/*/verified-smoke.json"),
+                *study.glob("advisor/sessions/*/probe-registration.json"),
+                *study.glob("advisor/sessions/*/remote-advisor.json"),
+                *study.glob("advisor/sessions/*/quota-at-submission.json"),
+                *study.glob("advisor/wave-events.jsonl"),
                 *study.glob("*.json"),
                 *study.glob("events.jsonl"),
             ]
@@ -362,11 +376,46 @@ def snapshot(study, tag):
         journal.sync_directory(backup)
 
 
-def run_block(study, design, block, workers, retry_429=False):
+def run_block(
+    study,
+    design,
+    block,
+    workers,
+    retry_429=False,
+    *,
+    gpu_waves=False,
+    wait_for_supervisor=False,
+):
     """Keep limited independent episodes active and stop dispatch on infrastructure errors."""
     from testing.bench.variant_a_store import index_episode
 
     _, cases, outcomes = corpus(DATA)
+    if gpu_waves:
+        from testing.bench.variant_a_waves import schedule
+
+        def execute_job(job):
+            return run_job(
+                study,
+                job,
+                cases,
+                outcomes,
+                design["config"]["seed"],
+                retry_rejected_429=retry_429,
+                wave_design=design,
+                wait_for_supervisor=wait_for_supervisor,
+            )
+
+        return schedule(
+            study,
+            design,
+            block,
+            workers,
+            ordered_jobs(design, block),
+            execute_job,
+            index_episode,
+            announce,
+            wait_for_supervisor=wait_for_supervisor,
+        )
     pending = iter(ordered_jobs(design, block))
     active = {}
     done = 0
@@ -516,6 +565,13 @@ def register_runtime(study, current, repair=None):
         "variant_a_runner",
         "variant_a_study",
         "testing/bench/variant_a_gate.py",
+        "testing/bench/variant_a_waves.py",
+        "testing/bench/run_v2.py",
+        "testing/bench/variant_a_store.py",
+        "scripts/remote_advisor_supervisor.py",
+        "scripts/remote_advisor.py",
+        "scripts/remote_advisor_verify.py",
+        "scripts/remote_advisor_kaggle.py",
         "testing/bench/manifests/variant-a-gate65-siblings.json",
     }
     if (
@@ -551,11 +607,31 @@ def register_runtime(study, current, repair=None):
     )
 
 
-def managed_block(study, design, block, workers, retry_429):
+def managed_block(
+    study,
+    design,
+    block,
+    workers,
+    retry_429,
+    *,
+    gpu_waves=False,
+    wait_for_supervisor=False,
+):
     """Resume audited rate-limit or delayed billing holds only when the ledger advances."""
     last_progress = None
     while True:
-        done, halted = run_block(study, design, block, workers, retry_429)
+        done, halted = run_block(
+            study,
+            design,
+            block,
+            workers,
+            retry_429,
+            **(
+                {"gpu_waves": True, "wait_for_supervisor": wait_for_supervisor}
+                if gpu_waves
+                else {}
+            ),
+        )
         if (
             not halted
             or not retry_429
@@ -584,7 +660,9 @@ def managed_block(study, design, block, workers, retry_429):
         )
 
 
-def run_blocks(study, design, workers, retry_429=False, wait=False, repair=None):
+def run_blocks(
+    study, design, workers, retry_429=False, wait=False, repair=None, *, gpu_waves=False
+):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
     from testing.bench.variant_a_store import check, rebuild
@@ -625,7 +703,11 @@ def run_blocks(study, design, workers, retry_429=False, wait=False, repair=None)
                 incurred=finance["incurred_usd"],
             )
             return
-        if not ready_worker(study, design):
+        if gpu_waves:
+            from testing.bench.variant_a_waves import check_supervisor
+
+            check_supervisor(study / "advisor", design, wait)
+        elif not ready_worker(study, design):
             await_workers(study, design, wait)
         announce(
             study,
@@ -634,8 +716,16 @@ def run_blocks(study, design, workers, retry_429=False, wait=False, repair=None)
             cases=cases,
             projected=projected,
             workers=workers,
+            gpu_waves=gpu_waves,
         )
-        done, halted = managed_block(study, design, block, workers, retry_429)
+        done, halted = managed_block(
+            study,
+            design,
+            block,
+            workers,
+            retry_429,
+            **({"gpu_waves": True, "wait_for_supervisor": wait} if gpu_waves else {}),
+        )
         integrity = check(study, design)
         if not integrity["ok"]:
             journal.save(study / "index-mismatch.json", integrity)
@@ -689,8 +779,15 @@ def main():
         action="store_true",
         help="Retry only an audited, eligible rate-limited ordinal.",
     )
+    p.add_argument(
+        "--gpu-waves",
+        action="store_true",
+        help="Park eligible ordinary episodes for authenticated GPU waves.",
+    )
     p.add_argument("--workers", type=int, choices=range(1, 33), default=12)
     args = p.parse_args()
+    if args.gpu_waves and args.stage != "run":
+        p.error("--gpu-waves is restricted to ordinary execution")
     study = args.study.resolve()
     journal.durable_directory(study)
     if study == STUDY.resolve():
@@ -735,8 +832,16 @@ def main():
             print(f"All 15 technical qualifications completed: {passed}")
         else:
             announce(study, "ordinary_dispatcher", waiting_for_cuda=args.wait_for_gpu)
-            smoke = await_workers(study, design, args.wait_for_gpu)
-            journal.save(study / "gpu-evidence.json", smoke)
+            if args.gpu_waves:
+                from testing.bench.variant_a_waves import check_supervisor
+
+                verified = check_supervisor(
+                    study / "advisor", design, args.wait_for_gpu
+                )
+                journal.save(study / "wave-supervisor-evidence.json", verified)
+            else:
+                smoke = await_workers(study, design, args.wait_for_gpu)
+                journal.save(study / "gpu-evidence.json", smoke)
             try:
                 run_blocks(
                     study,
@@ -745,6 +850,7 @@ def main():
                     args.retry_429,
                     args.wait_for_gpu,
                     args.register_transport_repair,
+                    gpu_waves=args.gpu_waves,
                 )
             except BaseException:
                 snapshot(study, f"interrupted-{time.time_ns()}")

@@ -7,15 +7,18 @@ import json
 import math
 import random
 import sqlite3
+import time
 from pathlib import Path
 from statistics import median
 
 from testing.bench import journal
+from testing.bench import variant_a_wave_report as waves
 from testing.bench.variant_a_design import FROZEN
 
 KNOWN = {"completed", "actor_failure"}
 STATUS = KNOWN | {
     "ready",
+    "awaiting_gpu",
     "in_flight",
     "unknown_outcome",
     "infrastructure_error",
@@ -84,6 +87,7 @@ def exposure(receipts):
     queue = []
     gpu = {}
     elapsed = []
+    partial_elapsed = []
     advisor_elapsed = []
     actor_elapsed = []
     receipt_partial = 0
@@ -109,7 +113,8 @@ def exposure(receipts):
             counts["feedback_messages"] += m.get("feedback_messages", 0)
             at_least_one |= m.get("feedback_messages", 0) > 0
             if "elapsed_seconds" in m:
-                elapsed.append(m["elapsed_seconds"])
+                observed_times = partial_elapsed if t.get("partial") else elapsed
+                observed_times.append(m["elapsed_seconds"])
             for e in t.get("trace", []):
                 if e.get("event") == "actor" and e.get("seconds") is not None:
                     actor_elapsed.append(e["seconds"])
@@ -158,6 +163,8 @@ def exposure(receipts):
         },
         "turn_wall_seconds": quantiles(elapsed),
         "observed_turn_wall_seconds_sum": sum(elapsed),
+        "partial_attempt_wall_seconds": quantiles(partial_elapsed),
+        "partial_attempt_wall_seconds_sum": sum(partial_elapsed),
         "actor_decision_wall_seconds_including_replays": quantiles(actor_elapsed),
         "advisor_time_per_turn_with_completed_call": quantiles(advisor_elapsed),
         "advisor_wait_seconds_including_transport_and_compute": quantiles(wait),
@@ -181,7 +188,7 @@ def billing(study):
         db.execute("BEGIN")
         return [
             dict(r)
-            for r in db.execute("""SELECT r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
+            for r in db.execute("""SELECT r.id AS billing_id,r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
                 r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
                 first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events
                 FROM paid_requests AS r LEFT JOIN (
@@ -394,6 +401,9 @@ def _telemetry_turn(t):
                                 "queue_seconds",
                                 "gpu_seconds",
                                 "cache_hit",
+                                "tier",
+                                "origin_gpu_seconds",
+                                "wave_provenance",
                             )
                             if k in remote
                         }
@@ -409,6 +419,8 @@ def _archived_failures(receipt, path):
     missing = 0
     visited = set()
     for e in receipt.get("recovery", []):
+        if "archived_gpu_checkpoint" in e:
+            continue
         digest = e["archive_sha256"]
         if (
             not isinstance(digest, str)
@@ -469,7 +481,9 @@ def _attempts(recs):
         "observed_all_attempt_turn_seconds_sum": latest[
             "observed_turn_wall_seconds_sum"
         ]
-        + historical["observed_turn_wall_seconds_sum"],
+        + historical["observed_turn_wall_seconds_sum"]
+        + latest["partial_attempt_wall_seconds_sum"]
+        + historical["partial_attempt_wall_seconds_sum"],
         "failed_attempt_model_decisions_or_replays": historical["model_calls"],
         "failed_attempt_tool_calls": historical["tool_calls"],
         "failed_attempts_with_partial_counters": historical[
@@ -479,9 +493,10 @@ def _attempts(recs):
     }
 
 
-def build(study, design=None):
+def build(study, design=None, *, as_of=None):
     """Use only the consecutive fully-known common case blocks for any quality comparison."""
     study = Path(study)
+    as_of = time.time() if as_of is None else as_of
     verify_archives = design is None
     design = design or read(FROZEN)
     if verify_archives:
@@ -534,7 +549,14 @@ def build(study, design=None):
                 verdicts[key] = verdict
             # Retain no prompts, hidden reasoning, large chat histories or tool observations.
             current_turns = [_telemetry_turn(t) for t in r["turns"]]
-            if "active_turn_metrics" in r:
+            if r["status"] == "awaiting_gpu":
+                if (
+                    not current_turns
+                    or r["turns"][-1].get("error_class") != "AdvisorDeferred"
+                ):
+                    raise ValueError("Parked episode lacks its deferred turn")
+                current_turns[-1]["partial"] = True
+            elif "active_turn_metrics" in r:
                 current_turns.append(
                     {"partial": True, "metrics": r["active_turn_metrics"], "trace": []}
                 )
@@ -543,6 +565,7 @@ def build(study, design=None):
                 "id": ident,
                 "status": r["status"],
                 "turns": current_turns,
+                "wave": waves.project(r),
                 "archived_failure_turns": failed,
                 "missing_archives": missing_archives,
             }
@@ -588,6 +611,23 @@ def build(study, design=None):
     included = [c for b in design["blocks"][:prefix] for c in b]
     full = set(included)
     raw, have_ledger = billing(study)
+    state_origins = waves.origins(study, cache)
+
+    def resources(rows):
+        result = exposure(rows)
+        scheduling = waves.summary(rows, state_origins, as_of, quantiles)
+        result["scheduling"] = scheduling
+        result["direct_miss_gpu_seconds_per_unique_state"] = result[
+            "gpu_seconds_per_unique_remote_state"
+        ]
+        result["gpu_seconds_per_unique_remote_state"] = scheduling[
+            "predictor_seconds_per_unique_state"
+        ]
+        result["unique_states_gpu_seconds_sum"] = scheduling[
+            "unique_state_predictor_seconds_sum"
+        ]
+        return result
+
     charges = collections.defaultdict(list)
     qb = collections.defaultdict(list)
     for r in raw:
@@ -609,7 +649,7 @@ def build(study, design=None):
                 "harness": harness,
                 "condition": arm,
                 "all_billing": costs(charges[cell]),
-                "observed": exposure(recs),
+                "observed": resources(recs),
                 "all_recovery": _attempts(recs),
                 "prefix_recovery": _attempts(in_prefix),
                 "prefix_status_counts": dict(
@@ -626,7 +666,7 @@ def build(study, design=None):
                         if r["episode_id"].rsplit("/", 1)[-1] in full
                     ]
                 ),
-                "prefix_observed": exposure(in_prefix),
+                "prefix_observed": resources(in_prefix),
             }
         )
         if arm == "silence":
@@ -658,6 +698,9 @@ def build(study, design=None):
         )
     return {
         "study": cfg["name"],
+        "observation_clock_utc": as_of,
+        "runtime_coverage": waves.runtime_coverage(study, raw),
+        "native_qwen_latency": waves.native_qwen(candidates),
         "design_sha256": journal.digest(design),
         "complete_prefix_blocks": prefix,
         "registered_blocks": len(blocks),
@@ -672,8 +715,8 @@ def build(study, design=None):
         "cells": candidates,
         "qualification": results,
         "ledger_present": have_ledger,
-        "prefix_observed": exposure([r for r in cache.values() if r["id"] in full]),
-        "ordinary_observed": exposure(list(cache.values())),
+        "prefix_observed": resources([r for r in cache.values() if r["id"] in full]),
+        "ordinary_observed": resources(list(cache.values())),
         "study_billing": costs(raw),
         "ordinary_billing": costs([r for r in raw if r["phase"] == "ordinary"]),
         "prefix_billing": costs(
@@ -763,6 +806,55 @@ def render(result):
                 f"{b['requests_with_confirmed_charge']} / {b['dispatched_requests']} | {b['incurred_usd']:.7f} / {b['reserved_unsettled_usd']:.7f} | "
                 f"{b['known_input_tokens']} / {b['known_output_tokens']} | {b['requests_with_token_counts']} |"
             )
+    scheduling = result["ordinary_observed"]["scheduling"]
+    lines.extend(
+        [
+            "",
+            "## GPU queue and measured execution",
+            "",
+            (
+                f"Ordinary receipts contain {scheduling['park_events']} park events, including "
+                f"{scheduling['currently_parked_elapsed_seconds']['n']} currently open waits. "
+                f"Original predictor time is available for {scheduling['unique_states_with_origin']} of "
+                f"{scheduling['unique_requested_states']} distinct referenced states."
+            ),
+        ]
+    )
+    if result["native_qwen_latency"]:
+        lines.extend(
+            [
+                "",
+                (
+                    "Native Qwen timings across all recorded ordinary episodes, including incomplete blocks. "
+                    "Each entry gives median seconds and the number of available observations."
+                ),
+                "",
+                "| Actor | Condition | Physical actor request | Wave active per episode | Closed park per episode | Predictor per state |",
+                "| --- | --- | ---: | ---: | ---: | ---: |",
+            ]
+        )
+
+        def measured(sample):
+            return f"{sample['p50']:.3f} ({sample['n']})" if sample["n"] else "n/a (0)"
+
+        for c in result["native_qwen_latency"]:
+            fields = [
+                "physical_send_to_first_outcome_seconds",
+                "wave_active_episode_seconds",
+                "closed_park_episode_seconds",
+                "predictor_seconds_per_unique_state",
+            ]
+            lines.append(
+                "| "
+                + " | ".join(
+                    [
+                        c["actor"],
+                        c["condition"],
+                        *(measured(c["all_recorded"][k]) for k in fields),
+                    ]
+                )
+                + " |"
+            )
     p = result["prefix_observed"]
     if result["complete_prefix_blocks"]:
         lines.extend(
@@ -804,8 +896,12 @@ def render(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", type=Path, required=True)
-    study = parser.parse_args().study
-    result = build(study)
+    parser.add_argument(
+        "--as-of-utc", type=float, help="Unix seconds for right-censored open wait ages"
+    )
+    args = parser.parse_args()
+    study = args.study
+    result = build(study, as_of=args.as_of_utc)
     journal.save(study / "independent-report.json", result)
     journal.atomic_write(study / "independent-report.md", render(result))
     print(

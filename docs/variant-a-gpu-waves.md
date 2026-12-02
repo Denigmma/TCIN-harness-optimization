@@ -1,0 +1,17 @@
+# Deferring GPU work within a registered block
+
+The ordinary dispatcher accepts `--gpu-waves` with the original study directory. It requires the authenticated local wave supervisor, the registered checkpoint digests, the original private billing database, and a passing current preflight. Before changing an active deployment, finish or safely drain the old dispatcher and retain its receipts and database. The usual runtime revision records the changed scheduling sources. A second dispatcher cannot acquire the study lock.
+
+A treatment episode submits the exact observable state to the existing queue after a tool call. When the result is pending, the dispatcher writes the case, turn, ordered preceding advisor states, next state ID and confirmed billing prefix to a private checkpoint. The episode enters `awaiting_gpu`. Its worker can take another registered job in the same balanced block. Silence episodes keep the ordinary actor loop. When the remaining jobs are all waiting, the dispatcher publishes their distinct pending IDs as the block frontier. The supervisor can flush a short final batch. A billing hold or worker authentication failure stops new scheduling.
+
+On continuation, the original user-turn boundary and simulated world are restored. Every already paid model request must match its original ordinal, endpoint and prepared SHA-256. Cached responses drive the actor back through its original tool sequence. The exact pending prediction must identify a verified session and the registered checkpoint before the next new charge is eligible. A durable boundary also covers interruption after accepting a GPU state, including a cut between the boundary write and publication of the main receipt. A later unknown reservation prevents reuse of an older boundary.
+
+For Codex, a fresh official app-server reconstructs earlier completed turns from their paid responses and recorded hints. The system-generated workbench UTC date is captured once per episode. If a previous process used another UTC date, the restoration checks the full paid payload hash after substituting only the date in Codex's own environment message. Data, schemas, participant messages and model outputs retain their original bytes. An existing arm without a recorded clock can establish a date from the capture time or an adjacent UTC date only if the historical payload matches. A difference elsewhere stops the attempt.
+
+The receipt keeps `wave_admission`, `wave_active_seconds`, `wave_resumed_active_seconds` and `wave_parked_seconds`. Active time includes local replay and provider waiting. Resumed active time is the subset spent on segments that restarted from a verified GPU result. Parked time spans checkpoint creation to scheduler resumption and includes GPU and scheduling waits. A migrated episode's wave timings start at its first wave admission. The billing journal retains the provider-level durations and exact charges. Per-tool `wave_provenance` records the originating worker and its actual GPU time even when the episode later sees a cache hit.
+
+The automated tests use two-step user dialogues, multi-call decisions, a real persistent payment ledger, the official Codex CLI, Native and LangGraph. They compare uninterrupted and deferred provider request bytes, histories, worlds, grades and total billed cost using a local provider fixture. No HTTP model request is needed to run them.
+
+```sh
+.venv/bin/python -m pytest -q tests/test_variant_a_waves.py
+```

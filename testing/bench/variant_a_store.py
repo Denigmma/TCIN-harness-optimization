@@ -19,6 +19,7 @@ from testing.bench import journal
 DATABASE = "outcomes.sqlite3"
 NAMESPACE = uuid.UUID("4078f383-e846-4259-9552-a85b4191f466")
 STATES = {
+    "awaiting_gpu",
     "ready",
     "in_flight",
     "unknown_outcome",
@@ -253,7 +254,16 @@ def _project(job, path, raw, receipt):
         uuid.uuid5(NAMESPACE, json.dumps(job, ensure_ascii=True, separators=(",", ":")))
     )
     status = receipt["status"]
-    turns = [_turn(episode, i, t, path) for i, t in enumerate(receipt["turns"], 1)]
+    turns = [
+        _turn(
+            episode,
+            i,
+            t,
+            path,
+            partial=status == "awaiting_gpu" and i == len(receipt["turns"]),
+        )
+        for i, t in enumerate(receipt["turns"], 1)
+    ]
     if status == "completed" and (
         len(turns) != 2
         or any(t["status"] != "completed" or t["scored_success"] is None for t in turns)

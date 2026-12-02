@@ -88,7 +88,9 @@ def _requests(study, phase, model, harness, condition, ident, turn, *, bodies=Fa
         model,
         phase,
     )
-    columns = "id,ordinal,endpoint,payload_sha256,status,error_code,cost_pico"
+    columns = (
+        "id,ordinal,endpoint,payload_sha256,status,error_code,cost_pico,created_utc"
+    )
     if bodies:
         columns += ",response_json"
     with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
@@ -137,14 +139,27 @@ class _SealedResponses:
         return json.loads(row["response_json"])
 
 
-def _warm_codex(engine, scope, model, condition, saved, prompts, state, seed, cap):
+def _warm_codex(
+    engine,
+    scope,
+    model,
+    condition,
+    saved,
+    prompts,
+    state,
+    seed,
+    cap,
+    wave=None,
+    clock=None,
+):
     """Restore private reasoning and the original CLI transcript without billing or GPU."""
     from tcin_harness.runtime import run_turn
 
     history = []
     for i, original in enumerate(saved):
         cache = _SealedResponses(_requests(*scope, i + 1, bodies=True), model, cap)
-        engine.post_responses = cache.post_responses
+        reader = wave.bind(cache, i + 1, clock, warming=True) if wave else cache
+        engine.post_responses = reader.post_responses
         feedback = [
             e["advisor"]
             for e in original["trace"]
@@ -361,6 +376,8 @@ def options_factory(
     *,
     retry_turn=None,
     recovery=(),
+    wave=None,
+    clock=None,
     completed=(),
     prompts=(),
     initial_state=None,
@@ -395,6 +412,8 @@ def options_factory(
                 initial_state,
                 seed,
                 limit,
+                wave,
+                clock,
             )
 
         def make(turn):
@@ -418,6 +437,8 @@ def options_factory(
                 from testing.bench.variant_a_gate import GuardedClient
 
                 active = GuardedClient(active, recovery[-1]["no_send"])
+            if wave:
+                active = wave.bind(active, turn, clock)
             if engine is not None:
                 engine.post_responses = active.post_responses
                 return {"codex_engine": engine}
@@ -556,7 +577,17 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
     return receipt
 
 
-def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
+def run_job(
+    study,
+    job,
+    cases,
+    outcomes,
+    seed,
+    *,
+    retry_rejected_429=False,
+    wave_design=None,
+    wait_for_supervisor=False,
+):
     """Persist both public trajectories and their private grades on local storage."""
     model, harness, condition, ident = job
     folder = arm_dir(study, model, harness, condition)
@@ -564,6 +595,32 @@ def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
     file = folder / "receipts" / (ident + ".json")
     with journal.run_lock(folder / "locks" / ident):
         previous = journal.read_json(file) if file.exists() else None
+        wave = clock = None
+        if wave_design is not None and (
+            not previous or previous["status"] not in {"completed", "actor_failure"}
+        ):
+            from testing.bench.variant_a_waves import (
+                EpisodeClock,
+                WaveEpisode,
+                check_supervisor,
+            )
+
+            def rows(turn):
+                return _requests(
+                    study, "ordinary", model, harness, condition, ident, turn
+                )
+
+            def verify():
+                return check_supervisor(
+                    Path(study) / "advisor", wave_design, wait_for_supervisor
+                )
+
+            verify()
+            wave = WaveEpisode(Path(study), job, rows, verify, folder)
+            if harness == "codex-cli":
+                clock = EpisodeClock(folder / "attempts" / ident / "codex-clock.json")
+            if previous:
+                previous = wave.restore(previous, folder)
         previous, retry_turn = _prepare_recovery(
             study,
             "ordinary",
@@ -589,7 +646,9 @@ def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
             raise ValueError("Non-completed turn in ordinary checkpoint")
         advisor = None
         failure = {}
-        if condition != "silence":
+        if wave is not None and condition != "silence":
+            advisor = wave
+        elif condition != "silence":
             from tcin_harness.remote_advisor import (
                 AdvisorTimeout,
                 RemoteAdvisor,
@@ -620,6 +679,8 @@ def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
             "ordinary",
             retry_turn=retry_turn,
             recovery=previous.get("recovery", []) if previous else [],
+            wave=wave,
+            clock=clock,
             completed=completed,
             prompts=cases[ident]["messages"],
             initial_state=cases[ident]["world"],
@@ -634,6 +695,7 @@ def run_job(study, job, cases, outcomes, seed, *, retry_rejected_429=False):
                 previous,
                 turn_options=options,
                 failure_metadata=failure,
+                wave_checkpoint=wave.checkpoint if wave is not None else None,
             )
 
 

@@ -214,6 +214,7 @@ def execute(
     *,
     turn_options=None,
     failure_metadata=None,
+    wave_checkpoint=None,
 ):
     """Place a write-ahead receipt before each billed boundary and persist every finished turn."""
     path = folder / "receipts" / (case["id"] + ".json")
@@ -274,10 +275,19 @@ def execute(
                 }
             )
             entry.pop("active_turn_metrics", None)
-            result = grade(
-                case, contracts, i, turn["state"], turn["answer"] or "", turn["trace"]
+            deferred = (
+                wave_checkpoint is not None
+                and turn.get("error_class") == "AdvisorDeferred"
             )
-            entry["turns"][-1]["grade"] = result
+            if not deferred:
+                entry["turns"][-1]["grade"] = grade(
+                    case,
+                    contracts,
+                    i,
+                    turn["state"],
+                    turn["answer"] or "",
+                    turn["trace"],
+                )
             if turn["status"] != "completed":
                 entry["status"] = (
                     "infrastructure_error"
@@ -292,6 +302,8 @@ def execute(
                 entry["status"] = (
                     "ready" if i + 1 < len(case["messages"]) else "completed"
                 )
+            if wave_checkpoint is not None:
+                wave_checkpoint(entry, turn)
         except Exception as exc:  # noqa: BLE001 - preserve partial externally billed episodes
             entry.update(status="infrastructure_error", problem=type(exc).__name__)
         entry["metrics"] = metrics(
@@ -307,7 +319,7 @@ def execute(
         )
         entry.pop("active_turn", None)
         journal.save(path, entry)
-        if entry["status"] in FINAL:
+        if entry["status"] in FINAL or entry["status"] == "awaiting_gpu":
             break
     return entry
 

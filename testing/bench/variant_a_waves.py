@@ -1,0 +1,548 @@
+"""Park independent episodes at verified post-tool boundaries of a registered block."""
+
+import copy
+import hashlib
+import re
+import time
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from datetime import UTC, datetime, timedelta
+
+from tcin_harness import paid_transport as billing
+from tcin_harness.remote_advisor import AdvisorQueue, RemoteAdvisor, request
+from testing.bench import journal
+
+PROTOCOL = "variant-a-gpu-waves-v1"
+DATE = re.compile(r"(<current_date>)(\d{4}-\d{2}-\d{2})(</current_date>)")
+
+
+def check_supervisor(queue_dir, design, wait=False, *, poll=10.0):
+    """Wait only for a temporary quota/heartbeat hold; propagate authenticity failures."""
+    from scripts.remote_advisor_supervisor import WaveWaiting, verify_supervisor
+
+    while True:
+        try:
+            return verify_supervisor(queue_dir, design)
+        except WaveWaiting:
+            if not wait:
+                raise
+            time.sleep(poll)
+
+
+class AdvisorDeferred(Exception):
+    """The queue has durably accepted the state; the current turn can be released."""
+
+
+def payment_prefix(rows):
+    """Bind the physical settled requests, including a successfully retried logical ordinal."""
+    if not rows or any(r["status"] != "settled" for r in rows):
+        raise ValueError("A parked GPU state requires settled actor decisions")
+    return [
+        [r["id"], abs(r["ordinal"]), r["endpoint"], r["payload_sha256"]] for r in rows
+    ]
+
+
+class EpisodeClock:
+    """Preserve the actual original Codex UTC date across separate app-server processes."""
+
+    def __init__(self, path):
+        self.path = path
+        self.date = journal.read_json(path)["date"] if path.is_file() else None
+
+    def apply(self, body, model, cap, row):
+        fields = []
+        for i, item in enumerate(body.get("input", [])):
+            if item.get("type") != "message" or item.get("role") != "user":
+                continue
+            for j, part in enumerate(item["content"]):
+                text = part.get("text", "")
+                if (
+                    part.get("type") == "input_text"
+                    and text.startswith("<environment_context>\n")
+                    and text.rstrip().endswith("</environment_context>")
+                    and "<cwd>/workbench</cwd>" in text
+                    and "<timezone>GMT</timezone>" in text
+                ):
+                    match = DATE.search(text)
+                    if match and len(DATE.findall(text)) == 1:
+                        fields.append((i, j, match.group(2)))
+        if not fields:
+            raise ValueError("Cannot attest native Codex environment date")
+        candidates = [self.date] if self.date else [fields[0][2]]
+        if row:
+            # Older arms can predate capture of a durable clock. Only a paid SHA can
+            # validate a historical substitution; adjacent dates cover a midnight send.
+            created = datetime.fromtimestamp(row["created_utc"], UTC).date()
+            candidates.extend(
+                (created + timedelta(days=n)).isoformat() for n in (0, -1, 1)
+            )
+        for candidate in dict.fromkeys(candidates):
+            datetime.strptime(candidate, "%Y-%m-%d")
+            result = body
+            if any(raw != candidate for _, _, raw in fields):
+                result = copy.deepcopy(body)
+                for i, j, _raw in fields:
+                    part = result["input"][i]["content"][j]
+                    part["text"] = DATE.sub(
+                        lambda m, date=candidate: m[1] + date + m[3],
+                        part["text"],
+                        count=1,
+                    )
+            if row:
+                raw, *_ = billing._prepared(
+                    result, model, billing.ROUTES[model], "responses", cap
+                )
+                if hashlib.sha256(raw).hexdigest() != row["payload_sha256"]:
+                    continue
+            if self.date is None:
+                self.date = candidate
+                journal.durable_directory(self.path.parent)
+                journal.save(self.path, {"protocol": PROTOCOL, "date": candidate})
+            return result
+        raise ValueError("Historical Codex body differs from its paid receipt")
+
+
+class WaveClient:
+    """Check all sealed ordinals and require an authenticated edge before any new POST."""
+
+    def __init__(self, client, wave, turn, rows, clock=None, *, warming=False):
+        self.client = client
+        self.wave = wave
+        self.turn = turn
+        self.rows = rows
+        self.clock = clock
+        self.warming = warming
+        self.count = 0
+        self.max_output_tokens = client.max_output_tokens
+
+    def _post(self, body, api):
+        i = self.count
+        row = self.rows[i] if i < len(self.rows) else None
+        if not self.warming and self.wave.sealed and i >= len(self.wave.sealed):
+            raise ValueError("A new actor decision precedes the original parked state")
+        if self.clock and api == "responses":
+            body = self.clock.apply(body, self.wave.job[0], self.max_output_tokens, row)
+        if row and row["status"] == "settled":
+            raw, *_ = billing._prepared(
+                body,
+                self.wave.job[0],
+                billing.ROUTES[self.wave.job[0]],
+                api,
+                self.max_output_tokens,
+            )
+            if (
+                row["endpoint"] != api
+                or hashlib.sha256(raw).hexdigest() != row["payload_sha256"]
+            ):
+                raise ValueError("GPU resume does not reproduce the paid decision")
+        if not self.warming and (row is None or row["status"] != "settled"):
+            self.wave.verify_supervisor()
+        out = (
+            self.client.post_chat(body)
+            if api == "chat/completions"
+            else self.client.post_responses(body)
+        )
+        self.count += 1
+        return out
+
+    def post_chat(self, body):
+        return self._post(body, "chat/completions")
+
+    def post_responses(self, body):
+        return self._post(body, "responses")
+
+
+class WaveEpisode:
+    """Keep enough evidence to restart a pending tool batch from the last completed user turn."""
+
+    def __init__(self, study, job, scope_rows, verify_supervisor, folder):
+        self.study = study
+        self.receipt_path = folder / "receipts" / (job[-1] + ".json")
+        self.boundary_path = folder / "attempts" / job[-1] / "wave-boundary.json"
+        self.job = job
+        self.rows = scope_rows
+        self.verify_supervisor = verify_supervisor
+        self.queue_dir = study / "advisor"
+        self.tier = job[2]
+        self.remote = (
+            RemoteAdvisor(self.tier, self.queue_dir, timeout=0)
+            if self.tier != "silence"
+            else None
+        )
+        self.client = None
+        self.sealed = []
+        self.expected = deque()
+        self.seen = []
+        self.pending = None
+        self.started = time.time()
+        self.active_before = 0.0
+        self.resumed_before = 0.0
+        self.resumed_segment = False
+        self.admission = {"mode": "fresh", "utc": self.started}
+        self.wait_before = 0.0
+        self.rehydrating = False
+
+    def verified(self, ident):
+        from scripts.remote_advisor_supervisor import verify_result
+
+        return verify_result(self.queue_dir, ident, self.tier)
+
+    def restore(self, receipt, folder):
+        """Check all financial rows and the exact result before reopening the archived turn."""
+        self.active_before = receipt.get("wave_active_seconds", 0.0)
+        self.resumed_before = receipt.get("wave_resumed_active_seconds", 0.0)
+        self.admission = receipt.get(
+            "wave_admission", {"mode": "continued-existing", "utc": self.started}
+        )
+        self.wait_before = receipt.get("wave_parked_seconds", 0.0)
+        if (
+            receipt["status"] == "infrastructure_error"
+            and receipt.get("problem") == "AdvisorTimeout"
+            and receipt.get("advisor_request_id")
+            and receipt["turns"]
+            and receipt["turns"][-1].get("error_class") == "AdvisorTimeout"
+        ):
+            # A pre-wave worker could time out after it durably enqueued this exact
+            # state. Only promote a fully settled prefix and verified earlier states.
+            turn = len(receipt["turns"])
+            failed = receipt["turns"][-1]
+            prefix = payment_prefix(self.rows(turn))
+            if len(prefix) != failed["metrics"]["model_calls"]:
+                raise ValueError(
+                    "Earlier advisor timeout differs from the billing prefix"
+                )
+            prior = []
+            for event in failed["trace"]:
+                if event.get("event") == "tool":
+                    ident = event["advisor"]["remote_advisor"]["id"]
+                    verified = self.verified(ident)
+                    if verified is None:
+                        raise ValueError("Previously delivered advice is missing")
+                    prior.append([ident, verified["result_sha256"]])
+            key = receipt["advisor_request_id"]
+            self.verified(key)  # Reject missing or corrupted registrations.
+            archive = folder / "attempts" / self.job[-1]
+            journal.durable_directory(archive)
+            digest = journal.digest(receipt)
+            journal.save(archive / (digest + ".json"), receipt)
+            cp = {
+                "protocol": PROTOCOL,
+                "job": list(self.job),
+                "turn": turn,
+                "prefix": prefix,
+                "request_id": key,
+                "earlier_states": prior,
+                "parked_utc": self.started,
+            }
+            receipt = {
+                **receipt,
+                "status": "awaiting_gpu",
+                "problem": "AdvisorDeferred",
+                "wave_checkpoint": cp,
+                "wave_admission": self.admission,
+                "turns": [
+                    *receipt["turns"][:-1],
+                    {
+                        **failed,
+                        "error_class": "AdvisorDeferred",
+                        "grade": {
+                            "checks": {},
+                            "receipt": None,
+                            "response_format": "unscored",
+                            "success": False,
+                        },
+                    },
+                ],
+                "recovery": [
+                    *receipt.get("recovery", []),
+                    {"turn": turn, "migrated_advisor_timeout": digest},
+                ],
+            }
+            journal.save(self.receipt_path, receipt)
+        if receipt["status"] == "in_flight" and self.boundary_path.exists():
+            boundary = journal.read_json(self.boundary_path)
+            cp = boundary["checkpoint"]
+            prefix = self.rows(cp["turn"])
+            if (
+                cp["job"] == list(self.job)
+                and cp["turn"] == receipt.get("active_turn")
+                and boundary["completed_prefix_sha256"]
+                == journal.digest(receipt["turns"])
+                and len(prefix) == len(cp["prefix"])
+                and all(r["status"] == "settled" for r in prefix)
+                and payment_prefix(prefix) == cp["prefix"]
+            ):
+                # The most recent positive proof is a deferred callback after every
+                # confirmed actor send. A later unknown reservation invalidates it.
+                receipt = {
+                    **receipt,
+                    "status": "awaiting_gpu",
+                    "problem": "AdvisorDeferred",
+                    "wave_checkpoint": cp,
+                    "turns": [
+                        *receipt["turns"],
+                        {
+                            "status": "infrastructure_error",
+                            "error_class": "AdvisorDeferred",
+                            "metrics": boundary["active_metrics"],
+                            "grade": {
+                                "checks": {},
+                                "receipt": None,
+                                "response_format": "unscored",
+                                "success": False,
+                            },
+                        },
+                    ],
+                }
+                for key in (
+                    "wave_active_seconds",
+                    "wave_resumed_active_seconds",
+                    "wave_parked_seconds",
+                    "wave_admission",
+                ):
+                    receipt[key] = boundary[key]
+                self.active_before = boundary["wave_active_seconds"]
+                self.resumed_before = boundary["wave_resumed_active_seconds"]
+                self.wait_before = boundary["wave_parked_seconds"]
+                self.admission = boundary["wave_admission"]
+                receipt.pop("active_turn", None)
+                receipt.pop("active_turn_metrics", None)
+                journal.save(self.receipt_path, receipt)
+        if receipt["status"] != "awaiting_gpu":
+            return receipt
+        cp = receipt["wave_checkpoint"]
+        if (
+            cp["protocol"] != PROTOCOL
+            or cp["job"] != list(self.job)
+            or cp["turn"] != len(receipt["turns"])
+            or receipt["turns"][-1].get("error_class") != "AdvisorDeferred"
+            or cp["prefix"] != payment_prefix(self.rows(cp["turn"]))
+            or len(cp["prefix"]) != receipt["turns"][-1]["metrics"]["model_calls"]
+        ):
+            raise ValueError(
+                "Parked Workbench prefix differs from paid or episode state"
+            )
+        self.verify_supervisor()
+        if self.verified(cp["request_id"]) is None:
+            return receipt
+        self.sealed = cp["prefix"]
+        self.expected = deque([*cp["earlier_states"], [cp["request_id"], None]])
+        self.rehydrating = True
+        self.resumed_segment = True
+        archive = folder / "attempts" / self.job[-1]
+        journal.durable_directory(archive)
+        digest = journal.digest(receipt)
+        journal.save(archive / (digest + ".json"), receipt)
+        self.wait_before += max(0, self.started - cp["parked_utc"])
+        record = {
+            k: v
+            for k, v in receipt.items()
+            if k not in {"wave_checkpoint", "problem", "metrics"}
+        }
+        record.update(
+            turns=receipt["turns"][:-1],
+            status="ready",
+            success=False,
+            recovery=[
+                *receipt.get("recovery", []),
+                {
+                    "turn": cp["turn"],
+                    "archived_gpu_checkpoint": digest,
+                    "request_id": cp["request_id"],
+                    "parked_seconds": max(0, self.started - cp["parked_utc"]),
+                },
+            ],
+        )
+        return record
+
+    def bind(self, client, turn, clock, *, warming=False):
+        bound = WaveClient(client, self, turn, self.rows(turn), clock, warming=warming)
+        if not warming:
+            self.client = bound
+            self.seen = []
+        return bound
+
+    def __call__(self, record):
+        item = request(self.tier, record)
+        ident = item["id"]
+        if self.expected and self.expected[0][0] != ident:
+            raise ValueError("Different observable tool prefix on GPU replay")
+        self.verify_supervisor()
+        self.remote.queue.submit([item])
+        proof = self.verified(ident)
+        if proof is None:
+            if self.expected or not self.client:
+                raise ValueError("Lost a verified GPU result during sealed replay")
+            rows = self.rows(self.client.turn)
+            prefix = payment_prefix(rows)
+            if len(prefix) != self.client.count or not self.client.count:
+                raise ValueError("Cannot park a partially funded actor response")
+            self.pending = {
+                "protocol": PROTOCOL,
+                "job": list(self.job),
+                "turn": self.client.turn,
+                "prefix": prefix,
+                "request_id": ident,
+                "earlier_states": self.seen[:],
+                "parked_utc": time.time(),
+            }
+            current = journal.read_json(self.receipt_path)
+            if (
+                current.get("active_turn") != self.client.turn
+                or current["status"] != "in_flight"
+            ):
+                raise ValueError(
+                    "Missing write-ahead episode receipt at the GPU boundary"
+                )
+            active = current["active_turn_metrics"]
+            if active["model_calls"] != len(prefix):
+                raise ValueError("Cached receipt does not identify this actor decision")
+            journal.durable_directory(self.boundary_path.parent)
+            journal.save(
+                self.boundary_path,
+                {
+                    "checkpoint": self.pending,
+                    "active_metrics": active,
+                    **self._times(),
+                    "completed_prefix_sha256": journal.digest(current["turns"]),
+                },
+            )
+            raise AdvisorDeferred("Waiting for the registered post-tool prediction")
+        result = self.remote(record)
+        info = result["remote_advisor"]
+        if info["id"] != ident or info["tier"] != self.tier:
+            raise ValueError(
+                "Verified result no longer identifies the requested GPU state"
+            )
+        info["wave_provenance"] = proof
+        if self.expected:
+            _, old_result = self.expected.popleft()
+            if old_result is not None and old_result != proof["result_sha256"]:
+                raise ValueError(
+                    "An earlier authenticated GPU result changed since parking"
+                )
+            if not self.expected:
+                if self.client.count != len(self.sealed):
+                    raise ValueError("GPU state reached at the wrong paid ordinal")
+                self.sealed = []
+                self.rehydrating = False
+        self.seen.append([ident, proof["result_sha256"]])
+        return result
+
+    def _times(self):
+        elapsed = max(0, time.time() - self.started)
+        return {
+            "wave_active_seconds": self.active_before + elapsed,
+            "wave_resumed_active_seconds": self.resumed_before
+            + (elapsed if self.resumed_segment else 0.0),
+            "wave_parked_seconds": self.wait_before,
+            "wave_first_started_utc": self.admission["utc"],
+            "wave_admission": self.admission,
+        }
+
+    def checkpoint(self, entry, turn):
+        """Return transient status before publication and account waiting separately from execution."""
+        if turn.get("error_class") == "AdvisorDeferred":
+            if self.pending is None or self.pending["turn"] != len(entry["turns"]):
+                raise ValueError("Unregistered deferred callback")
+            entry.update(status="awaiting_gpu", wave_checkpoint=self.pending)
+        elif self.rehydrating and turn["status"] == "completed":
+            raise ValueError(
+                "Episode completed without reaching the parked tool result"
+            )
+        entry.update(self._times())
+
+
+def schedule(
+    study,
+    design,
+    block,
+    workers,
+    jobs,
+    run,
+    index,
+    announce,
+    *,
+    poll=2.0,
+    wait_for_supervisor=False,
+):
+    """Use one worker only while an episode can make progress under its current condition."""
+    from scripts.remote_advisor_supervisor import (
+        clear_frontier,
+        publish_frontier,
+    )
+
+    queue_dir = study / "advisor"
+    queue = AdvisorQueue(queue_dir)
+    remaining = deque(jobs)
+    parked = {}
+    active = {}
+    holds = []
+    done = 0
+    frontier = False
+
+    def tick():
+        check_supervisor(queue_dir, design, wait_for_supervisor)
+
+    tick()
+    clear_frontier(queue_dir)
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            while remaining or active or parked:
+                if not holds:
+                    tick()
+                    if parked:
+                        statuses = queue.read(list({key for key in parked.values()}))
+                        for job, key in list(parked.items()):
+                            found = statuses.get(key)
+                            if found is None or found[1]:
+                                raise ValueError(
+                                    "Missing or failed registered GPU state"
+                                )
+                            if found[0]:
+                                remaining.append(job)
+                                del parked[job]
+                    if frontier and (remaining or active):
+                        clear_frontier(queue_dir)
+                        frontier = False
+                    while remaining and len(active) < workers:
+                        job = remaining.popleft()
+                        active[pool.submit(run, job)] = job
+                if not active:
+                    if holds or not parked:
+                        break
+                    publish_frontier(queue_dir, block, sorted(set(parked.values())))
+                    frontier = True
+                    time.sleep(poll)
+                    continue
+                ready, _ = wait(active, timeout=poll, return_when=FIRST_COMPLETED)
+                for handle in ready:
+                    job = active.pop(handle)
+                    try:
+                        record = handle.result()
+                        index(study, job, record)
+                        status = record["status"]
+                        reason = record.get("problem")
+                        if status == "awaiting_gpu":
+                            parked[job] = record["wave_checkpoint"]["request_id"]
+                            continue
+                    except Exception as error:  # noqa: BLE001 - return a durable infrastructure hold
+                        status, reason = "infrastructure_error", type(error).__name__
+                    if status in {"completed", "actor_failure"}:
+                        done += 1
+                        if done % 25 == 0:
+                            announce(
+                                study, "block_progress", block=block, episodes=done
+                            )
+                    else:
+                        holds.append([*job, status, reason])
+                        announce(
+                            study,
+                            "episode_hold",
+                            cell=job,
+                            status=status,
+                            reason=reason,
+                        )
+    finally:
+        clear_frontier(queue_dir)
+    return done, holds

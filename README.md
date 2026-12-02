@@ -27,7 +27,7 @@ The controlled 270M ablations do not establish higher task success from every ar
 | Path | Contents |
 |---|---|
 | src/tcin_model | Encoder adapters, dynamic tool attention, diagnostic and intervention heads, calibration, training and inference |
-| src/tcin_harness | Native, LangGraph, OpenAI Agents SDK and Claude Agent SDK with OpenRouter transports |
+| src/tcin_harness | Native, LangGraph, Codex CLI, OpenAI Agents SDK and Claude Agent SDK integrations |
 | configs | Pinned backbone revisions and versioned actor choices with provider pricing |
 | data | Source cards, preparation scripts, annotation prompts, local originals and labels |
 | testing/bench | Branch collector and outcome-graded paired benchmark |
@@ -99,6 +99,8 @@ python scripts/fetch_backbones.py
 ## Variant A
 
 The paired field experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
+
+All fifteen actor and harness combinations completed the two-turn qualification through their registered OpenRouter routes. The two trained advisors completed independent checks on a private Kaggle T4. The paired evaluation uses separate tasks and records both user turns, tool use, delivered feedback, billing and timing. [Compatibility results](testing/bench/results/variant-a-v1/qualification.json) · [GPU results](testing/bench/results/variant-a-v1/cuda.json) · [Outcome and cost definitions](docs/variant-a-report-measures.md)
 
 ## License
 

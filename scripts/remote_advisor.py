@@ -66,6 +66,25 @@ def publish_warm(current, session_dir, state):
     atomic(current, state)
 
 
+def retire_unfinished_probes(q, folder):
+    """Keep aborted synthetic probes in the audit database and out of subsequent GPU waves."""
+    manifest = folder / "probe-registration.json"
+    if not manifest.is_file():
+        return
+    data = json.loads(manifest.read_bytes())
+    expected = data.pop("sha256", None)
+    valid = expected == hashlib.sha256(canonical(data).encode()).hexdigest()
+    if not valid or data["session"] != folder.name or data["protocol"] != PROTOCOL:
+        raise ValueError("Invalid probe registration")
+    keys = [key for group in data["probe_ids"] for key in group]
+    with q.connect() as db:
+        db.executemany(
+            """UPDATE jobs SET owner=NULL,until=NULL,error='abandoned synthetic prewarm'
+            WHERE id=? AND result IS NULL AND error IS NULL""",
+            [(key,) for key in keys],
+        )
+
+
 def restricted_environment():
     """Never pass provider or project credentials to the relay or the Kaggle subprocess."""
     allow = (
@@ -318,7 +337,7 @@ def quota_snapshot():
     }
 
 
-def submit(stage, seconds):
+def submit(stage, seconds, *, free_reserve=None):
     """Require a confirmed version number; a quota or admission reply is not a launch."""
     try:
         quota = quota_snapshot()
@@ -330,6 +349,13 @@ def submit(stage, seconds):
     if quota["pay_to_scale"] is not False:
         raise SubmissionRefused(
             "Free-only inference requires Kaggle pay-to-scale to be disabled"
+        )
+    if (
+        free_reserve is not None
+        and quota["reported_unreserved_seconds"] < seconds + free_reserve
+    ):
+        raise SubmissionRefused(
+            "Current free quota does not cover this bounded version and reserve"
         )
     reply = kaggle(
         "kernels",
@@ -358,11 +384,25 @@ def submit(stage, seconds):
 
 def warm(args, q, second_wave=None, probe=None):
     """Start a local single-route relay and stop all local processes on completion."""
-    if not q.status().get("pending", 0):
+    if not q.status().get("pending", 0) and probe is None:
         raise SystemExit("No pending records. No GPU was started.")
     session = secrets.token_hex(16)
     home = q.home / "sessions" / session
     home.mkdir(parents=True, mode=0o700)
+    if probe:
+        registration = {
+            "session": session,
+            "protocol": PROTOCOL,
+            "probe_ids": probe.ids,
+        }
+        atomic(
+            home / "probe-registration.json",
+            {
+                **registration,
+                "sha256": hashlib.sha256(canonical(registration).encode()).hexdigest(),
+            },
+        )
+        q.submit(probe.groups[0])
     key = new_key()
     broker = Broker(
         q, session, key, home, args.batch_size, args.stop_after, second_wave
@@ -433,9 +473,16 @@ def warm(args, q, second_wave=None, probe=None):
         create_stage(cfg, stage)
         publish_warm(active, home, {**meta, "phase": "submitting"})
         try:
-            version = submit(stage, args.max_seconds + 900)
-        except SubmissionRefused:
-            publish_warm(active, home, {**meta, "phase": "failed"})
+            version = submit(
+                stage, args.max_seconds + 900, free_reserve=args.free_reserve_seconds
+            )
+        except SubmissionRefused as refused:
+            retire_unfinished_probes(q, home)
+            publish_warm(
+                active,
+                home,
+                {**meta, "phase": "failed", "submission_refusal": str(refused)[:650]},
+            )
             raise
         meta.update(version=version, phase="submitted", submitted_at=time.time())
         broker.version = version
@@ -536,6 +583,7 @@ def warm(args, q, second_wave=None, probe=None):
                 **meta,
                 "phase": "complete",
                 "completed_at": time.time(),
+                "prewarm_receipt_sha256": broker.probe_hash,
                 "counts": q.status(),
                 "receipt": receipt,
             },
@@ -639,6 +687,7 @@ def recover_warm(q, version=None):
         old["phase"] = "complete"
     else:
         old["phase"] = "failed"
+        retire_unfinished_probes(q, q.home / "sessions" / old["session"])
     q.release(old["session"])
     publish_warm(
         path,
@@ -674,6 +723,7 @@ def main():
     parser.add_argument("--stop-after", type=int, default=0)
     parser.add_argument("--idle-seconds", type=int, default=120)
     parser.add_argument("--max-seconds", type=int, default=7200)
+    parser.add_argument("--free-reserve-seconds", type=int)
     parser.add_argument(
         "--max-sessions",
         type=int,
@@ -809,7 +859,6 @@ def main():
                     probe = None
                     if args.prewarm:
                         probe = LiveProbe(smoke_items(secrets.token_hex(8)))
-                        q.submit(probe.groups[0])
                     warm(args, q, second, probe)
                     if args.smoke_waves or number + 1 == args.max_sessions:
                         break
