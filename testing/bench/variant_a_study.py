@@ -736,14 +736,18 @@ def main():
             announce(study, "ordinary_dispatcher", waiting_for_cuda=args.wait_for_gpu)
             smoke = await_workers(study, design, args.wait_for_gpu)
             journal.save(study / "gpu-evidence.json", smoke)
-            run_blocks(
-                study,
-                design,
-                args.workers,
-                args.retry_429,
-                args.wait_for_gpu,
-                args.register_transport_repair,
-            )
+            try:
+                run_blocks(
+                    study,
+                    design,
+                    args.workers,
+                    args.retry_429,
+                    args.wait_for_gpu,
+                    args.register_transport_repair,
+                )
+            except BaseException:
+                snapshot(study, f"interrupted-{time.time_ns()}")
+                raise
 
 
 if __name__ == "__main__":

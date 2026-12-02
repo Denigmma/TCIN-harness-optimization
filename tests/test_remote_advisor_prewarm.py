@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from scripts.remote_advisor import Broker, smoke_items
 from scripts.remote_advisor_kaggle import PREDICTION_HASH, ROOT
-from scripts.remote_advisor_verify import LiveProbe
+from scripts.remote_advisor_verify import LiveProbe, runtime_metrics
 from tcin_harness import remote_advisor_worker as worker
 from tcin_harness.remote_advisor import PROTOCOL, TIERS, AdvisorQueue, canonical
 from tcin_harness.remote_advisor_crypto import new_key, open_packet, public, seal
@@ -22,7 +22,9 @@ def test_worker_gate_requires_two_real_exchange_waves_before_ordinary_lease(
     q.submit([ordinary, *probes[:2]])
     key = new_key()
     session = "bounded-test"
-    broker = Broker(q, session, key, tmp_path, 48, 5)
+    home = q.home / "sessions" / session
+    home.mkdir(parents=True)
+    broker = Broker(q, session, key, home, 48, 5)
     broker.probe = LiveProbe(probes)
     broker.version = 2
     broker.publish_probe_to = tmp_path / "published.json"
@@ -120,3 +122,20 @@ def test_worker_gate_requires_two_real_exchange_waves_before_ordinary_lease(
     assert waves == [*broker.probe.ids, [ordinary["id"]]]
     assert lost_first_finish_ack and q.status() == {"done": 5}
     assert json.loads((tmp_path / "remote-advisor.json").read_bytes())["completed"] == 5
+    report = runtime_metrics(q)
+    assert (
+        sum(
+            r["unique_states"]
+            for r in report["distinct_gpu_calls"]
+            if r["scope"] == "prewarm"
+        )
+        == 4
+    )
+    assert (
+        sum(
+            r["unique_states"]
+            for r in report["distinct_gpu_calls"]
+            if r["scope"] == "ordinary"
+        )
+        == 1
+    )

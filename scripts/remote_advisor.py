@@ -28,7 +28,7 @@ from scripts.remote_advisor_kaggle import (
     SubmissionRefused,
     create_stage,
 )
-from scripts.remote_advisor_verify import LiveProbe, smoke_report
+from scripts.remote_advisor_verify import LiveProbe, runtime_metrics, smoke_report
 from tcin_harness.remote_advisor import (
     DEFAULT_QUEUE,
     PROTOCOL,
@@ -661,6 +661,7 @@ def main():
             "serve-batches",
             "ready",
             "quota",
+            "metrics",
             "recover",
         ],
     )
@@ -732,6 +733,10 @@ def main():
         print("Both pinned advisors are ready")
     elif args.command == "status":
         print(q.status())
+    elif args.command == "metrics":
+        report = runtime_metrics(q)
+        atomic(q.home / "inference-metrics.json", report)
+        print(canonical(report))
     elif args.command == "seed-smoke":
         items = smoke_items()
         q.submit(items)

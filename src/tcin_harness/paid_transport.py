@@ -882,6 +882,11 @@ class PaidClient:
             limits = [ORDINARY, HARD] + [
                 b[k] for k in ("key_remaining", "credit_remaining") if b[k] is not None
             ]
+            observed_allowance = con.execute(
+                "SELECT value FROM paid_metadata WHERE key='429_dispatch_limit_pico'"
+            ).fetchone()
+            if observed_allowance is not None:
+                limits.append(int(observed_allowance[0]))
             if (
                 n[1] + _route_ceiling(self.route, n_output) > HARD
                 or n[1] + reserve > min(limits)
@@ -1456,8 +1461,28 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             if credits["available"] and b["credit_remaining"] is not None
             else None
         )
+        dispatch_set = hashlib.sha256()
+        for item in con.execute(
+            "SELECT id,payload_sha256,endpoint,status,cost_pico FROM paid_requests ORDER BY id"
+        ):
+            dispatch_set.update((_json(list(item)) + "\n").encode())
+        key_remaining = (
+            _money(status["limit_remaining"])
+            if status.get("limit_remaining") is not None
+            else None
+        )
+        credit_remaining = (
+            _money(credits["remaining"])
+            if credits["available"] and credits["remaining"] >= 0
+            else 0
+            if credits["available"]
+            else None
+        )
         snapshot = {
             "key_delta_pico": delta_key,
+            "dispatch_sha256": dispatch_set.hexdigest(),
+            "key_remaining_pico": key_remaining,
+            "credit_remaining_pico": credit_remaining,
             "credit_delta_pico": delta_credit,
             "confirmed_pico": observed,
             "activity": activity,
@@ -1468,23 +1493,14 @@ def reconcile_429(db_path, request_id, *, api_key=None):
         _audit(con, request_id, "429_account_snapshot", snapshot)
         matched = observed == delta_key == delta_credit
         prior = json.loads(previous["details_json"]) if previous else {}
-        # The account credit can change because another application spends on its own key.
-        # This second rule is restricted to two authenticated 404s on a pre-output upstream 429.
-        key_granularity_pico = 10_000
-
-        def key_agrees(s):
-            return (
-                s.get("exact_generation_http_status") == 404
-                and s.get("credit_delta_pico") is not None
-                and abs(s["key_delta_pico"] - s["confirmed_pico"])
-                <= key_granularity_pico
-            )
-
-        identified_matches = row["generation_id"] is not None and key_agrees(snapshot)
+        # Exact identity, absence of output and the full financial provision establish
+        # eligibility. A shared account or cumulative rounding cannot settle one request.
+        identified = row["generation_id"] is not None
         identified_stable = (
-            identified_matches
-            and key_agrees(prior)
-            and prior["confirmed_pico"] == observed
+            identified
+            and prior.get("exact_generation_http_status") == 404
+            and prior.get("dispatch_sha256") == snapshot["dispatch_sha256"]
+            and prior.get("confirmed_pico") == observed
         )
         comparable = all(
             prior.get(k) == snapshot[k]
@@ -1495,10 +1511,10 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                 "exact_generation_http_status",
             )
         )
-        if not (matched and comparable or identified_stable):
+        if not (identified_stable if identified else matched and comparable):
             return {
                 "status": "awaiting_second_snapshot"
-                if matched or identified_matches
+                if matched or identified
                 else "account_difference",
                 "snapshot": snapshot,
                 "after_seconds": 60,
@@ -1507,6 +1523,48 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             row["reserved_pico"],
             _route_ceiling(ROUTES[row["actor_id"]], row["output_bound"]),
         )
+        if identified:
+            key_required = (
+                b["key_remaining"] is not None or status.get("limit") is not None
+            )
+            if credit_remaining is None or (key_required and key_remaining is None):
+                _audit(con, request_id, "429_capacity_unverified", {})
+                return {"status": "capacity_unverified"}
+            funds = [credit_remaining] + (
+                [key_remaining] if key_remaining is not None else []
+            )
+            current_limit = observed + min(funds)
+            con.execute(
+                """INSERT INTO paid_metadata(key,value) VALUES ('429_dispatch_limit_pico',?)
+                ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                (str(current_limit),),
+            )
+            sums = con.execute(
+                """SELECT coalesce(sum(CASE WHEN status='quarantined_429' THEN reserved_pico ELSE 0 END),0),
+                            coalesce(sum(CASE WHEN phase='qualification' THEN
+                                CASE WHEN status='quarantined_429' THEN reserved_pico ELSE coalesce(cost_pico,0) END ELSE 0 END),0)
+                            FROM paid_requests WHERE id!=?""",
+                (request_id,),
+            ).fetchone()
+            capacity_ok = observed + sums[0] + reserve <= min(
+                HARD, ORDINARY, current_limit
+            ) and (row["phase"] != "qualification" or sums[1] + reserve <= QUAL)
+            if not capacity_ok:
+                # The unresolved exposure is still held even when available funds cannot cover another send.
+                con.execute(
+                    "UPDATE paid_requests SET reserved_pico=? WHERE id=?",
+                    (reserve, request_id),
+                )
+                _audit(
+                    con,
+                    request_id,
+                    "429_capacity_hold",
+                    {"full_context_reserve_pico": reserve},
+                )
+                return {
+                    "status": "insufficient_headroom",
+                    "reserve_usd": reserve / SCALE,
+                }
         con.execute(
             "UPDATE paid_requests SET status='quarantined_429',reserved_pico=? WHERE id=?",
             (reserve, request_id),
@@ -1521,10 +1579,16 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                 "generation_identified": row["generation_id"] is not None,
                 "delay_seconds": now - previous["created_utc"],
                 "receipted_cost_pico": None,
-                "reconciliation_rule": "two_exact_404s_key_within_1e-8_usd_full_reserve"
-                if identified_stable and not (matched and comparable)
+                "reconciliation_rule": "two_exact_404s_unchanged_dispatch_set_and_full_reserve"
+                if identified_stable
                 else "two_matching_key_and_account_snapshots",
                 "key_residual_pico": delta_key - observed,
+                "key_change_between_snapshots_pico": delta_key
+                - prior["key_delta_pico"],
+                "key_increased_over_1e-8_usd_with_unchanged_dispatches": bool(
+                    identified_stable and delta_key - prior["key_delta_pico"] > 10000
+                ),
+                "dispatch_sha256": snapshot["dispatch_sha256"],
                 "account_residual_pico": None
                 if delta_credit is None
                 else delta_credit - observed,

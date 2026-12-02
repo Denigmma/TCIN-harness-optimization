@@ -722,7 +722,11 @@ def test_identified_404_reserves_full_context_while_account_has_other_activity(
         return {"http_status": 404}
 
     monkeypatch.setattr(pt, "_exact_generation_status", missing)
-    monkeypatch.setattr(pt, "read_key_status", lambda _: {"usage": 44.06003410646})
+    monkeypatch.setattr(
+        pt,
+        "read_key_status",
+        lambda _: {"usage": 44.06003410646, "limit_remaining": 60.0},
+    )
     monkeypatch.setattr(
         pt, "read_credit_status", lambda _: {"available": True, "remaining": 170.1234}
     )
@@ -868,3 +872,80 @@ def test_zero_cost_with_observed_completion_does_not_repeat(timed_ledger, monkey
     assert result[
         "error_code"
     ] == "http_429_generation_observed" and not pt.retryable_429(db, 1)
+
+
+def test_stable_dispatches_authorize_only_fully_reserved_404_despite_rounding(
+    timed_ledger, monkeypatch
+):
+    db, clock = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(pt, "_exact_generation_status", lambda *_: {"http_status": 404})
+    monkeypatch.setattr(
+        pt,
+        "read_key_status",
+        lambda _: {"usage": 44.060034079548, "limit_remaining": 60.0},
+    )
+    first = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    assert (
+        first["status"] == "awaiting_second_snapshot"
+        and first["snapshot"]["key_delta_pico"] == -20452
+    )
+    clock[0] += 61
+    monkeypatch.setattr(
+        pt, "read_key_status", lambda _: {"usage": 44.0900341, "limit_remaining": 59.97}
+    )
+    result = pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    assert result["status"] == "quarantined_429"
+    with sqlite3.connect(db) as con:
+        proof = json.loads(
+            con.execute(
+                "select details_json from paid_audits where event='quarantined_429'"
+            ).fetchone()[0]
+        )
+        assert proof["key_increased_over_1e-8_usd_with_unchanged_dispatches"] is True
+        assert proof["key_change_between_snapshots_pico"] == 30000020452
+        assert con.execute("select cost_pico from paid_requests").fetchone()[0] is None
+    assert (
+        pt.totals(db)["reserved_usd"]
+        == pt._route_ceiling(pt.ROUTES[ACTOR], 600) / pt.SCALE
+    )
+
+
+def test_key_or_wallet_shortage_keeps_429_blocking(timed_ledger, monkeypatch):
+    db, clock = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(pt, "_exact_generation_status", lambda *_: {"http_status": 404})
+    monkeypatch.setattr(
+        pt,
+        "read_key_status",
+        lambda _: {"usage": 44.060034079548, "limit_remaining": 0.001},
+    )
+    pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    clock[0] += 61
+    assert (
+        pt.reconcile_pending_429(db, api_key=KEY, wait=False)["status"]
+        == "insufficient_headroom"
+    )
+    assert (
+        pt.totals(db)["blocking_uncertain"] == 1
+        and pt.totals(db)["reserved_usd"]
+        == pt._route_ceiling(pt.ROUTES[ACTOR], 600) / pt.SCALE
+    )
+    assert not pt.retryable_429(db, 1)
+
+
+def test_changed_dispatch_set_requires_two_new_snapshots(timed_ledger, monkeypatch):
+    db, clock = timed_ledger
+    limited_upstream(monkeypatch, db)
+    monkeypatch.setattr(pt, "_exact_generation_status", lambda *_: {"http_status": 404})
+    pt.reconcile_pending_429(db, api_key=KEY, wait=False)
+    with sqlite3.connect(db) as con:
+        con.execute(
+            "UPDATE paid_requests SET payload_sha256='changed-for-test' WHERE id=1"
+        )
+    clock[0] += 61
+    assert (
+        pt.reconcile_pending_429(db, api_key=KEY, wait=False)["status"]
+        == "awaiting_second_snapshot"
+    )
+    assert pt.totals(db)["blocking_uncertain"] == 1 and not pt.retryable_429(db, 1)

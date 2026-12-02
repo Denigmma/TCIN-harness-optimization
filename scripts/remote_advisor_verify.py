@@ -1,11 +1,65 @@
 """Verify that two trained predictors handled both frozen synthetic smoke states."""
 
 import json
+import math
 import re
+import statistics
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 
 from tcin_harness.remote_advisor import TIERS, canonical, request, verify_weights
+
+
+def describe_timing(values):
+    """Summarize distinct-state timings with a nearest-rank 95th percentile."""
+    data = sorted(v for v in values if v is not None)
+    if not data:
+        return {"n": 0}
+    return {
+        "n": len(data),
+        "sum": sum(data),
+        "median": statistics.median(data),
+        "p95_nearest_rank": data[math.ceil(0.95 * len(data)) - 1],
+        "max": data[-1],
+    }
+
+
+def runtime_metrics(queue):
+    """Aggregate unique GPU calls and queue times without exporting actor transcripts."""
+    session_probes = {}
+    for path in (queue.home / "sessions").glob("*/verified-smoke.json"):
+        evidence = json.loads(path.read_bytes())
+        session_probes[path.parent.name] = {r["id"] for r in evidence["predictions"]}
+    by_scope = defaultdict(list)
+    with queue.connect() as db:
+        rows = db.execute("""SELECT id,owner,payload,result,claimed_at-created
+            FROM jobs WHERE result IS NOT NULL""")
+        for key, owner, payload, result, delay in rows:
+            scope = "unclassified"
+            if owner in session_probes:
+                scope = "prewarm" if key in session_probes[owner] else "ordinary"
+            r = json.loads(result)
+            by_scope[(scope, json.loads(payload)["tier"])].append(
+                (r["gpu_seconds"], delay, r["value"]["intervene"], r["gpu"])
+            )
+    data = []
+    for (scope, tier), vals in sorted(by_scope.items()):
+        data.append(
+            {
+                "scope": scope,
+                "tier": tier,
+                "unique_states": len(vals),
+                "sent_hints": sum(row[2] for row in vals),
+                "devices": dict(Counter(row[3] for row in vals)),
+                "predictor_seconds": describe_timing(row[0] for row in vals),
+                "queue_seconds": describe_timing(row[1] for row in vals),
+            }
+        )
+    return {
+        "observed_at": time.time(),
+        "counts": queue.status(),
+        "distinct_gpu_calls": data,
+    }
 
 
 def smoke_report(queue, registration, logs):
