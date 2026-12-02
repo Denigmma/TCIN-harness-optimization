@@ -81,4 +81,24 @@ test -f /kaggle/working/study-v2/study.json
 
 Inspect `outcomes.json`, then resume with `resume = True` and the same absolute block ceiling. Completed cases are reused. An in-flight turn can already have been billed; it becomes `unknown_outcome` and is never automatically retried. If a session disappears after dispatch and only a pre-dispatch snapshot survives, its missing receipts cannot be reconstructed from that ZIP. Keep the generation unresolved and stop dispatch. File locks apply to one filesystem only. Reusing the previous generation on another host can duplicate paid calls. [Interruption and receipt semantics](workbench-v2.md#paid-dispatch-integrity)
 
-The shipping package was extracted into a fresh environment and installed from scratch. The keyless four-framework check passed all eight turns. The stopped-journal recovery check reproduced all 22 files byte for byte and rejected snapshots while either the parent or a child held its lock. Separate cloud runs cover the trained native Workbench path on Kaggle CPU and all four backbone sizes on T4. The combined five-checkpoint CUDA preflight is the host acceptance step before paid dispatch. [Workbench checkpoint acceptance](workbench-acceptance.md) · [Training and measured GPU latency](training-results.md)
+The shipping package was extracted into a fresh environment and installed from scratch. The keyless four-framework check passed all eight turns. The stopped-journal recovery check reproduced all 22 files byte for byte and rejected snapshots while either the parent or a child held its lock.
+
+## Recorded CUDA acceptance
+
+The complete GPU preflight ran in a clean private Kaggle notebook on a Tesla T4. All nine arms passed both turns of `source-search-01`. Each arm took six scripted actor decisions, four tool calls and four advisor calls. Actor charges were $0. Dependency installation took 34.62 s, checkpoint verification and downloading the four pinned bases took 230.89 s, and all nine arm processes together took 228.48 s including model loading.
+
+| Native checkpoint | Passed turns | Hints sent | Advisor time, s | Two turns, s |
+|---|---:|---:|---:|---:|
+| Harrier 270M matched reference | 2/2 | 4 | 0.80 | 0.80 |
+| Harrier 270M without strategy | 2/2 | 0 | 0.76 | 0.76 |
+| Harrier 0.6B | 2/2 | 4 | 2.30 | 2.30 |
+| Qwen 4B NF4 | 2/2 | 3 | 5.61 | 5.61 |
+| Qwen 8B NF4 | 2/2 | 4 | 10.30 | 10.30 |
+
+The last column times the two native turns after loading the checkpoint. The 270M ablation abstained on all four observations in this case. This run measures the integration and its overhead. The independent collector regraded all 18 turns from the saved evidence, checked the five complete checkpoint inventories and recorded each receipt digest. The version 1 notebook reported the overall pass count. The per-arm measurements in the table come from its individual receipts. [Private Kaggle version](https://www.kaggle.com/code/denismuradyan/tcin-workbench-cuda-preflight/versions/1) · [Executed notebook](../notebooks/executed/tcin-workbench-cuda-preflight-v1.ipynb) · [Metrics, timings and hashes](../testing/bench/results/workbench-v2/cuda-preflight.json)
+
+```bash
+.venv/bin/kaggle kernels output denismuradyan/tcin-workbench-cuda-preflight/1 \
+  -p outputs/workbench-host/v1 --page-size 100 -q
+.venv/bin/python scripts/collect_workbench_cuda.py --version 1
+```

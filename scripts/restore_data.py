@@ -80,6 +80,20 @@ def restore(version):
                 with ZipFile(archives[0]) as archive:
                     nested = any(p.startswith(name + "/") for p in archive.namelist())
                 unpack(archives[0], work if nested else work / name)
+        for relative, checksum in expected.get(
+            "confirmation_notices_sha256", {}
+        ).items():
+            if (
+                Path(relative).parts[:2] != ("confirmation-v1", "notices")
+                or len(Path(relative).parts) != 3
+            ):
+                raise ValueError(f"Unexpected notice path: {relative}")
+            matches = list(work.glob("**/" + relative))
+            if (
+                len(matches) != 1
+                or hashlib.sha256(matches[0].read_bytes()).hexdigest() != checksum
+            ):
+                raise ValueError(f"Confirmation license notice differs: {relative}")
         additions = []
         for relative, checksum in expected["payload_sha256"].items():
             if Path(relative).parts[1] not in {"annotated", "original"}:

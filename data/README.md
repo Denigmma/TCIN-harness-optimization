@@ -21,6 +21,10 @@ Version 5 adds a ToolACE follow-up study with a different source of schemas and 
 
 Version 6 adds the frozen Workbench v2 used to compare intervention policies across harnesses. Each family has eight variants and each scenario carries a second user message. The versioned manifest records both the public-input and the grading-data digests. The environments are local simulations, including a finite source archive and a bounded code editor with a test runner. All earlier data payloads retain their original checksums. [Study repository](https://github.com/Denigmma/TCIN-harness-optimization)
 
+Version 7 adds 140 dialogue-disjoint evaluation states from API-Bank Level 3 and ToolACE. The release includes the redacted confirmation panel, data provenance and license notices. The official Level 3 dialogue file can be restored locally from its pinned source with the provided fetch script. API-Bank's Level 3 dialogue release is MIT, the extracted DAMO schemas and ToolACE release are Apache-2.0. All 330 payload files in version 6 retain their original checksums. [API-Bank dataset](https://huggingface.co/datasets/liminghao1630/API-Bank) · [ToolACE dataset](https://huggingface.co/datasets/Team-ACE/ToolACE)
+
+Version 8 includes the standalone Level 3 MIT permission and attribution text. The release manifest verifies the five source notices alongside the same 331 data files from version 7.
+
 Each directory has original and annotated folders. Read the source-specific README before interpreting scores. Files do not include volunteer conversations, live API traces, credentials, provider weights, or official interactive benchmark results. The public research literature and model cards cited in the project retain their original licenses. The bundled retail material retains Sierra's MIT attribution.
 
 [Project and code](https://github.com/Denigmma/TCIN-harness-optimization) · [Upstream retail code](https://github.com/sierra-research/tau-bench/tree/59a200c6d575d595120f1cb70fea53cef0632f6b) · [τ-bench paper](https://arxiv.org/abs/2406.12045)

@@ -51,9 +51,17 @@ def prepare_dataset():
         raise ValueError("Run prepare.py --require-reviews before staging")
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(
-        src, dest, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store")
-    )
+
+    def exclude_local_files(directory, names):
+        ignored = set(
+            shutil.ignore_patterns("__pycache__", ".DS_Store")(directory, names)
+        )
+        # The upstream level-3 archive has example passwords. Ship its redacted derived panel.
+        if Path(directory) == src / "confirmation-v1":
+            ignored.add("original")
+        return ignored
+
+    shutil.copytree(src, dest, ignore=exclude_local_files)
     shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
     payload_hashes = {
         str(p.relative_to(dest)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -62,7 +70,7 @@ def prepare_dataset():
         and p.relative_to(dest).parts[1] in {"original", "annotated"}
         and "__pycache__" not in p.parts
     }
-    previous = json.loads((src / "release-v5.json").read_text())
+    previous = json.loads((src / "release-v7.json").read_text())
     if any(payload_hashes.get(p) != h for p, h in previous["payload_sha256"].items()):
         raise ValueError(
             "The transfer release must preserve every previous data payload"
@@ -97,6 +105,15 @@ def prepare_dataset():
             raise ValueError(
                 f"Workbench v2 payload differs from its manifest: {filename}"
             )
+    confirmation = json.loads((src / "confirmation-v1/manifest.json").read_text())
+    panel_file = "confirmation-v1/annotated/confirmation.jsonl"
+    if payload_hashes.get(panel_file) != confirmation["sha256"] or any(
+        p.startswith("confirmation-v1/original/") for p in payload_hashes
+    ):
+        raise ValueError("Invalid confirmation panel or unredacted upstream input")
+    notices = dest / "confirmation-v1/notices"
+    if not (notices / "api-bank-data-MIT.txt").is_file():
+        raise ValueError("Missing permission and attribution for API-Bank Level 3")
     save(
         dest / "manifest.json",
         {
@@ -111,6 +128,12 @@ def prepare_dataset():
             "toolace_transfer_states": external["counts"]["no_call_sampled"]
             + external["counts"]["call_sampled"],
             "toolace_upstream": external["revision"],
+            "support_ranker_confirmation_states": confirmation["rows"],
+            "confirmation_notices_sha256": {
+                str(p.relative_to(dest)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in sorted(notices.iterdir())
+                if p.is_file()
+            },
             "workbench_v2_cases": workbench["cases"],
             "workbench_v2_families": workbench["families"],
             "workbench_v2_turns_per_case": workbench["turns_per_case"],

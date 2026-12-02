@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,12 +27,18 @@ def collect(version):
     panel = base / "preflight"
     run = journal.read_json(panel / "preflight.json")
     book = base / "workbench-cuda-preflight-executed.ipynb"
+    durations = []
     for cell in journal.read_json(book)["cells"]:
         if cell["cell_type"] == "code" and (
             cell["execution_count"] is None
             or any(o["output_type"] == "error" for o in cell["outputs"])
         ):
             raise ValueError("Incomplete executed notebook")
+        if cell["cell_type"] == "code":
+            timing = cell["metadata"]["execution"]
+            start = datetime.fromisoformat(timing["iopub.status.busy"])
+            end = datetime.fromisoformat(timing["iopub.status.idle"])
+            durations.append((end - start).total_seconds())
     checkpoints = build("recommended")["checkpoints"]
     manifest, cases, gold = corpus(ROOT / "data/workbench-v2")
     if manifest["sha256"] != run["corpus_sha256"] or not run["cuda"]:
@@ -99,6 +106,13 @@ def collect(version):
         "cuda": run["cuda"],
         "case": CASE,
         "corpus_sha256": manifest["sha256"],
+        "cell_seconds": dict(
+            zip(
+                ("install", "verify_mounts_and_fetch_bases", "run_all_arms"),
+                durations,
+                strict=True,
+            )
+        ),
         "executed_notebook_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         "constraints": (panel / "constraints.txt").read_text().splitlines(),
         "arms": rows,

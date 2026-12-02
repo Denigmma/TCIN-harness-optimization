@@ -1,0 +1,2 @@
+# Mirror the pinned upstream dataset card byte for byte.
+data/confirmation-v1/notices/toolace-source-card.md -text -whitespace

@@ -40,6 +40,8 @@ The controlled 270M ablations do not establish higher task success from every ar
 
 The proposed primary comparison uses Harrier 0.6B. The size panel includes 270M, 0.6B, 4B and 8B on the same actor and tasks. On API-Bank, original Qwen 8B cosine ranking put 19/24 observed calls in its top three, against 0/24 for its trained TCIN head. On ToolACE the trained head achieved the higher MRR. [Representation audit](docs/qwen-representation-v1.md) Workbench v2 adds 80 two-turn cases in ten families. A common control is reused within each actor, framework, case and seed. The estimated cost of the selected study is $20.05 for 16,800 actor calls under the central traffic assumptions. A live success rate remains to be measured. [Model capacity audit](docs/qwen-capacity-v1.md) · [Benchmark coverage and grader audit](docs/workbench-v2.md) · [Claude Code integration](docs/claude-agent-sdk.md) · [Trained 0.6B runtime check](docs/workbench-acceptance.md) · [Current actor prices, power and study budget](docs/openrouter-budget-v2.md) · [Kaggle host and resumable blocks](docs/workbench-kaggle-host.md)
 
+The CUDA preflight finished on Tesla T4 with all 18 fixture turns completed and five verified checkpoints. An independent ranker diagnosis found the same three tools at the top on all 24 original API-Bank call states. An optional 8B policy preserves native TCIN on in-range catalogues and uses original embedding retrieval for lists larger than the maximum seen in training. [CUDA receipts](docs/workbench-kaggle-host.md) · [Error analysis](docs/ranker-diagnosis-v1.md) · [New ranking policy](docs/support-ranker.md) · [Confirmation study](docs/support-confirmation.md)
+
 ## Install
 
 From a checkout with Python 3.11 or 3.12, create a virtual environment and install the project. The code runs from the repository root so that configs and study assets are available.
@@ -70,7 +72,7 @@ Use `python -m testing.bench.plan_v2 --profile recommended --dry-run` to inspect
 
 ## Kaggle GPU training
 
-The [versioned data release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/6) contains two training sources, a document task suite, two external transfer panels from API-Bank and ToolACE, and the frozen Workbench v2 study. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
+The [Workbench v2 release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/6) contains two training sources, a document task suite, two external transfer panels from API-Bank and ToolACE, and the frozen Workbench v2 study. The [ranker confirmation release](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/8) adds 140 separate evaluation states and five source notices. The packaging script embeds the selected Python training source and notebook in each submission. It reads only the named package files and encoder registry.
 
 ```sh
 python scripts/prepare_kaggle.py harrier-270m
