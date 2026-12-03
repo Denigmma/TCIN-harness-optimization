@@ -30,3 +30,19 @@ All 102 records present at admission matched the initial identifier-set digest. 
 | 3, deferred | Qwen3 8B | 51 | 46 | 2.106 / 2.234 | 7,346 |
 
 Predictor time covers one CUDA-synchronized native forward per distinct ordinary model-state pair. Queue time begins when a genuine state is first submitted locally and includes the deliberate wait for a wave. The two versions scored different observed states, so these distributions describe deployment timing. The public aggregate includes sample counts, nearest-rank p95, checkpoint bindings, full receipt digests and the quota observations. [Wave measurement](../testing/bench/results/variant-a-v1/wave-session-3.json)
+
+## Pause an ordinary dispatcher at a receipt boundary
+
+A dispatcher with cooperative drain support publishes its PID, unique run ID and frozen design digest in `runs/variant-a-v1/dispatcher/active.json`. Read the three values, then target that exact process from the same checkout.
+
+```sh
+cat runs/variant-a-v1/dispatcher/active.json
+.venv/bin/python -m testing.bench.variant_a_study drain \
+    --pid <PID> --run-id <RUN_ID> --design-sha256 <DESIGN_SHA256>
+```
+
+Replace the three placeholders with the displayed values. For a separate local study, pass the same `--study` directory to the request. The command needs local file access only. Its response confirms that new admissions are closed. Already submitted episodes can finish their current work and incur their original registered charges. An idle dispatcher waiting on the route-price gate checks the request at most once per minute. A running tool, a provider backoff or an advisor wait can delay the final receipt. The GPU supervisor retains its own process and queue.
+
+Wait for `operator_drain` in the study event journal and for the dispatcher to exit. The event names the backup, gives its verified SHA-256, records the outcome-index check and lists any infrastructure holds from active workers. These holds produce a nonzero exit. The backup contains the committed billing and outcome databases, advisor state and the independently indexed receipts. The incomplete block stays open. Use the same study directory, ordinary start command and registered options to resume. A new process owns a new run ID. A request using an old identity fails its local lease check.
+
+The command applies to an ordinary `--gpu-waves` run started with this revision or later. A dispatcher already running an earlier revision must first reach its normal stopping point.

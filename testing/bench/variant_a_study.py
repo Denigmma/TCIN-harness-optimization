@@ -11,13 +11,19 @@ import sys
 import tempfile
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import nullcontext
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from tcin_harness.paid_transport import ROUTES, initialize_ledger, totals
 from testing.bench import journal
 from testing.bench.run_v2 import DATA, ROOT, corpus, protocol_fingerprint
-from testing.bench.variant_a_design import CONFIG, STUDY, ordered_jobs, plan
+from testing.bench.variant_a_design import CONFIG, FROZEN, STUDY, ordered_jobs, plan
+from testing.bench.variant_a_drain import (
+    DispatcherControl,
+    OperatorDrain,
+    request_drain,
+)
 from testing.bench.variant_a_runner import arm_dir, qualify, run_job, use_registry
 
 KNOWN = {"completed", "actor_failure"}
@@ -125,6 +131,7 @@ def preflight(study, design):
         "tests/test_paid_undelivered.py",
         "tests/test_paid_price_refusal.py",
         "tests/test_variant_a_price_parking.py",
+        "tests/test_variant_a_operator_drain.py",
         "tests/test_paid_transport_overlap.py",
         "tests/test_harness_codex.py",
         "tests/test_bench_resume.py",
@@ -200,6 +207,7 @@ def fingerprint(design, *, with_gpu=True):
         sources[name] = file_hash(p)
     for path in (
         ROOT / "testing/bench/variant_a_gate.py",
+        ROOT / "testing/bench/variant_a_drain.py",
         ROOT / "testing/bench/variant_a_waves.py",
         ROOT / "testing/bench/variant_a_store.py",
         ROOT / "scripts/remote_advisor_supervisor.py",
@@ -400,6 +408,7 @@ def run_block(
     gpu_waves=False,
     wait_for_supervisor=False,
     retry_undelivered_504=False,
+    control=None,
 ):
     """Keep limited independent episodes active and stop dispatch on infrastructure errors."""
     from testing.bench.variant_a_store import index_episode
@@ -443,6 +452,7 @@ def run_block(
                 study, job, receipt
             ),
             monitor_gpu=gpu_waves,
+            control=control,
             wait_for_supervisor=wait_for_supervisor,
             billing_delay=(
                 lambda job, receipt: pending_rate_limit(
@@ -610,6 +620,7 @@ def register_runtime(study, current, repair=None):
         "variant_a_runner",
         "variant_a_study",
         "testing/bench/variant_a_gate.py",
+        "testing/bench/variant_a_drain.py",
         "testing/bench/variant_a_waves.py",
         "testing/bench/run_v2.py",
         "testing/bench/variant_a_store.py",
@@ -671,6 +682,7 @@ def managed_block(
     gpu_waves=False,
     wait_for_supervisor=False,
     retry_undelivered_504=False,
+    control=None,
 ):
     """Resume audited rate-limit or delayed billing holds only when the ledger advances."""
     last_progress = None
@@ -681,6 +693,7 @@ def managed_block(
             block,
             workers,
             retry_429,
+            **({"control": control} if control else {}),
             **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
             **(
                 {"gpu_waves": True, "wait_for_supervisor": wait_for_supervisor}
@@ -688,6 +701,8 @@ def managed_block(
                 else {}
             ),
         )
+        if control:
+            control.checkpoint(block, done, halted)
         if (
             not halted
             or not (retry_429 or retry_undelivered_504)
@@ -752,6 +767,7 @@ def run_blocks(
     *,
     gpu_waves=False,
     retry_undelivered_504=False,
+    control=None,
 ):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
@@ -767,6 +783,8 @@ def run_blocks(
     register_runtime(study, fingerprint(design), repair)
     rebuild(study, design)
     for block, cases in enumerate(design["blocks"], 1):
+        if control:
+            control.checkpoint(block)
         jobs = ordered_jobs(design, block)
         if all(
             (f := arm_dir(study, a, h, c) / "receipts" / (i + ".json")).is_file()
@@ -799,7 +817,14 @@ def run_blocks(
         if gpu_waves:
             from testing.bench.variant_a_waves import check_supervisor
 
-            check_supervisor(study / "advisor", design, wait)
+            check_supervisor(
+                study / "advisor",
+                design,
+                wait,
+                **({"stopping": control.requested} if control else {}),
+            )
+            if control:
+                control.checkpoint(block)
         elif not ready_worker(study, design):
             await_workers(study, design, wait)
         announce(
@@ -820,9 +845,12 @@ def run_blocks(
             block,
             workers,
             retry_429,
+            **({"control": control} if control else {}),
             **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
             **({"gpu_waves": True, "wait_for_supervisor": wait} if gpu_waves else {}),
         )
+        if control:
+            control.checkpoint(block, done, halted)
         integrity = check(study, design)
         if not integrity["ok"]:
             journal.save(study / "index-mismatch.json", integrity)
@@ -832,14 +860,15 @@ def run_blocks(
         analysis = build(study)
         journal.save(study / "independent-report.json", analysis)
         journal.atomic_write(study / "independent-report.md", render(analysis))
-        announce(
-            study,
-            "block_end",
-            block=block,
-            completed=done,
-            holds=halted,
-            incurred=totals(study / "billing.sqlite3")["incurred_usd"],
-        )
+        with control.block_boundary(block, done, halted) if control else nullcontext():
+            announce(
+                study,
+                "block_end",
+                block=block,
+                completed=done,
+                holds=halted,
+                incurred=totals(study / "billing.sqlite3")["incurred_usd"],
+            )
         snapshot(
             study,
             (
@@ -854,10 +883,45 @@ def run_blocks(
             )
 
 
+def finish_operator_drain(study, design, control, stop):
+    """Observe indexed receipts and seal a technical backup while keeping the block open."""
+    from testing.bench.variant_a_store import DATABASE, check, rebuild
+
+    if not (study / DATABASE).is_file():
+        rebuild(study, design)
+    integrity = check(study, design)
+    request = journal.read_json(control.path)
+    tag = "operator-drain-" + control.identity["run_id"]
+    record = {
+        **request,
+        "block": stop.block,
+        "known_this_scan": stop.completed,
+        "holds": stop.holds,
+        "index_ok": integrity["ok"],
+        "utc": time.time(),
+    }
+    journal.save(study / (tag + ".json"), record)
+    snapshot(study, tag)
+    digest = (study / "backups" / (tag + ".sha256")).read_text().strip()
+    if digest != file_hash(study / "backups" / (tag + ".zip")):
+        raise ValueError("Operator drain backup digest mismatch")
+    announce(
+        study,
+        "operator_drain",
+        **{k: v for k, v in record.items() if k != "utc"},
+        snapshot=tag,
+        snapshot_sha256=digest,
+    )
+    if stop.holds or not integrity["ok"]:
+        raise RuntimeError(
+            "The dispatcher drained with infrastructure holds or an inconsistent index"
+        )
+
+
 def main():
     """Run a single audited stage. Network requests require the explicit live switch."""
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("preflight", "qualify", "run", "status"))
+    p.add_argument("stage", choices=("preflight", "qualify", "run", "status", "drain"))
     p.add_argument("--study", type=Path, default=STUDY)
     p.add_argument("--live", action="store_true")
     p.add_argument(
@@ -887,7 +951,32 @@ def main():
         help="Park eligible ordinary episodes for authenticated GPU waves.",
     )
     p.add_argument("--workers", type=int, choices=range(1, 33), default=12)
+    p.add_argument(
+        "--pid",
+        type=int,
+        help="Exact PID from the active ordinary GPU-wave dispatcher.",
+    )
+    p.add_argument("--run-id", help="Exact UUID from dispatcher/active.json.")
+    p.add_argument(
+        "--design-sha256", help="Exact design digest from dispatcher/active.json."
+    )
     args = p.parse_args()
+    if args.stage == "drain":
+        if not (args.pid and args.run_id and args.design_sha256) or args.live:
+            p.error("drain requires --pid, --run-id and --design-sha256 in local mode")
+        design = journal.read_json(FROZEN)
+        if journal.digest(design) != args.design_sha256:
+            p.error("The supplied digest differs from the frozen design")
+        print(
+            json.dumps(
+                request_drain(
+                    args.study.resolve(), design, pid=args.pid, run_id=args.run_id
+                )
+            )
+        )
+        return
+    if any(v is not None for v in (args.pid, args.run_id, args.design_sha256)):
+        p.error("Dispatcher identity flags apply only to the local drain command")
     if args.retry_undelivered_504 and args.stage != "run":
         p.error("--retry-undelivered-504 is restricted to ordinary execution")
     if args.gpu_waves and args.stage != "run":
@@ -935,31 +1024,50 @@ def main():
                 snapshot(study, f"qual-{time.time_ns()}")
             print(f"All 15 technical qualifications completed: {passed}")
         else:
-            announce(study, "ordinary_dispatcher", waiting_for_cuda=args.wait_for_gpu)
-            if args.gpu_waves:
-                from testing.bench.variant_a_waves import check_supervisor
-
-                verified = check_supervisor(
-                    study / "advisor", design, args.wait_for_gpu
-                )
-                journal.save(study / "wave-supervisor-evidence.json", verified)
-            else:
-                smoke = await_workers(study, design, args.wait_for_gpu)
-                journal.save(study / "gpu-evidence.json", smoke)
-            try:
-                run_blocks(
+            with (
+                DispatcherControl(study, design)
+                if args.gpu_waves
+                else nullcontext(None)
+            ) as control:
+                announce(
                     study,
-                    design,
-                    args.workers,
-                    args.retry_429,
-                    args.wait_for_gpu,
-                    args.register_transport_repair,
-                    gpu_waves=args.gpu_waves,
-                    retry_undelivered_504=args.retry_undelivered_504,
+                    "ordinary_dispatcher",
+                    waiting_for_cuda=args.wait_for_gpu,
+                    **({"identity": control.identity} if control else {}),
                 )
-            except BaseException:
-                snapshot(study, f"interrupted-{time.time_ns()}")
-                raise
+                try:
+                    if control:
+                        from testing.bench.variant_a_waves import check_supervisor
+
+                        verified = check_supervisor(
+                            study / "advisor",
+                            design,
+                            args.wait_for_gpu,
+                            stopping=control.requested,
+                        )
+                        control.checkpoint()
+                        journal.save(study / "wave-supervisor-evidence.json", verified)
+                    else:
+                        smoke = await_workers(study, design, args.wait_for_gpu)
+                        journal.save(study / "gpu-evidence.json", smoke)
+                    run_blocks(
+                        study,
+                        design,
+                        args.workers,
+                        args.retry_429,
+                        args.wait_for_gpu,
+                        args.register_transport_repair,
+                        gpu_waves=args.gpu_waves,
+                        retry_undelivered_504=args.retry_undelivered_504,
+                        control=control,
+                    )
+                    if control:
+                        control.close_admissions()
+                except OperatorDrain as stop:
+                    finish_operator_drain(study, design, control, stop)
+                except BaseException:
+                    snapshot(study, f"interrupted-{time.time_ns()}")
+                    raise
 
 
 if __name__ == "__main__":

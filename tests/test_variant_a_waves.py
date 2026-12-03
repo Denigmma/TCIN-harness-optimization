@@ -495,3 +495,144 @@ def test_only_temporary_supervisor_holds_can_wait(local_supervisor, tmp_path):
     local_supervisor.verify_supervisor = corrupt
     with pytest.raises(ValueError, match="attestation"):
         waves.check_supervisor(tmp_path, {}, True, poll=0)
+
+
+def test_mature_billing_retries_preempt_new_work_after_interrupted_scan(
+    tmp_path, monkeypatch, local_supervisor
+):
+    """Two active workers drain before restart; recovered retries retain the original admission order."""
+    import sqlite3
+    import threading
+    from types import SimpleNamespace
+
+    from testing.bench.variant_a_runner import episode_key
+
+    q = remote_advisor.AdvisorQueue(tmp_path / "advisor")
+    actors = (
+        "fresh-a",
+        "fresh-b",
+        "fresh-c",
+        "fresh-d",
+        "old-b",
+        "fresh-e",
+        "old-a",
+        "old-later",
+    )
+    jobs = [(MODEL, "native", "silence", case) for case in actors]
+    old = {"old-a": (902, 205.0), "old-b": (1101, 205.0), "old-later": (1190, 215.0)}
+    now = [100.0]
+    first = [True]
+    published = []
+    admissions = []
+    stamps = []
+    sent = Counter()
+    threads = threading.Barrier(2)
+    lock_seen = threading.Event()
+    real_pool = waves.ThreadPoolExecutor
+
+    class MeasuredPool(real_pool):
+        def submit(self, fn, job):
+            admissions.append((first[0], job[3], now[0]))
+            return super().submit(fn, job)
+
+    monkeypatch.setattr(waves, "ThreadPoolExecutor", MeasuredPool)
+
+    def advance(delay):
+        now[0] += delay
+
+    monkeypatch.setattr(
+        waves, "time", SimpleNamespace(time=lambda: now[0], sleep=advance)
+    )
+    ledger = tmp_path / "billing.sqlite3"
+    with sqlite3.connect(ledger) as db:
+        db.execute("CREATE TABLE paid_requests(episode_id TEXT,phase TEXT,status TEXT)")
+        for job in reversed(jobs):
+            case = job[3]
+            if case not in old:
+                continue
+            db.execute(
+                "INSERT INTO paid_requests VALUES (?,'ordinary','quarantined_429')",
+                (episode_key("ordinary", *job),),
+            )
+            p = arm_dir(tmp_path, *job[:3]) / "receipts" / (case + ".json")
+            journal.durable_directory(p.parent)
+            journal.save(
+                p,
+                {
+                    "status": "infrastructure_error",
+                    "problem": "PaidError",
+                    "source": old[case][0],
+                },
+            )
+
+    def billing_delay(job, receipt):
+        source, deadline = old[job[3]]
+        assert receipt["source"] == source
+        return source, deadline
+
+    def execute(job):
+        case = job[3]
+        if first[0]:
+            assert case in {"fresh-a", "fresh-b"}
+            threads.wait(timeout=5)
+            if case == "fresh-a":
+                with (
+                    pytest.raises(ValueError, match="Another process"),
+                    journal.run_lock(tmp_path / "dispatcher"),
+                ):
+                    pytest.fail("A duplicate dispatcher acquired the original lock")
+                lock_seen.set()
+            else:
+                assert lock_seen.wait(timeout=5)
+            return {"status": "infrastructure_error", "problem": "AwaitingOtherBilling"}
+        if case in {"fresh-a", "fresh-b"}:
+            threads.wait(timeout=5)
+            now[0] = 205.0
+        if case in old:
+            source, deadline = old[case]
+            if now[0] < deadline:
+                return {
+                    "status": "infrastructure_error",
+                    "problem": "PaidError",
+                    "source": source,
+                }
+            sent[case] += 1
+        return {"status": "completed"}
+
+    def run():
+        with journal.run_lock(tmp_path / "dispatcher"):
+            return waves.schedule(
+                tmp_path,
+                {},
+                1,
+                2,
+                jobs,
+                execute,
+                lambda _, j, r: published.append((first[0], j[-1], r["status"])),
+                lambda _, event, **r: stamps.append((event, r)),
+                billing_delay=billing_delay,
+                poll=1,
+                monitor_gpu=False,
+            )
+
+    assert len(run()[1]) == 2
+    assert {
+        case for f, case, status in published if f and status == "infrastructure_error"
+    } == {"fresh-a", "fresh-b"}
+    assert not sent and not q.read(["unrelated"])
+    first[0] = False
+    now[0] = 200.0
+    assert run() == (len(jobs), [])
+    submitted = [x for f, x, _ in admissions if not f]
+    assert submitted[:4] == ["fresh-a", "fresh-b", "old-b", "old-a"]
+    assert submitted[-1] == "old-later" and sent == {
+        "old-a": 1,
+        "old-b": 1,
+        "old-later": 1,
+    }
+    tags = [
+        (r["source_request_id"], r["registered_position"])
+        for e, r in stamps
+        if e == "billing_retry_admitted"
+    ]
+    assert tags == [(1101, 5), (902, 7), (1190, 8)]

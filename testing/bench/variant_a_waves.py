@@ -2,7 +2,9 @@
 
 import copy
 import hashlib
+import heapq
 import re
+import sqlite3
 import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -16,11 +18,13 @@ PROTOCOL = "variant-a-gpu-waves-v1"
 DATE = re.compile(r"(<current_date>)(\d{4}-\d{2}-\d{2})(</current_date>)")
 
 
-def check_supervisor(queue_dir, design, wait=False, *, poll=10.0):
+def check_supervisor(queue_dir, design, wait=False, *, poll=10.0, stopping=None):
     """Wait only for a temporary quota/heartbeat hold; propagate authenticity failures."""
     from scripts.remote_advisor_supervisor import WaveWaiting, verify_supervisor
 
     while True:
+        if stopping and stopping():
+            return None
         try:
             return verify_supervisor(queue_dir, design)
         except WaveWaiting:
@@ -521,6 +525,39 @@ class PriceParking:
         self.last_phase = phase
 
 
+def _restore_retry_queue(study, jobs, billing_delay, prices):
+    """Recover local queue candidates; eligibility and timing always come from the billing gate."""
+    path = study / "billing.sqlite3"
+    if not billing_delay or not path.is_file():
+        return {}
+    from testing.bench.variant_a_runner import arm_dir, episode_key
+
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        candidates = {
+            r[0]
+            for r in db.execute(
+                """SELECT DISTINCT episode_id FROM paid_requests WHERE phase='ordinary'
+                   AND status IN ('rejected','quarantined_429','quarantined_undelivered_504')"""
+            )
+        }
+    restored = {}
+    for job in jobs:
+        if episode_key("ordinary", *job) not in candidates:
+            continue
+        receipt_path = arm_dir(study, *job[:3]) / "receipts" / (job[3] + ".json")
+        if not receipt_path.is_file():
+            continue
+        receipt = journal.read_json(receipt_path)
+        if receipt.get("status") != "infrastructure_error" or prices.defer(
+            job, receipt
+        ):
+            continue
+        retry = billing_delay(job, receipt)
+        if retry:
+            restored[job] = retry[:2]
+    return restored
+
+
 def schedule(
     study,
     design,
@@ -536,6 +573,7 @@ def schedule(
     billing_delay=None,
     price_gate=None,
     monitor_gpu=True,
+    control=None,
 ):
     """Use one worker only while an episode can make progress under its current condition."""
     from scripts.remote_advisor_supervisor import (
@@ -545,33 +583,56 @@ def schedule(
 
     queue_dir = study / "advisor"
     queue = AdvisorQueue(queue_dir)
-    remaining = deque(jobs)
+    order = {job: i for i, job in enumerate(jobs)}
+    prices = PriceParking(study, block, price_gate, announce)
+    rate_limited = _restore_retry_queue(study, order, billing_delay, prices)
+    remaining = deque(
+        job for job in order if job not in rate_limited and job not in prices.jobs
+    )
+    mature = []
     parked = {}
-    rate_limited = {}
     released_sources = {}
     active = {}
     holds = []
     done = 0
     frontier = False
-    prices = PriceParking(study, block, price_gate, announce)
+
+    def release_due():
+        now = time.time()
+        for job, (source, deadline) in list(rate_limited.items()):
+            if deadline <= now:
+                released_sources[job] = source
+                heapq.heappush(mature, (order[job], job))
+                del rate_limited[job]
 
     def tick():
         if monitor_gpu:
-            check_supervisor(queue_dir, design, wait_for_supervisor)
+            check_supervisor(
+                queue_dir,
+                design,
+                wait_for_supervisor,
+                **({"stopping": control.requested} if control else {}),
+            )
 
     tick()
     clear_frontier(queue_dir)
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            while remaining or active or parked or rate_limited or prices.jobs:
-                if not holds:
-                    if remaining or active or parked or rate_limited or prices.gpu:
+            while (
+                mature or remaining or active or parked or rate_limited or prices.jobs
+            ):
+                draining = bool(control and control.requested())
+                if not holds and not draining:
+                    if (
+                        mature
+                        or remaining
+                        or active
+                        or parked
+                        or rate_limited
+                        or prices.gpu
+                    ):
                         tick()
-                    for job, (source, deadline) in list(rate_limited.items()):
-                        if deadline <= time.time():
-                            released_sources[job] = source
-                            remaining.append(job)
-                            del rate_limited[job]
+                    release_due()
                     if parked:
                         statuses = queue.read(list({key for key in parked.values()}))
                         for job, key in list(parked.items()):
@@ -583,18 +644,42 @@ def schedule(
                             if found[0]:
                                 remaining.append(job)
                                 del parked[job]
-                    if frontier and (remaining or active):
+                    if frontier and (mature or remaining or active):
                         clear_frontier(queue_dir)
                         frontier = False
-                    while remaining and len(active) < workers:
-                        job = remaining.popleft()
+                    while (mature or remaining) and len(active) < workers:
+                        release_due()
+                        priority = bool(mature)
+                        job = (
+                            heapq.heappop(mature)[1]
+                            if priority
+                            else remaining.popleft()
+                        )
                         if prices.defer(job):
                             continue
-                        active[pool.submit(run, job)] = job
+                        handle = (
+                            control.submit(pool, run, job)
+                            if control
+                            else pool.submit(run, job)
+                        )
+                        if handle is None:
+                            draining = True
+                            break
+                        active[handle] = job
+                        if priority:
+                            announce(
+                                study,
+                                "billing_retry_admitted",
+                                cell=job,
+                                source_request_id=released_sources[job],
+                                registered_position=order[job] + 1,
+                            )
                     if active:
                         prices.heartbeat("running_independent_jobs", done, queue)
                 if not active:
-                    if holds or not (parked or rate_limited or prices.jobs):
+                    if control and control.requested():
+                        break
+                    if draining or holds or not (parked or rate_limited or prices.jobs):
                         break
                     pending = set(parked.values()) | prices.pending_gpu(queue)
                     if pending and monitor_gpu:
@@ -619,15 +704,25 @@ def schedule(
                         index(study, job, record)
                         status = record["status"]
                         reason = record.get("problem")
-                        if status not in {
-                            "completed",
-                            "actor_failure",
-                        } and prices.defer(job, record):
+                        draining = bool(control and control.requested())
+                        if (
+                            not draining
+                            and status
+                            not in {
+                                "completed",
+                                "actor_failure",
+                            }
+                            and prices.defer(job, record)
+                        ):
                             continue
                         if status == "awaiting_gpu":
                             parked[job] = record["wave_checkpoint"]["request_id"]
                             continue
-                        if status == "infrastructure_error" and billing_delay:
+                        if (
+                            not draining
+                            and status == "infrastructure_error"
+                            and billing_delay
+                        ):
                             retry = billing_delay(job, record)
                             if retry and (
                                 released_sources.get(job) != retry[0]
@@ -666,4 +761,6 @@ def schedule(
             prices.heartbeat("dispatcher_stopped", done, queue)
         finally:
             clear_frontier(queue_dir)
+    if control:
+        control.checkpoint(block, done, holds)
     return done, holds
