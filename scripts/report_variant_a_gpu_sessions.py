@@ -13,6 +13,7 @@ if __package__ in (None, ""):
 from scripts.remote_advisor_kaggle import PREDICTION_HASH, ROOT, SLUG
 from scripts.remote_advisor_supervisor import (
     checked_proof,
+    digest,
     read,
     readonly,
     verify_result,
@@ -106,6 +107,32 @@ def classify(records, probes, terminal_count=None):
     }
 
 
+def check_admission(home, submitted_at, ordinary):
+    """Match a recent signed-off backlog by exact set digest without publishing IDs."""
+    events = home / "wave-events.jsonl"
+    if not submitted_at or not events.is_file():
+        return {"status": "no_admission_manifest"}
+    starts = [
+        row
+        for row in map(json.loads, events.read_text().splitlines())
+        if row["event"] in {"explicit_one_wave", "wave_start"}
+        and 0 <= submitted_at - row["utc"] <= 300
+    ]
+    for start in reversed(starts):
+        initial = sorted(r["id"] for r in ordinary if r["enqueued_at"] <= start["utc"])
+        if (
+            len(initial) == start["natural_pending"]
+            and digest(initial) == start["pending_sha256"]
+        ):
+            return {
+                "status": "exact_initial_set_verified",
+                "kind": start["kind"],
+                "initial_unique_states": len(initial),
+                "new_arrivals_scored": len(ordinary) - len(initial),
+            }
+    return {"status": "initial_set_unverified" if starts else "no_admission_manifest"}
+
+
 def summarize_session(home, folder, controller, samples, controls):
     """Check receipt links and each durable row before computing public counts."""
     version = controller.get("version")
@@ -180,6 +207,7 @@ def summarize_session(home, folder, controller, samples, controls):
             {
                 "id": key,
                 "tier": tier,
+                "enqueued_at": provenance["enqueued_at"],
                 "intervene": value["value"]["intervene"],
                 "gpu_seconds": provenance["gpu_seconds"],
                 "gpu": value["gpu"],
@@ -217,9 +245,18 @@ def summarize_session(home, folder, controller, samples, controls):
                 controller["completed_at"] - controller["first_running_at"]
             )
             status = "complete_verified"
-    return {**result, "status": status, **classify(records, probes, terminal_count)}, [
+    ordinary = [
         r for r in records if r["id"] not in probes and status == "complete_verified"
     ]
+    if status == "complete_verified":
+        result["admission"] = check_admission(
+            home, controller.get("submitted_at"), ordinary
+        )
+    return {
+        **result,
+        "status": status,
+        **classify(records, probes, terminal_count),
+    }, ordinary
 
 
 def export(homes):
@@ -272,14 +309,25 @@ def export(homes):
         sessions.append(summary)
         ordinary.extend(rows)
     closed = [s for s in sessions if s["status"] == "complete_verified"]
-    models = {
-        r["encoder"]: r["kernel"]
+    registry = {
+        r["encoder"]: r
         for r in read(ROOT / "testing/bench/results/trained-summary.json")
         if r["encoder"] in TIERS and r["variant"] == "full"
     }
+    verify_weights(
+        {
+            tier: {
+                key: value["sha256"]
+                for key, value in row["checkpoint"]["files"].items()
+            }
+            for tier, row in registry.items()
+        }
+    )
     return {
         "kernel_slug": SLUG,
-        "registered_model_kernels": models,
+        "registered_model_kernels": {
+            tier: row["kernel"] for tier, row in registry.items()
+        },
         "predictor_source_sha256": PREDICTION_HASH,
         "registered_checkpoint_manifest_sha256": MODEL_FILES_HASH,
         "scope": "Two registered advisors. Ordinary counts are distinct authenticated model-state pairs. P95 is nearest rank. Pooled timings include only reconciled terminal versions.",

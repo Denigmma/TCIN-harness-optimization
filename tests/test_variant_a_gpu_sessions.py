@@ -119,3 +119,22 @@ def test_export_marks_missing_and_incomplete_without_adding_them_to_terminal_tot
         totals["verified_native_forwards"],
     ) == (1, 1, 4, 5)
     assert d["archives"]["absent"] == "private_archive_unavailable"
+
+
+def test_admission_requires_matching_ids_even_when_initial_count_is_correct(tmp_path):
+    start = {
+        "event": "wave_start",
+        "kind": "tail",
+        "utc": 42,
+        "natural_pending": 1,
+        "pending_sha256": report.digest(["a"]),
+    }
+    (tmp_path / "wave-events.jsonl").write_text(json.dumps(start) + "\n")
+    data = [{"id": "a", "enqueued_at": 40}, {"id": "b", "enqueued_at": 50}]
+    valid = report.check_admission(tmp_path, 43, data)
+    assert valid["status"] == "exact_initial_set_verified"
+    assert (valid["initial_unique_states"], valid["new_arrivals_scored"]) == (1, 1)
+    data[0]["id"] = "c"
+    assert (
+        report.check_admission(tmp_path, 43, data)["status"] == "initial_set_unverified"
+    )

@@ -31,6 +31,8 @@ All 102 records present at admission matched the initial identifier-set digest. 
 
 Predictor time covers one CUDA-synchronized native forward per distinct ordinary model-state pair. Queue time begins when a genuine state is first submitted locally and includes the deliberate wait for a wave. The two versions scored different observed states, so these distributions describe deployment timing. The public aggregate includes sample counts, nearest-rank p95, checkpoint bindings, full receipt digests and the quota observations. [Wave measurement](../testing/bench/results/variant-a-v1/wave-session-3.json)
 
+To refresh the study-wide table from the private archives, run `.venv/bin/python scripts/report_variant_a_gpu_sessions.py`. The exporter verifies both checkpoints, matches each durable result to its own session and reconciles the final Kaggle receipt. It shows missing and unfinished versions separately. Account quota observations can include work elsewhere on the account, so the exporter reports those intervals individually. [All recorded sessions](../testing/bench/results/variant-a-v1/gpu-sessions.json)
+
 ## Pause an ordinary dispatcher at a receipt boundary
 
 A dispatcher with cooperative drain support publishes its PID, unique run ID and frozen design digest in `runs/variant-a-v1/dispatcher/active.json`. Read the three values, then target that exact process from the same checkout.

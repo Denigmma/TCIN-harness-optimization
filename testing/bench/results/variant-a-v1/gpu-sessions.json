@@ -62,6 +62,9 @@
         "qwen3-8b": 2
       },
       "first_observed_running_to_terminal_receipt_seconds": 3232.825254201889,
+      "admission": {
+        "status": "no_admission_manifest"
+      },
       "status": "complete_verified",
       "verified_native_forwards": 114,
       "verified_probe_forwards": 4,
@@ -123,6 +126,12 @@
         "qwen3-8b": 2
       },
       "first_observed_running_to_terminal_receipt_seconds": 341.8829560279846,
+      "admission": {
+        "status": "exact_initial_set_verified",
+        "kind": "backlog",
+        "initial_unique_states": 102,
+        "new_arrivals_scored": 3
+      },
       "status": "complete_verified",
       "verified_native_forwards": 109,
       "verified_probe_forwards": 4,
@@ -184,6 +193,12 @@
         "qwen3-8b": 2
       },
       "first_observed_running_to_terminal_receipt_seconds": 585.814768075943,
+      "admission": {
+        "status": "exact_initial_set_verified",
+        "kind": "tail",
+        "initial_unique_states": 150,
+        "new_arrivals_scored": 14
+      },
       "status": "complete_verified",
       "verified_native_forwards": 168,
       "verified_probe_forwards": 4,
@@ -218,41 +233,175 @@
           }
         }
       }
+    },
+    {
+      "version": 5,
+      "controller_phase": "complete",
+      "kaggle_status": "complete",
+      "submitted_at_utc": 1796264762.767902,
+      "first_running_at_utc": 1796264804.039906,
+      "terminal_at_utc": 1796266029.424764,
+      "terminal_receipt_sha256": "d4c97ea17e5618e66658d19cacabd8b525c84b3ed9aa0353dcb4a591913369d6",
+      "prewarm_receipt_sha256": "38d3c9f5d3b4d17955e49ee0462ec415cb74504d2f7d7cc444779e22cf9046f3",
+      "worker_wall_seconds": 1201.015521413,
+      "quota": {
+        "session_attributable_quota_seconds": null,
+        "status": "account_interval_only",
+        "sample_before_utc": 1796264760.883072,
+        "sample_after_utc": 1796266064.127321,
+        "remaining_after_seconds": 47395.109,
+        "observed_decrease_seconds": 1250.0810000000056,
+        "reset_utc": "2026-12-05T00:00:00"
+      },
+      "verified_prewarm_at_utc": 1796265019.255025,
+      "prewarm_probe_states": 2,
+      "prewarm_forwards_by_tier": {
+        "harrier-0.6b": 2,
+        "qwen3-8b": 2
+      },
+      "first_observed_running_to_terminal_receipt_seconds": 1225.38485789299,
+      "admission": {
+        "status": "exact_initial_set_verified",
+        "kind": "tail",
+        "initial_unique_states": 156,
+        "new_arrivals_scored": 86
+      },
+      "status": "complete_verified",
+      "verified_native_forwards": 246,
+      "verified_probe_forwards": 4,
+      "ordinary_unique_model_states": 242,
+      "ordinary_by_tier": {
+        "harrier-0.6b": {
+          "unique_states": 118,
+          "hints_emitted": 51,
+          "predictor_seconds": {
+            "n": 118,
+            "sum": 27.7461410100002,
+            "median": 0.25050553300005163,
+            "p95_nearest_rank": 0.2950048859999015,
+            "max": 0.40837997500000256
+          },
+          "devices": {
+            "Tesla T4": 118
+          }
+        },
+        "qwen3-8b": {
+          "unique_states": 124,
+          "hints_emitted": 90,
+          "predictor_seconds": {
+            "n": 124,
+            "sum": 319.7676291580004,
+            "median": 2.554820073999963,
+            "p95_nearest_rank": 2.7607815240000946,
+            "max": 5.17153377599999
+          },
+          "devices": {
+            "Tesla T4": 124
+          }
+        }
+      }
+    },
+    {
+      "version": 6,
+      "controller_phase": "complete",
+      "kaggle_status": "complete",
+      "submitted_at_utc": 1796268504.039881,
+      "first_running_at_utc": 1796268504.711807,
+      "terminal_at_utc": 1796269194.7694411,
+      "terminal_receipt_sha256": "6fa3a12563202623795f82db2cab016fd2da865f0397537054af314f6705d38a",
+      "prewarm_receipt_sha256": "1cf549aef528f69dc6c735b152b1cf88007d8df74f3bb695b088f04e41eacc89",
+      "worker_wall_seconds": 636.4135175499999,
+      "quota": {
+        "session_attributable_quota_seconds": null,
+        "status": "account_interval_only",
+        "sample_before_utc": 1796268501.9331782,
+        "sample_after_utc": 1796269221.564246,
+        "remaining_after_seconds": 46717.641,
+        "observed_decrease_seconds": 677.4679999999935,
+        "reset_utc": "2026-12-05T00:00:00"
+      },
+      "verified_prewarm_at_utc": 1796268752.165832,
+      "prewarm_probe_states": 2,
+      "prewarm_forwards_by_tier": {
+        "harrier-0.6b": 2,
+        "qwen3-8b": 2
+      },
+      "first_observed_running_to_terminal_receipt_seconds": 690.0576341152191,
+      "admission": {
+        "status": "exact_initial_set_verified",
+        "kind": "tail",
+        "initial_unique_states": 132,
+        "new_arrivals_scored": 17
+      },
+      "status": "complete_verified",
+      "verified_native_forwards": 153,
+      "verified_probe_forwards": 4,
+      "ordinary_unique_model_states": 149,
+      "ordinary_by_tier": {
+        "harrier-0.6b": {
+          "unique_states": 74,
+          "hints_emitted": 37,
+          "predictor_seconds": {
+            "n": 74,
+            "sum": 17.286952485000256,
+            "median": 0.24580273149999243,
+            "p95_nearest_rank": 0.2959252420000098,
+            "max": 0.5278943609999942
+          },
+          "devices": {
+            "Tesla T4": 74
+          }
+        },
+        "qwen3-8b": {
+          "unique_states": 75,
+          "hints_emitted": 51,
+          "predictor_seconds": {
+            "n": 75,
+            "sum": 186.58322297300043,
+            "median": 2.432295010999951,
+            "p95_nearest_rank": 2.551698729000009,
+            "max": 5.135661598000013
+          },
+          "devices": {
+            "Tesla T4": 75
+          }
+        }
+      }
     }
   ],
   "terminal_totals": {
-    "verified_versions": 3,
-    "ordinary_unique_model_states": 379,
-    "verified_probe_forwards": 12,
-    "verified_native_forwards": 391,
-    "worker_wall_seconds_sum": 4069.173497906,
+    "verified_versions": 5,
+    "ordinary_unique_model_states": 770,
+    "verified_probe_forwards": 20,
+    "verified_native_forwards": 790,
+    "worker_wall_seconds_sum": 5906.602536869,
     "ordinary_by_tier": {
       "harrier-0.6b": {
-        "unique_states": 189,
-        "hints_emitted": 122,
+        "unique_states": 381,
+        "hints_emitted": 210,
         "predictor_seconds": {
-          "n": 189,
-          "sum": 45.5713100889991,
-          "median": 0.25352161800003614,
-          "p95_nearest_rank": 0.29666461799979515,
-          "max": 0.5097406770000248
+          "n": 381,
+          "sum": 90.60440358399956,
+          "median": 0.25016654500001323,
+          "p95_nearest_rank": 0.2953560340001786,
+          "max": 0.5278943609999942
         },
         "devices": {
-          "Tesla T4": 189
+          "Tesla T4": 381
         }
       },
       "qwen3-8b": {
-        "unique_states": 190,
-        "hints_emitted": 149,
+        "unique_states": 389,
+        "hints_emitted": 290,
         "predictor_seconds": {
-          "n": 190,
-          "sum": 488.5425869610013,
-          "median": 2.5398253859999613,
-          "p95_nearest_rank": 3.0414049650000834,
+          "n": 389,
+          "sum": 994.8934390920022,
+          "median": 2.5302739559999736,
+          "p95_nearest_rank": 3.0055137710000963,
           "max": 6.035718363000001
         },
         "devices": {
-          "Tesla T4": 190
+          "Tesla T4": 389
         }
       }
     }
