@@ -104,11 +104,9 @@ def test_notebook_archive_and_optional_invitation(tmp_path, monkeypatch):
         )
 
 
-def test_tunnel_failure_stops_only_its_own_agent_and_server(tmp_path, monkeypatch):
-    """A failed optional tunnel releases its isolated agent and loopback process."""
-    import io
-    import sys
-    from types import SimpleNamespace
+def test_pilot_is_loopback_only(tmp_path, monkeypatch):
+    """Keep the notebook service local and reject the retired publication flag."""
+    import pytest
 
     from testing.server import kaggle
 
@@ -129,6 +127,8 @@ def test_tunnel_failure_stops_only_its_own_agent_and_server(tmp_path, monkeypatc
             return 0
 
     def start(args, *, cwd, env):
+        assert args[args.index("--host") + 1] == "127.0.0.1"
+        assert "--no-proxy-headers" in args
         captured.update(env)
         events.append("uvicorn")
         return Process()
@@ -141,21 +141,6 @@ def test_tunnel_failure_stops_only_its_own_agent_and_server(tmp_path, monkeypatc
         reply.status = 200
         return reply
 
-    def connect(port, proto, *, pyngrok_config):
-        assert Path(pyngrok_config.ngrok_path).parent.is_relative_to(tmp_path)
-        events.append("connect")
-        raise RuntimeError("Synthetic tunnel failure")
-
-    tunnel = SimpleNamespace(
-        connect=connect, kill=lambda **kw: events.append("kill_agent")
-    )
-    monkeypatch.setitem(
-        sys.modules,
-        "pyngrok",
-        SimpleNamespace(
-            conf=SimpleNamespace(PyngrokConfig=SimpleNamespace), ngrok=tunnel
-        ),
-    )
     monkeypatch.setattr(kaggle.subprocess, "Popen", start)
     monkeypatch.setattr(kaggle, "urlopen", ready)
     pilot = kaggle.PilotSession(
@@ -165,16 +150,10 @@ def test_tunnel_failure_stops_only_its_own_agent_and_server(tmp_path, monkeypatc
         mounted=tmp_path / "in",
     )
     monkeypatch.setattr(pilot, "backup", lambda: events.append("backup"))
-    import pytest
-
-    with pytest.raises(RuntimeError, match="Synthetic tunnel failure"):
-        pilot.start(tunnel=True, secret=lambda _: "synthetic")
-    assert events == [
-        "uvicorn",
-        "health",
-        "backup",
-        "connect",
-        "kill_agent",
-        "terminate",
-    ]
+    with pytest.raises(TypeError):
+        pilot.start(tunnel=True)
+    assert not events
+    assert pilot.start() == "http://127.0.0.1:8000"
+    pilot.close()
+    assert events == ["uvicorn", "health", "backup", "terminate"]
     assert "OPENROUTER_API_KEY" not in captured and captured["TCIN_ENABLE_LIVE"] == "0"

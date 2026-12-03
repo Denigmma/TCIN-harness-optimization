@@ -1,15 +1,10 @@
 """Finite Kaggle inference on immutable weights and allowlisted Workbench records."""
 
-import json
 import time
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 
-from cryptography.exceptions import InvalidTag
-
-from .remote_advisor import canonical, request
-from .remote_advisor_crypto import cipher, new_key, open_packet, public, seal
+from .remote_advisor import canonical, request, verify_weights
+from .remote_advisor_crypto import FILE_TRANSPORT, digest, sign_packet
 
 
 class LoadedAdvisors:
@@ -81,108 +76,56 @@ class LoadedAdvisors:
         return answers
 
 
-def exchange(url, aead, session, peer_public, payload):
-    """Call the sole broker route, with responses bound to this encrypted request."""
-    aad = ("request:" + session).encode()
-    ticket = seal(aead, canonical(payload).encode(), aad)
-    envelope = canonical(
-        {"session": session, "worker": peer_public, "packet": ticket}
-    ).encode()
-    req = Request(
-        url + "/v1/advice", data=envelope, headers={"Content-Type": "application/json"}
-    )
-    with urlopen(req, timeout=35) as response:
-        reply = json.loads(response.read(32 * 1024 * 1024))
-    return json.loads(open_packet(aead, reply["packet"], ("reply:" + ticket).encode()))
-
-
-def run(cfg):
-    """Serve finite waves until the controller drains, hard time expires or transport is lost."""
-    env = LoadedAdvisors(cfg["models"])
-    results = Path("/kaggle/working/remote-advisor.json")
-    meta = {
-        "session": cfg["session"],
-        "protocol": cfg["protocol"],
-        "mode": cfg["mode"],
-        "predictor_source": cfg["predictor_source"],
-        "sha256": {t: r["files"] for t, r in cfg["models"].items()},
-    }
-    if cfg["mode"] == "batch":
-        items = cfg["items"]
-        answers = env.evaluate(items)
-        results.write_text(canonical({**meta, "outputs": answers}))
-        print(f"Completed a verified batch with {len(answers)} states", flush=True)
-        return
-    key = new_key()
-    worker = public(key)
-    session = cfg["session"]
-    aead = cipher(key, cfg["controller"], session)
-    print(f"TCIN-ATTEST {session} {worker}", flush=True)
+def run(cfg, output=Path("/kaggle/working/remote-advisor.json")):
+    """Score two probe pairs, then the sealed natural batch. Only the final file leaves Kaggle."""
     start = time.monotonic()
-    last_contact = start
-    last_work = start
-    completed = 0
-    payload = {"op": "claim"}
-    seen_command = False
-    while time.monotonic() - start < cfg["max_seconds"] or payload["op"] == "finish":
-        if payload["op"] == "finish" and time.monotonic() - start >= cfg["max_seconds"]:
-            payload["close"] = True
-        try:
-            cmd = exchange(cfg["url"], aead, session, worker, payload)
-            last_contact = time.monotonic()
-            seen_command = True
-        except (OSError, URLError, ValueError, InvalidTag) as e:
-            # Logs contain exception types only; ciphertext, user text and URLs stay out.
-            if time.monotonic() - last_contact > (
-                cfg["outage_seconds"] if seen_command else cfg["attest_seconds"]
-            ):
-                raise RuntimeError(
-                    f"Unable to reach the authenticated broker: {type(e).__name__}"
-                ) from None
-            time.sleep(3)
-            continue
-        if payload["op"] == "finish":
-            completed += len(payload["outputs"])
-        if cmd["op"] == "stop":
-            break
-        if cmd["op"] == "work":
-            items = cmd["items"]
-            outputs = env.evaluate(items)
-            payload = {"op": "finish", "outputs": outputs}
-            identifiers = [r["id"] for r in items]
-            for index, group in enumerate(cfg.get("probe_ids", [])):
-                if set(identifiers) == set(group):
-                    if len(env.loaded) != 2:
-                        raise RuntimeError(
-                            "Both real trained predictors must finish each probe"
-                        )
-                    payload["probe"] = {
-                        "stage": index,
-                        "ids": identifiers,
-                        "session": session,
-                        "worker_public": worker,
-                        "predictor_source": cfg["predictor_source"],
-                        "sha256": meta["sha256"],
-                        "wall_seconds": time.monotonic() - start,
-                    }
-            last_work = last_contact = time.monotonic()
-            print(f"Scored {len(items)} private requests", flush=True)
-        else:
-            if time.monotonic() - last_work > cfg["idle_seconds"]:
-                break
-            payload = {"op": "claim"}
-            time.sleep(1)
-    results.write_text(
-        canonical(
-            {
-                **meta,
-                "completed": completed,
-                "worker_public": worker,
-                "wall_seconds": time.monotonic() - start,
-            }
+    if cfg["mode"] != "batch" or cfg["transport"] != FILE_TRANSPORT:
+        raise ValueError("Only immutable private file packets are supported")
+    weights = {tier: model["files"] for tier, model in cfg["models"].items()}
+    verify_weights(weights)
+    items = cfg["items"]
+    ids = [item["id"] for item in items]
+    if (
+        cfg["probe_ids"] != [ids[:2], ids[2:4]]
+        or len(set(ids)) != len(ids)
+        or len(ids) < 4
+    ):
+        raise ValueError(
+            "Expected two ordered distinct probe pairs before ordinary states"
         )
+    env = LoadedAdvisors(cfg["models"])
+    answers = []
+    for offset in (0, 2):
+        pair = items[offset : offset + 2]
+        if {item["tier"] for item in pair} != set(weights) or pair[0]["record"] != pair[
+            1
+        ]["record"]:
+            raise ValueError(
+                "A probe must exercise both registered checkpoints on the same state"
+            )
+        answers.extend(env.evaluate(pair))
+        print(f"Checked {len(answers)} private probe predictions", flush=True)
+    probe_wall = time.monotonic() - start
+    for offset in range(4, len(items), 16):
+        answers.extend(env.evaluate(items[offset : offset + 16]))
+        print(
+            f"Scored {len(answers) - 4} of {len(items) - 4} ordinary states", flush=True
+        )
+    packet = sign_packet(
+        {
+            "session": cfg["session"],
+            "protocol": cfg["protocol"],
+            "mode": "batch",
+            "transport": FILE_TRANSPORT,
+            "predictor_source": cfg["predictor_source"],
+            "sha256": weights,
+            "input_sha256": digest(items),
+            "probe_ids": cfg["probe_ids"],
+            "probe_wall_seconds": probe_wall,
+            "wall_seconds": time.monotonic() - start,
+            "completed": len(answers),
+            "outputs": answers,
+        }
     )
-    print(
-        f"Closed finite research worker after {completed} completed requests",
-        flush=True,
-    )
+    output.write_text(canonical(packet))
+    print(f"Saved {len(answers)} predictions in the private version output", flush=True)

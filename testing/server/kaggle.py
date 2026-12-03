@@ -106,7 +106,7 @@ def checkpoint_index(mounted, destination):
 
 
 class PilotSession:
-    """Own a loopback server, optional invited HTTPS endpoint and periodic snapshots."""
+    """Own a loopback server and periodic snapshots."""
 
     def __init__(self, *, project, temporary, output, mounted, port=8000):
         self.project = Path(project).resolve()
@@ -117,12 +117,9 @@ class PilotSession:
         self.mounted = Path(mounted)
         self.port = port
         self.local_url = f"http://127.0.0.1:{port}"
-        self.public_url = None
         self.process = None
         self._stopped = Event()
         self._thread = None
-        self._ngrok = None
-        self._tunnel = None
         self.last_backup_error = None
 
     def backup(self):
@@ -142,9 +139,7 @@ class PilotSession:
                     flush=True,
                 )
 
-    def start(
-        self, *, trained=False, live=False, tunnel=False, restore=None, secret=None
-    ):
+    def start(self, *, trained=False, live=False, restore=None, secret=None):
         """Launch the service. Retrieve credentials only for explicitly enabled modes."""
         if self.process is not None or self._stopped.is_set():
             raise RuntimeError("Create a fresh PilotSession to start the server again")
@@ -174,24 +169,12 @@ class PilotSession:
             HF_HUB_DISABLE_XET="1",
             TOKENIZERS_PARALLELISM="false",
         )
-        if (live or tunnel) and secret is None:
+        if live and secret is None:
             from kaggle_secrets import UserSecretsClient
 
             secret = UserSecretsClient().get_secret
         if live:
             env["OPENROUTER_API_KEY"] = secret("OPENROUTER_API_KEY")
-        if tunnel:
-            from pyngrok import conf, ngrok
-
-            invite = secrets.token_urlsafe(24)
-            env["TCIN_PILOT_INVITE"] = invite
-            token = secret("NGROK_AUTHTOKEN")
-            agent_dir = Path(tempfile.mkdtemp(prefix="ngrok-", dir=self.temporary))
-            self._ngrok = conf.PyngrokConfig(
-                auth_token=token,
-                ngrok_path=str(agent_dir / "ngrok"),
-                config_path=str(agent_dir / "ngrok.yml"),
-            )
         try:
             self.process = subprocess.Popen(
                 [
@@ -203,9 +186,7 @@ class PilotSession:
                     "127.0.0.1",
                     "--port",
                     str(self.port),
-                    "--proxy-headers",
-                    "--forwarded-allow-ips",
-                    "127.0.0.1",
+                    "--no-proxy-headers",
                     "--no-access-log",
                     "--timeout-graceful-shutdown",
                     "120",
@@ -231,33 +212,14 @@ class PilotSession:
             self.backup()
             self._thread = Thread(target=self._periodic_backup, daemon=True)
             self._thread.start()
-            if tunnel:
-                self._tunnel = ngrok.connect(
-                    self.port, "http", pyngrok_config=self._ngrok
-                )
-                if not self._tunnel.public_url.startswith("https://"):
-                    raise RuntimeError("The tunnel did not provide HTTPS")
-                self.public_url = self._tunnel.public_url + "/join/" + invite
         except BaseException:
             self.close()
             raise
-        return self.public_url or self.local_url
+        return self.local_url
 
     def close(self):
-        """Disconnect the public endpoint, drain the server and snapshot SQLite."""
+        """Drain the local server and snapshot SQLite."""
         self._stopped.set()
-        if self._ngrok is not None:
-            from pyngrok import ngrok
-
-            if self._tunnel is not None:
-                with contextlib.suppress(Exception):
-                    ngrok.disconnect(
-                        self._tunnel.public_url, pyngrok_config=self._ngrok
-                    )
-            with contextlib.suppress(Exception):
-                ngrok.kill(pyngrok_config=self._ngrok)
-            self._tunnel = None
-            self._ngrok = None
         if self.process is not None and self.process.poll() is None:
             self.process.terminate()
             try:

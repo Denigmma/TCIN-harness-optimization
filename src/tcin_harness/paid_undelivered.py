@@ -1,4 +1,4 @@
-"""Financial isolation of a witnessed, undelivered non-streaming Workbench timeout."""
+"""Shared financial isolation for witnessed Workbench failures and price refusals."""
 
 import hashlib
 import json
@@ -202,18 +202,22 @@ def _exact_pair(key, generation_id):
                                 )
                     elif status != 404:
                         break
-    except (httpx.HTTPError, TypeError, KeyError, ValueError):
-        raise pt.PaidError("Timeout generation lookup unavailable") from None
+    except (httpx.HTTPError, TypeError, KeyError, ValueError, pt.PaidError):
+        # A positive response survives a malformed body or failed second GET.
+        if proof.get("generation_http") == 200 or proof.get("content_http") == 200:
+            proof["incomplete_exact_evidence"] = True
+            return proof
+        raise pt.PaidError("Exact generation lookup unavailable") from None
     return proof
 
 
-def isolated(con, row, *, price_policy=None):
+def isolated(con, row, *, policy=None):
     """Verify durable non-delivery evidence independently of subsequent physical replacements."""
     from . import paid_transport as pt
 
-    kind = price_policy.STATUS if price_policy else STATUS
-    snapshot_event = price_policy.SNAPSHOT if price_policy else SNAPSHOT
-    info = price_policy.incident(con, row) if price_policy else incident(con, row)
+    kind = policy.STATUS if policy else STATUS
+    snapshot_event = policy.SNAPSHOT if policy else SNAPSHOT
+    info = policy.incident(con, row) if policy else incident(con, row)
     if not info or row["status"] != kind:
         return False
     latest = con.execute(
@@ -228,8 +232,9 @@ def isolated(con, row, *, price_policy=None):
         return False
     seal = json.loads(latest[0][0])
     checks = [json.loads(r[0]) for r in probes]
-    if price_policy and not all(
-        price_policy.valid_proof(c.get("route_price")) for c in checks
+    if kind == "quarantined_price_refusal" and not all(
+        policy.valid_proof(c.get("route_price"), pt.tariff.historical(con, row)[0])
+        for c in checks
     ):
         return False
     return (
@@ -240,8 +245,7 @@ def isolated(con, row, *, price_policy=None):
             for c in checks
         )
         and all(seal.get(k) == v for k, v in info.items())
-        and row["reserved_pico"]
-        >= pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"])
+        and row["reserved_pico"] >= pt._record_ceiling(con, row)
         and seal.get("full_context_reserve_pico") == row["reserved_pico"]
         and seal.get("receipted_cost_pico") is None
     )
@@ -260,12 +264,12 @@ def can_retry(con, row, chain=None):
     return len(chain) == 1 and chain[0]["id"] == row["id"]
 
 
-def deadline(con, row):
+def deadline(con, row, *, policy=None):
     from . import paid_transport as pt
 
-    source = incident(con, row)
+    source = policy.incident(con, row) if policy else incident(con, row)
     if not source:
-        raise pt.PaidError("Unregistered undelivered timeout")
+        raise pt.PaidError("Unregistered undelivered response")
     return max(
         pt._deadline(con), source["error_utc"] + 900, source["provider_deadline"]
     )
@@ -283,43 +287,42 @@ def _existing_record(con, row, info, exact, event="undelivered_504_exact_record"
         and meta.get("model") in {row["actor_id"], route.canonical}
         and meta.get("total_cost") is not None
     ):
-        charge = pt._money(meta["total_cost"])
+        try:
+            charge = pt._money(meta["total_cost"])
+        except pt.PaidError:
+            charge = None
     con.execute(
         "UPDATE paid_requests SET status='audit_hold',cost_pico=? WHERE id=?",
         (charge, row["id"]),
     )
 
 
-def revalidate_before_send(con, key, row):
+def revalidate_before_send(con, key, row, *, policy=None, event=None):
     """Late publication supersedes provisional 404s; never resend an available generation."""
     from . import paid_transport as pt
 
-    info = incident(con, row)
+    info = policy.incident(con, row) if policy else incident(con, row)
+    prefix = (policy.STATUS if policy else STATUS).removeprefix("quarantined_")
     exact = _exact_pair(key, row["generation_id"])
     if exact.get("generation_http") == 200 or exact.get("content_http") == 200:
-        _existing_record(con, row, info, exact)
+        _existing_record(con, row, info, exact, prefix + "_exact_record")
         con.commit()
-        raise pt.PaidError(
-            "Original timeout generation became available; replacement held"
-        )
+        raise pt.PaidError("Original generation became available; replacement held")
     if (exact.get("generation_http"), exact.get("content_http")) != (404, 404):
-        pt._audit(con, row["id"], "undelivered_504_unavailable", exact)
+        pt._audit(con, row["id"], prefix + "_unavailable", exact)
         con.commit()
-        raise pt.PaidError("Cannot verify absence of the original timeout result")
-    pt._audit(con, row["id"], "undelivered_504_pre_dispatch", {**info, **exact})
+        raise pt.PaidError("Cannot verify absence of the original result")
+    pt._audit(con, row["id"], event or prefix + "_pre_dispatch", {**info, **exact})
 
 
-def _observe(db_path, key, *, price_policy=None):
+def _observe(db_path, key, *, policy=None):
     from . import paid_transport as pt
 
-    kind = price_policy.STATUS if price_policy else STATUS
-    snapshot_event = price_policy.SNAPSHOT if price_policy else SNAPSHOT
-    record_event = (
-        "price_refusal_exact_record" if price_policy else "undelivered_504_exact_record"
-    )
-    unavailable = (
-        "price_refusal_unavailable" if price_policy else "undelivered_504_unavailable"
-    )
+    kind = policy.STATUS if policy else STATUS
+    snapshot_event = policy.SNAPSHOT if policy else SNAPSHOT
+    prefix = kind.removeprefix("quarantined_")
+    record_event = prefix + "_exact_record"
+    unavailable = prefix + "_unavailable"
     with pt._exclusive(db_path), pt._conn(db_path) as con:
         con.execute("BEGIN IMMEDIATE")
         baseline = json.loads(
@@ -330,10 +333,10 @@ def _observe(db_path, key, *, price_policy=None):
         if baseline["binding"] != pt._binding(key):
             raise pt.PaidError("Wrong bound study key")
         rows = con.execute("""SELECT * FROM paid_requests WHERE status NOT IN
-            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
+            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
         if not rows:
             return {"status": "no_blocking_request"}
-        classify = price_policy.incident if price_policy else incident
+        classify = policy.incident if policy else incident
         info = classify(con, rows[0]) if len(rows) == 1 else None
         if not info:
             return {"status": "ineligible_blocking_request"}
@@ -341,7 +344,7 @@ def _observe(db_path, key, *, price_policy=None):
         rid = row["id"]
         full = max(
             row["reserved_pico"],
-            pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"]),
+            pt._record_ceiling(con, row),
         )
         con.execute(
             "UPDATE paid_requests SET reserved_pico=? WHERE id=? AND reserved_pico<?",
@@ -377,8 +380,8 @@ def _observe(db_path, key, *, price_policy=None):
         if (exact.get("generation_http"), exact.get("content_http")) != (404, 404):
             pt._audit(con, rid, unavailable, exact)
             return {"status": "generation_unavailable", "request_id": rid}
-        if price_policy:
-            proof = price_policy.register_observed_route(con, row)
+        if kind == "quarantined_price_refusal":
+            proof = policy.register_observed_route(con, row)
             if not proof:
                 return {"status": "route_price_unverified", "request_id": rid}
             exact["route_price"] = proof
@@ -419,12 +422,12 @@ def _observe(db_path, key, *, price_policy=None):
             funds.append(pt._money(max(0, key_status["limit_remaining"])))
         full = max(
             row["reserved_pico"],
-            pt._route_ceiling(pt.ROUTES[row["actor_id"]], row["output_bound"]),
+            pt._record_ceiling(con, row),
         )
         con.execute("UPDATE paid_requests SET reserved_pico=? WHERE id=?", (full, rid))
         known, held = con.execute(
             """SELECT coalesce(sum(cost_pico),0),coalesce(sum(CASE WHEN status IN
-            ('quarantined_429','quarantined_undelivered_504','quarantined_price_refusal') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
+            ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
             (rid,),
         ).fetchone()
         limit = known + min(funds)
@@ -451,7 +454,23 @@ def _observe(db_path, key, *, price_policy=None):
                 "usable_delivery": False,
             },
         )
-        if not price_policy and row["ordinal"] < 0:
+        if kind == "quarantined_undelivered_responses":
+            chain = pt._decision_rows(
+                con,
+                tuple(row[k] for k in pt.SCOPE_FIELDS),
+                pt.logical_ordinal(row["ordinal"]),
+            )
+            if chain[-1]["id"] != rid or not policy.valid_prefix(con, chain):
+                pt._audit(
+                    con,
+                    rid,
+                    policy.HOLD,
+                    {
+                        "reason": "No further replacement permitted for this Responses decision",
+                        "logical_ordinal": pt.logical_ordinal(row["ordinal"]),
+                    },
+                )
+        elif not policy and row["ordinal"] < 0:
             pt._audit(
                 con,
                 rid,
@@ -464,17 +483,17 @@ def _observe(db_path, key, *, price_policy=None):
         return {"status": kind, "request_id": rid, "reserve_usd": full / pt.SCALE}
 
 
-def reconcile_pending(db_path, *, api_key=None, wait=True, price_policy=None):
+def reconcile_pending(db_path, *, api_key=None, wait=True, policy=None):
     """An authenticated observation-only operation. No inference and no automatic send."""
     from . import paid_transport as pt
 
     key = pt._key(api_key)
-    result = _observe(db_path, key, price_policy=price_policy)
+    result = _observe(db_path, key, policy=policy)
     while wait and result["status"] == "awaiting_provider_deadline":
         while time.time() < result["not_before_utc"]:
             time.sleep(min(30, max(0, result["not_before_utc"] - time.time())))
-        result = _observe(db_path, key, price_policy=price_policy)
+        result = _observe(db_path, key, policy=policy)
     if wait and result["status"] == "awaiting_second_snapshot":
         time.sleep(max(0, min(60, result["after_seconds"])) + 0.05)
-        result = _observe(db_path, key, price_policy=price_policy)
+        result = _observe(db_path, key, policy=policy)
     return result

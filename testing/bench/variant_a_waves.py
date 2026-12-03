@@ -15,6 +15,7 @@ from tcin_harness.remote_advisor import AdvisorQueue, RemoteAdvisor, request
 from testing.bench import journal
 
 PROTOCOL = "variant-a-gpu-waves-v1"
+FILE_TRANSPORT = "kaggle-private-files-v1"
 DATE = re.compile(r"(<current_date>)(\d{4}-\d{2}-\d{2})(</current_date>)")
 
 
@@ -26,7 +27,12 @@ def check_supervisor(queue_dir, design, wait=False, *, poll=10.0, stopping=None)
         if stopping and stopping():
             return None
         try:
-            return verify_supervisor(queue_dir, design)
+            active = verify_supervisor(queue_dir, design)
+            # The most recent completed result may predate migration. Only
+            # the current signed supervisor must use the registered file path.
+            if active.get("transport") != FILE_TRANSPORT:
+                raise ValueError("Expected the private Kaggle file supervisor")
+            return active
         except WaveWaiting:
             if not wait:
                 raise
@@ -474,6 +480,40 @@ class PriceParking:
         self.gpu = set()
         self.next_heartbeat = 0.0
         self.last_phase = None
+        if inspect and self.path.is_file():
+            self._release_prior_hold()
+
+    def _release_prior_hold(self):
+        """Retain the previous waiting list when the billing authority reopens its route."""
+        previous = journal.read_json(self.path)
+        held = previous.get("held", [])
+        if not held or previous.get("block") != self.block:
+            return
+        # Query only the route guard, independently of a prior case's success or state.
+        by_actor = {item["job"][0]: tuple(item["job"]) for item in held}
+        if any(self.inspect(job, {}) for job in by_actor.values()):
+            return
+        digest = journal.digest(previous)
+        journal.save(self.study / f"price-parking-before-{digest}.json", previous)
+        journal.save(
+            self.path,
+            {
+                "protocol": previous["protocol"],
+                "block": self.block,
+                "phase": "released",
+                "utc": time.time(),
+                "previous_sha256": digest,
+                "held": [],
+                "pending_gpu_states": [],
+            },
+        )
+        self.announce(
+            self.study,
+            "route_price_released",
+            block=self.block,
+            previous_sha256=digest,
+            released=len(held),
+        )
 
     def defer(self, job, receipt=None):
         info = self.inspect(job, receipt) if self.inspect else None
@@ -537,7 +577,7 @@ def _restore_retry_queue(study, jobs, billing_delay, prices):
             r[0]
             for r in db.execute(
                 """SELECT DISTINCT episode_id FROM paid_requests WHERE phase='ordinary'
-                   AND status IN ('rejected','quarantined_429','quarantined_undelivered_504')"""
+                   AND status IN ('rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal')"""
             )
         }
     restored = {}

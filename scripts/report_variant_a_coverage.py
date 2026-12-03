@@ -202,6 +202,10 @@ def build(study):
         return result
     verdicts, turns = _checked_scores(study, design, known)
     affected = timeouts.affected_turns(grouped["supplementary"])
+    undelivered = timeouts.affected_turns(
+        grouped["supplementary"], include_responses=True
+    )
+    result["undelivered_episodes"] = len(undelivered)
     for cell in cells:
         actor, harness, condition = cell
         identity = {"actor": actor, "harness": harness, "condition": condition}
@@ -227,6 +231,14 @@ def build(study):
                     [(c, verdicts[*control, c], verdicts[*cell, c]) for c in cases]
                 ),
                 "actor_cost": bounds,
+                "delivery_sensitivity": timeouts.sensitivity(
+                    cases,
+                    (control, cell),
+                    verdicts,
+                    turns,
+                    undelivered,
+                    ledger_present=True,
+                ),
                 "timeout_sensitivity": timeouts.sensitivity(
                     cases,
                     (control, cell),
@@ -353,38 +365,8 @@ def render(data):
             f"{100 * r['delta']:+.1f} | {_bounds(r['family_ci95'], 100)} | {_bounds(r['actor_cost']['incremental_usd_per_case_bounds'])} |"
         )
     lines.extend(
-        [
-            "",
-            "## Sensitivity to undelivered 504 responses",
-            "",
-            (
-                "The main paired rows score delivered answers. The service estimate counts an affected episode as failed. "
-                "First-answer bounds vary unavailable original grades where earlier turns still allowed success. "
-                "These bounds describe missing outcomes. The table lists affected comparisons only."
-            ),
-        ]
+        timeouts.markdown(data["contrasts"], data["undelivered_episodes"], True)
     )
-    affected = [
-        r
-        for r in data["contrasts"]
-        if r["timeout_sensitivity"]["affected_unique_cases"]
-    ]
-    if affected:
-        lines.extend(
-            [
-                "",
-                "| Actor | Harness | Advisor | Affected cases | Service change, pp | First-answer bounds, pp |",
-                "| --- | --- | --- | ---: | ---: | ---: |",
-            ]
-        )
-    else:
-        lines.extend(["", "The billing records contain zero affected comparisons."])
-    for r in affected:
-        s = r["timeout_sensitivity"]
-        lines.append(
-            f"| {r['actor']} | {r['harness']} | {r['condition']} | {s['affected_unique_cases']} | "
-            f"{100 * s['delta_counting_undelivered_as_failed']:+.1f} | {_bounds(s['unknown_first_answer_delta_bounds'], 100)} |"
-        )
     return "\n".join(lines) + "\n"
 
 

@@ -17,8 +17,10 @@ from tcin_harness.remote_advisor import (
     TIERS,
     canonical,
     registered_goals,
+    request,
     verify_weights,
 )
+from tcin_harness.remote_advisor_crypto import FILE_TRANSPORT
 
 SLUG = "tcin-variant-a-remote-advisor"
 PREDICTION_SOURCES = (
@@ -36,7 +38,7 @@ class SubmissionRefused(RuntimeError):
 
 
 def create_stage(config, path):
-    """Embed inference code and public handshake values, never process environments or key files."""
+    """Embed only the registered inference code, schemas and immutable synthetic batch."""
     rows = json.loads(
         (ROOT / "testing/bench/results/trained-summary.json").read_bytes()
     )
@@ -68,10 +70,18 @@ def create_stage(config, path):
         "protocol": PROTOCOL,
         "predictor_source": PREDICTION_HASH,
     }
-    if cfg["mode"] == "warm" and not re.fullmatch(
-        r"https://[a-z0-9-]+\.trycloudflare\.com", cfg["url"]
+    if (
+        set(config) != {"mode", "transport", "session", "items", "probe_ids"}
+        or cfg["mode"] != "batch"
+        or cfg["transport"] != FILE_TRANSPORT
+        or not re.fullmatch(r"[a-f0-9]{32}", cfg["session"])
+        or not 4 <= len(cfg["items"]) <= 304
+        or any(request(item["tier"], item["record"]) != item for item in cfg["items"])
     ):
-        raise ValueError("The warm worker requires the designated HTTPS relay")
+        raise ValueError("Expected one registered private file batch")
+    ids = [item["id"] for item in cfg["items"]]
+    if cfg["probe_ids"] != [ids[:2], ids[2:4]] or len(set(ids)) != len(ids):
+        raise ValueError("Missing or duplicated private probe registrations")
     blob = io.BytesIO()
     with zipfile.ZipFile(blob, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("tcin_harness/__init__.py", "")

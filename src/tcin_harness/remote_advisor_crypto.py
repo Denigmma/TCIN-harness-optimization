@@ -1,50 +1,45 @@
-"""Authenticated encryption for a single finite research worker; private keys stay on their hosts."""
+"""Sign one immutable artifact per private Kaggle version."""
 
 import base64
-import os
+import hashlib
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric.x25519 import (
-    X25519PrivateKey,
-    X25519PublicKey,
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
 )
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+from .remote_advisor import canonical
+
+FILE_TRANSPORT = "kaggle-private-files-v1"
 
 
-def b64(data):
-    return base64.urlsafe_b64encode(data).decode()
+def digest(value):
+    """Hash the stable JSON wire format."""
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
-def unb64(value):
-    return base64.b64decode(value, altchars=b"-_", validate=True)
+def sign_packet(payload):
+    """Bind every output and the input manifest to an ephemeral public verification key."""
+    key = Ed25519PrivateKey.generate()
+    data = {
+        **payload,
+        "worker_public": base64.b64encode(key.public_key().public_bytes_raw()).decode(),
+    }
+    return {
+        **data,
+        "signature": base64.b64encode(key.sign(canonical(data).encode())).decode(),
+    }
 
 
-def public(key):
-    return b64(key.public_key().public_bytes_raw())
-
-
-def cipher(key, peer, session):
-    """Derive a per-session AEAD key from the two pinned ephemeral identities."""
-    shared = key.exchange(X25519PublicKey.from_public_bytes(unb64(peer)))
-    secret = HKDF(
-        algorithm=hashes.SHA256(),
-        length=32,
-        salt=session.encode(),
-        info=b"TCIN finite inference relay v1",
-    ).derive(shared)
-    return AESGCM(secret)
-
-
-def seal(aead, data, aad):
-    nonce = os.urandom(12)
-    return b64(nonce + aead.encrypt(nonce, data, aad))
-
-
-def open_packet(aead, packet, aad):
-    blob = unb64(packet)
-    return aead.decrypt(blob[:12], blob[12:], aad)
-
-
-def new_key():
-    return X25519PrivateKey.generate()
+def verify_packet(packet):
+    """Check integrity after retrieval over Kaggle's authenticated, version-pinned API."""
+    data = dict(packet)
+    signature = base64.b64decode(data.pop("signature"), validate=True)
+    key = Ed25519PublicKey.from_public_bytes(
+        base64.b64decode(data["worker_public"], validate=True)
+    )
+    try:
+        key.verify(signature, canonical(data).encode())
+    except InvalidSignature as error:
+        raise ValueError("Invalid signed private Kaggle output") from error

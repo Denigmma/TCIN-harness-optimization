@@ -73,6 +73,19 @@ def test_failed_prior_grade_identifies_both_turn_failure():
     assert s["unknown_first_answer_delta_bounds"] == [0, 0]
 
 
+def test_unknown_responses_error_after_rate_limit_stays_distinct_from_504():
+    rows = [
+        row(SMALL, CASES[0], 2, status="quarantined_429"),
+        row(SMALL, CASES[0], 2, status="quarantined_undelivered_responses", ordinal=-2),
+        row(BASE, CASES[1], 1),
+    ]
+    assert report.affected_turns(rows) == {(*BASE, CASES[1]): 1}
+    assert report.affected_turns(rows, include_responses=True) == {
+        (*BASE, CASES[1]): 1,
+        (*SMALL, CASES[0]): 2,
+    }
+
+
 def test_missing_panels_ledger_and_irrelevant_attempts():
     rows = [
         row(BASE, CASES[0], 1, phase="qualification"),

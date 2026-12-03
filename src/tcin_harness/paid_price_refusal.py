@@ -1,4 +1,4 @@
-"""Hold the registered Baidu route on a verified price mismatch. No replacement is permitted."""
+"""Hold the pinned Baidu route until its separate tariff authorization is verified."""
 
 import json
 import re
@@ -132,14 +132,17 @@ def public_endpoint():
             "input_cap_usd_per_million": pt.ROUTES[ACTOR].input_rate,
             "output_cap_usd_per_million": pt.ROUTES[ACTOR].output_rate,
             "checked_at": time.time(),
+            "endpoint_status": items[0].get("status"),
+            "pricing_per_token": pricing,
         }
     except (httpx.HTTPError, ValueError, TypeError, KeyError, InvalidOperation):
         return None
 
 
-def valid_proof(p):
+def valid_proof(p, route=None):
     from . import paid_transport as pt
 
+    route = route or pt.ROUTES[ACTOR]
     if (
         not p
         or p.get("actor_id") != ACTOR
@@ -153,8 +156,8 @@ def valid_proof(p):
             Decimal, (p["input_cap_usd_per_million"], p["output_cap_usd_per_million"])
         )
         return (
-            a == Decimal(pt.ROUTES[ACTOR].input_rate)
-            and b == Decimal(pt.ROUTES[ACTOR].output_rate)
+            a == Decimal(route.input_rate)
+            and b == Decimal(route.output_rate)
             and p.get("source_url") == pt.BASE + "/models/" + ACTOR + "/endpoints"
             and ip.is_finite()
             and op.is_finite()
@@ -167,14 +170,22 @@ def valid_proof(p):
 
 
 def register_observed_route(con, row):
+    from . import paid_tariff
     from . import paid_transport as pt
 
     proof = public_endpoint()
-    if not valid_proof(proof):
+    route, _ = paid_tariff.historical(con, row)
+    if proof:
+        proof = {
+            **proof,
+            "input_cap_usd_per_million": route.input_rate,
+            "output_cap_usd_per_million": route.output_rate,
+        }
+    if not valid_proof(proof, route):
         return None
     blocked = {**proof, "source_request_id": row["id"]}
     con.execute(
-        "INSERT OR IGNORE INTO paid_metadata(key,value) VALUES (?,?)",
+        "INSERT INTO paid_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (METADATA_KEY, pt._json(blocked)),
     )
     return proof
@@ -196,17 +207,29 @@ def hold(con, actor_id):
         ).fetchone():
             raise pt.PaidError("Isolated price refusal is missing its route hold")
         return None
+    from . import paid_tariff
+
     proof = json.loads(prior[0])
-    if not valid_proof(proof) or type(proof.get("source_request_id")) is not int:
+    source = con.execute(
+        "SELECT * FROM paid_requests WHERE id=?", (proof.get("source_request_id"),)
+    ).fetchone()
+    if (
+        not source
+        or type(proof.get("source_request_id")) is not int
+        or not valid_proof(proof, paid_tariff.historical(con, source)[0])
+    ):
         raise pt.PaidError("Invalid recorded route price hold")
+
+    if paid_tariff.opened(con, proof["source_request_id"]):
+        return None
     return proof
 
 
 def isolated(con, row):
-    return finance.isolated(con, row, price_policy=sys.modules[__name__])
+    return finance.isolated(con, row, policy=sys.modules[__name__])
 
 
 def reconcile_pending(db_path, *, api_key=None, wait=True):
     return finance.reconcile_pending(
-        db_path, api_key=api_key, wait=wait, price_policy=sys.modules[__name__]
+        db_path, api_key=api_key, wait=wait, policy=sys.modules[__name__]
     )

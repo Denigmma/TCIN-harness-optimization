@@ -100,6 +100,8 @@ python scripts/fetch_backbones.py
 
 The paired field experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
 
+The controller exchanges private versioned files with Kaggle for TCIN inference. A first-block amendment records the end of the Baidu promotion, the approved replacement ceilings and the transition between GPU delivery methods. [GPU execution and recovery](docs/variant-a-gpu-waves.md)
+
 All fifteen actor and harness combinations completed the two-turn qualification through their registered OpenRouter routes. The two trained advisors completed independent checks on a private Kaggle T4. The paired evaluation uses separate tasks and records both user turns, tool use, delivered feedback, billing and timing. [Compatibility results](testing/bench/results/variant-a-v1/qualification.json) · [GPU results](testing/bench/results/variant-a-v1/cuda.json) · [Outcome and cost definitions](docs/variant-a-report-measures.md)
 
 ## License

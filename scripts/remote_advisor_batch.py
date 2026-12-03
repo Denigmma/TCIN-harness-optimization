@@ -1,159 +1,278 @@
-"""One private offline batch version per wave, with durable collection after interruption."""
+"""Recover exactly one authenticated private Kaggle file packet at a time."""
 
 import hashlib
 import json
+import os
 import re
+import secrets
+import subprocess
 import time
-from copy import copy
 
-from scripts.remote_advisor_kaggle import SubmissionRefused, create_stage
-from tcin_harness.remote_advisor import canonical
+from scripts.remote_advisor_kaggle import (
+    PREDICTION_HASH,
+    SubmissionRefused,
+    create_stage,
+)
+from scripts.remote_advisor_verify import verify_states
+from tcin_harness.remote_advisor import MODEL_FILES_HASH, PROTOCOL
+from tcin_harness.remote_advisor_crypto import FILE_TRANSPORT, digest
+
+TERMINAL = {"complete", "failed"}
+
+
+def load_items(queue, manifest):
+    """Resolve immutable submitted order from the retained local queue."""
+    keys = manifest["ids"]
+    marks = ",".join("?" for _ in keys)
+    with queue.connect() as db:
+        rows = dict(
+            db.execute(f"SELECT id,payload FROM jobs WHERE id IN ({marks})", keys)
+        )
+    items = [json.loads(rows[k]) for k in keys]
+    if digest(items) != manifest["input_sha256"]:
+        raise ValueError("Local packet content changed after registration")
+    return items
+
+
+def pinned_status(cli, pin):
+    """A temporary status failure leaves the same confirmed version pinned."""
+    try:
+        reply = cli("kernels", "status", pin)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if reply.returncode:
+        return None
+    match = re.search(
+        r"\b(complete|running|queued|error|cancelled|canceled|failed)\b",
+        reply.stdout.lower(),
+    )
+    return match.group(1) if match else None
+
+
+def confirm_source(cli, handle, version, folder):
+    """Resolve ambiguous acknowledgements only against the exact private code cells."""
+    archive = folder / f"pinned-source-{version}"
+    archive.mkdir(exist_ok=True)
+    result = cli("kernels", "pull", f"{handle}/{version}", "-p", str(archive), "-m")
+    if result.returncode:
+        raise RuntimeError(
+            "Could not confirm the private source of this Kaggle version"
+        )
+    metadata = json.loads((archive / "kernel-metadata.json").read_bytes())
+    if metadata.get("is_private") is not True or metadata.get("id") != handle:
+        raise ValueError("Expected a private version of the registered study notebook")
+
+    def code(path):
+        return [
+            "".join(cell["source"]).strip()
+            for cell in json.loads(path.read_bytes())["cells"]
+            if cell["cell_type"] == "code"
+        ]
+
+    remote = code(archive / metadata["code_file"])
+    if not remote or remote != code(folder / "stage/remote-advisor.ipynb"):
+        raise ValueError(
+            "Pinned notebook does not match the submitted private file packet"
+        )
+
+
+def download(cli, pin, folder):
+    """Use the official version-pinned output endpoint and an atomic local move."""
+    destination = folder / "remote-advisor.json"
+    if not destination.is_file():
+        tmp = folder / "download"
+        tmp.mkdir(exist_ok=True)
+        result = cli(
+            "kernels",
+            "output",
+            pin,
+            "-p",
+            str(tmp),
+            "--file-pattern",
+            r"(^|/)remote-advisor\.json$",
+            "-o",
+            "-q",
+        )
+        if result.returncode:
+            raise RuntimeError(
+                "Pinned output not yet available; resume the same file packet"
+            )
+        os.replace(tmp / "remote-advisor.json", destination)
+    return destination.read_bytes()
 
 
 def reconcile_batch(
-    args, queue, *, launch, collect_receipt, kaggle_call, handle, persist
+    args, queue, *, launch, kaggle_call, handle, persist, probes, pending, retire
 ):
-    """Resume the pinned batch first; submit only genuinely new groups of records."""
-    journal = queue.home / "batch.json"
-
-    def save(state):
-        destination = queue.home / "batches" / state["session"]
-        destination.mkdir(parents=True, exist_ok=True)
-        persist(destination / "controller.json", state)
-        persist(journal, state)
-
+    """Commit exactly the verified packet, including after interruption at each durable phase."""
+    journal = queue.home / "current.json"
     old = json.loads(journal.read_bytes()) if journal.exists() else {}
-    if old.get("phase") in {"submitting", "submitted"}:
-        batch = old
-        if not batch.get("version"):
-            if not args.recover_version:
-                raise RuntimeError(
-                    "An interrupted submission requires its Kaggle version via --recover-version"
-                )
-            batch["version"] = args.recover_version
-            batch["phase"] = "submitted"
-            save(batch)
+    recovering = old.get("phase") not in TERMINAL | {None}
+    if recovering and old.get("transport") != FILE_TRANSPORT:
+        raise RuntimeError(
+            "An unfinished historical controller requires separate reconciliation"
+        )
+    owner = old["session"] if recovering else secrets.token_hex(16)
+    folder = queue.home / "sessions" / owner
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def save(**changes):
+        state.update(changes)
+        persist(journal, state)
+        persist(folder / "controller.json", state)
+
+    def fail(**changes):
+        retire(queue, folder)
+        queue.release(owner)
+        save(phase="failed", completed_at=time.time(), **changes)
+
+    if recovering:
+        state = old
+        manifest = json.loads((folder / "packet-manifest.json").read_bytes())
+        items = load_items(queue, manifest)
     else:
-        ready = queue.status().get("pending", 0)
-        if ready == 0 or ready < args.min_batch and not args.flush:
-            print("Waiting for a full batch; pending =", ready, flush=True)
+        if args.recover_version is not None:
+            raise RuntimeError("No interrupted file submission to recover")
+        keys = pending(queue.home)
+        if not keys:
             return
-        batch_id = str(time.time_ns())
-        tier_owner = "batch-" + batch_id
-        jobs = queue.claim(
-            tier_owner,
-            args.batch_size,
-            lease=args.queue_seconds + args.max_seconds + 900,
-        )
-        digest = hashlib.sha256(canonical(jobs).encode()).hexdigest()
-        home = queue.home / "batches" / batch_id
-        stage = home / "stage"
-        create_stage({"mode": "batch", "session": batch_id, "items": jobs}, stage)
-        batch = {
-            "phase": "submitting",
-            "session": batch_id,
-            "owner": tier_owner,
-            "ids": [r["id"] for r in jobs],
-            "sha256": digest,
-            "mode": "batch",
+        with queue.connect() as db:
+            selected = [
+                json.loads(raw)
+                for key, raw in db.execute(
+                    "SELECT id,payload FROM jobs WHERE result IS NULL AND error IS NULL ORDER BY created,id"
+                )
+                if key in keys
+            ][: args.batch_size]
+        if not selected:
+            return
+        checks = probes(owner)
+        items = checks + selected
+        ids = [r["id"] for r in items]
+        groups = [ids[:2], ids[2:4]]
+        manifest = {
+            "session": owner,
+            "ids": ids,
+            "probe_ids": groups,
+            "input_sha256": digest(items),
         }
-        save(batch)
+        registration = {"session": owner, "protocol": PROTOCOL, "probe_ids": groups}
+        persist(
+            folder / "probe-registration.json",
+            {**registration, "sha256": digest(registration)},
+        )
+        persist(folder / "packet-manifest.json", manifest)
+        queue.submit(checks)
+        state = {
+            "mode": "batch",
+            "transport": FILE_TRANSPORT,
+            "session": owner,
+            "kernel": handle,
+            "ordinary_states": len(selected),
+            "max_seconds": args.max_seconds,
+        }
+        save(phase="prepared")
+    if state["phase"] == "prepared":
+        claimed = queue.claim(
+            owner,
+            len(items),
+            lease=args.queue_seconds + args.max_seconds + 1800,
+            only_ids=manifest["ids"],
+        )
+        if {r["id"] for r in claimed} != set(manifest["ids"]):
+            fail()
+            raise RuntimeError("Could not exclusively lease the whole packet")
+        stage = folder / "stage"
+        create_stage(
+            {
+                "mode": "batch",
+                "transport": FILE_TRANSPORT,
+                "session": owner,
+                "items": items,
+                "probe_ids": manifest["probe_ids"],
+            },
+            stage,
+        )
+        save(phase="submitting", submission_started_at=time.time())
         try:
-            batch["version"] = launch(stage, args.max_seconds + 900)
-        except SubmissionRefused:
-            queue.release(batch["owner"])
-            batch["phase"] = "failed"
-            save(batch)
+            version = launch(
+                stage, args.max_seconds + 900, free_reserve=args.free_reserve_seconds
+            )
+        except SubmissionRefused as error:
+            fail(submission_refusal=str(error))
             raise
-        batch["phase"] = "submitted"
-        save(batch)
-    pin = f"{handle}/{batch['version']}"
-    deadline = time.monotonic() + args.max_seconds + args.queue_seconds + 900
-    while time.monotonic() < deadline:
-        p = kaggle_call("kernels", "status", pin)
-        state = (p.stdout + p.stderr).lower()
-        if p.returncode == 0 and re.search(r"\bcomplete\b", state):
-            break
-        if p.returncode == 0 and any(
-            v in state for v in ("error", "cancelled", "canceled", "failed")
-        ):
-            batch["phase"] = "failed"
-            save(batch)
-            queue.release(batch["owner"])
-            raise RuntimeError("Private batch failed; the same inputs remain pending")
-        time.sleep(20)
-    else:
-        raise RuntimeError(
-            "GPU version still unresolved; resume this batch before submitting another"
+        save(phase="submitted", version=version, submitted_at=time.time())
+    if state["phase"] == "submitting":
+        if not args.recover_version:
+            raise RuntimeError(
+                "Ambiguous upload: identify the matching private version before using --recover-version"
+            )
+        confirm_source(kaggle_call, handle, args.recover_version, folder)
+        save(
+            phase="submitted",
+            version=args.recover_version,
+            submitted_at=state["submission_started_at"],
         )
-    home = queue.home / "batches" / batch["session"]
-    output = kaggle_call(
-        "kernels",
-        "output",
-        pin,
-        "-p",
-        str(home),
-        "--file-pattern",
-        r"(^|/)remote-advisor\.json$",
-        "-o",
-        "-q",
+    if args.recover_version and args.recover_version != state["version"]:
+        raise ValueError("Recovery cannot replace a confirmed private version")
+    pin = f"{handle}/{state['version']}"
+    if state["phase"] == "submitted":
+        deadline = time.monotonic() + args.queue_seconds + args.max_seconds + 900
+        while time.monotonic() < deadline:
+            status = pinned_status(kaggle_call, pin)
+            if status and status != state.get("kaggle_status"):
+                if status == "running":
+                    state.setdefault("first_running_at", time.time())
+                save(kaggle_status=status, status_changed_at=time.time())
+            if status == "complete":
+                save(phase="collecting")
+                break
+            if status in {"error", "failed", "cancelled", "canceled"}:
+                fail()
+                raise RuntimeError("Private version terminated without results")
+            time.sleep(15)
+        else:
+            raise RuntimeError("Version unresolved; resume the same packet")
+    raw = download(kaggle_call, pin, folder)
+    packet = json.loads(raw)
+    predictions = verify_states(items, packet, manifest)
+    terminal_sha = hashlib.sha256(raw).hexdigest()
+    verified_at = state.get("verified_at", time.time())
+    proof = {
+        "version": state["version"],
+        "session": owner,
+        "transport": FILE_TRANSPORT,
+        "mode": "batch",
+        "worker_public": packet["worker_public"],
+        "predictor_source": PREDICTION_HASH,
+        "checkpoint_files_sha256": MODEL_FILES_HASH,
+        "wave_sizes": [2, 2],
+        "distinct_states": 2,
+        "predictions": predictions,
+        "verified_at": verified_at,
+        "terminal_receipt_sha256": terminal_sha,
+        "worker_wall_seconds": packet["probe_wall_seconds"],
+    }
+    summary = {
+        k: v
+        for k, v in packet.items()
+        if k not in {"outputs", "signature", "probe_ids"}
+    }
+    save(
+        phase="verified",
+        verified_at=verified_at,
+        worker_public=packet["worker_public"],
+        receipt=summary,
+        terminal_receipt_sha256=terminal_sha,
+        prewarm_receipt_sha256=digest(proof),
     )
-    if output.returncode:
-        raise RuntimeError(
-            "Private batch output not downloaded; rerun to recover without a new job"
-        )
-    receipt = collect_receipt(home, batch["session"])
-    values = receipt["outputs"]
-    if {r["id"] for r in values} != set(batch["ids"]) or len(values) != len(
-        batch["ids"]
-    ):
-        raise ValueError("Pinned batch does not contain all requested state IDs")
-    queue.finish(batch["owner"], values)
-    batch["phase"] = "complete"
-    save(batch)
+    persist(folder / "verified-smoke.json", proof)
+    queue.finish(owner, packet["outputs"])
+    if args.publish_probe_to is not None:
+        args.publish_probe_to.parent.mkdir(parents=True, exist_ok=True)
+        persist(args.publish_probe_to, proof)
+    save(phase="complete", completed_at=time.time())
     print(
-        "Verified private batch",
-        batch["version"],
-        "with",
-        len(values),
-        "GPU answers",
+        f"Verified private {pin}: {len(items) - 4} ordinary states and four probes",
         flush=True,
     )
-
-
-def dispatch_batches(args, queue, **callbacks):
-    """Keep collecting bounded private waves until drain or the local idle timeout."""
-    drain = queue.home / "batch-drain"
-    started = time.monotonic()
-    waiting_since = None
-    last_progress = started
-    while time.monotonic() - started < args.queue_seconds + args.max_seconds:
-        counts = queue.status()
-        pending = counts.get("pending", 0)
-        journal = queue.home / "batch.json"
-        pinned = journal.exists() and json.loads(journal.read_bytes())["phase"] in {
-            "submitting",
-            "submitted",
-        }
-        now = time.monotonic()
-        if pending and waiting_since is None:
-            waiting_since = now
-        if not pending:
-            waiting_since = None
-        force = drain.exists() or (
-            args.flush
-            and waiting_since is not None
-            and now - waiting_since >= args.coalesce_seconds
-        )
-        if pinned or pending >= args.min_batch or (pending and force):
-            wave = copy(args)
-            wave.flush = force
-            reconcile_batch(wave, queue, **callbacks)
-            waiting_since = None
-            last_progress = time.monotonic()
-            continue
-        if (drain.exists() and not pending and not counts.get("leased", 0)) or (
-            now - last_progress >= args.idle_seconds
-        ):
-            break
-        time.sleep(0.5)

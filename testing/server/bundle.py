@@ -78,7 +78,7 @@ def build(destination):
         "overview",
         """Пилот парного сравнения TCIN
 
-В приватной сессии Kaggle запускаем FastAPI. Для проверки интерфейса достаточно деморежима. Чтобы использовать обученную TCIN, подключите сохранённые выходы обучающих ноутбуков через Add Input и выберите GPU. Участники работают с личными диалогами и могут вернуться к ним в следующую сессию по коду восстановления.""",
+В приватной сессии Kaggle запускаем FastAPI. Для проверки интерфейса достаточно деморежима. Чтобы использовать обученную TCIN, подключите сохранённые выходы обучающих ноутбуков через Add Input и выберите GPU. Здесь можно проверить обработку запросов и сохранение диалогов внутри среды Kaggle.""",
     )
     cell(
         "code",
@@ -89,7 +89,6 @@ from pathlib import Path
 
 USE_TRAINED = False
 ENABLE_LIVE = False
-OPEN_TUNNEL = False
 INSTALL_PACKAGES = True
 RESTORE_SNAPSHOT = None
 PROJECT_ROOT = Path(os.getenv("TCIN_PILOT_PROJECT", "/kaggle/temp/tcin-pilot-source"))
@@ -137,8 +136,6 @@ if INSTALL_PACKAGES:
     packages.extend(spec["optional-dependencies"]["claude"])
     if ENABLE_LIVE or USE_TRAINED:
         packages.extend(spec["optional-dependencies"]["model"])
-    if OPEN_TUNNEL:
-        packages.append("pyngrok>=9.1,<10")
     if not (ENABLE_LIVE or USE_TRAINED) and sys.version_info[:2] == (3, 12):
         packages.extend(["--constraint", str(PROJECT / "testing/server/pilot-cp312-constraints.txt")])
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", *packages], check=True)
@@ -153,7 +150,7 @@ print("Исходники готовы:", ARCHIVE_SHA256[:16])
         "run-intro",
         """Запуск сервера
 
-Для работы с OpenRouter включите ENABLE_LIVE и разрешите ноутбуку использовать секрет OPENROUTER_API_KEY. Если нужен доступ для участников, включите OPEN_TUNNEL и добавьте NGROK_AUTHTOKEN в Kaggle Secrets. Приватная ссылка-приглашение действует в текущей сессии. Передайте её участникам самостоятельно и очистите вывод этой ячейки перед публикацией ноутбука.""",
+Для работы с OpenRouter включите ENABLE_LIVE и разрешите ноутбуку использовать секрет OPENROUTER_API_KEY. Сервер доступен только внутри текущей среды по адресу 127.0.0.1. На Kaggle отправляйте запросы к нему из ячеек ноутбука. Для работы с интерфейсом в браузере запустите локальный сервер на том же компьютере.""",
     )
     cell(
         "code",
@@ -165,7 +162,7 @@ previous = globals().get("pilot")
 if previous is not None and previous.process is not None and previous.process.poll() is None:
     raise RuntimeError("Stop the running pilot before starting a new server")
 pilot = PilotSession(project=PROJECT, temporary=TEMPORARY, output=OUTPUT, mounted=MOUNTED, port=PORT)
-address = pilot.start(trained=USE_TRAINED, live=ENABLE_LIVE, tunnel=OPEN_TUNNEL, restore=RESTORE_SNAPSHOT)
+address = pilot.start(trained=USE_TRAINED, live=ENABLE_LIVE, restore=RESTORE_SNAPSHOT)
 print("Адрес пилота:", address)
 print("Версии TCIN:", pilot.checkpoints or ["demo"])
 """,

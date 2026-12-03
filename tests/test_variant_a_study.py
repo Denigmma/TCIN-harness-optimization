@@ -90,7 +90,12 @@ def test_cost_boundary_after_partial_spend(tmp_path, monkeypatch, resumed):
         "ordered_jobs",
         lambda _, b: [(model, harness, condition, first if b == 1 else second)],
     )
-    monkeypatch.setattr(study, "block_costs", lambda *args: [{"cell": 15.72312915}])
+
+    def projected_history(*args, project):
+        assert project
+        return [{"cell": 15.72312915}]
+
+    monkeypatch.setattr(study, "block_costs", projected_history)
     monkeypatch.setattr(
         study,
         "wait_for_provider",
@@ -122,6 +127,77 @@ def test_ready_receipt_survives_restart_without_network(tmp_path):
     rec = {"id": job[-1], "status": "completed", "turns": [], "success": False}
     journal.save(folder / (job[-1] + ".json"), rec)
     assert run_job(tmp_path, job, {}, {}, 1) == rec
+
+
+def test_approval_scope_and_durable_amendment(tmp_path, monkeypatch):
+    """Refuse a different cap before activation and archive the approved decision."""
+    from tcin_harness import paid_transport as billing
+    from testing.bench.variant_a_study import authorize_price
+
+    design = journal.read_json(FROZEN)
+    plan_hash = journal.digest(design)
+    journal.durable_directory(tmp_path / "protocol")
+    journal.save(tmp_path / "protocol/main.json", {"design": plan_hash})
+    approval = billing.price_approval_document()
+    calls = []
+
+    def activate(db, *, request_id, approval):
+        calls.append((request_id, approval))
+        return {
+            "status": "price_recovery_authorized",
+            "request_id": request_id,
+            "rate_sha256": "a" * 64,
+            "input_rate": "0.30",
+            "output_rate": "1.20",
+            "approval_sha256": journal.digest(approval),
+        }
+
+    monkeypatch.setattr(billing, "authorize_price_recovery", activate)
+    path = tmp_path / "approval.json"
+    journal.save(path, {**approval, "ordinary_usd": 37})
+    with pytest.raises(ValueError, match="scope or budget"):
+        authorize_price(tmp_path, design, path)
+    assert not calls
+    journal.save(path, approval)
+    authorize_price(tmp_path, design, path)
+    assert calls == [(956, approval)]
+    record = journal.read_json(tmp_path / "protocol/baidu-price-amendment.json")
+    assert record["design_sha256"] == plan_hash
+    assert record["approval"] == approval
+    assert record["decision"]["approval_sha256"] == journal.digest(approval)
+    with ZipFile(next((tmp_path / "backups").glob("*.zip"))) as archive:
+        assert "protocol/baidu-price-amendment.json" in archive.namelist()
+
+
+def test_forward_costs_leave_billed_totals_intact(tmp_path, monkeypatch):
+    """Reprice only the planning view, including a mix of old and current receipts."""
+    from tcin_harness import paid_transport as billing
+    from tcin_harness.paid_price_refusal import ACTOR
+
+    design = journal.read_json(FROZEN)
+    cell = (ACTOR, "native", "silence")
+    case = design["blocks"][0][0]
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        db.execute(
+            "CREATE TABLE paid_requests(actor_id,harness_id,condition,episode_id,"
+            "cost_pico,phase,id,input_tokens,output_tokens,status)"
+        )
+        db.executemany(
+            "INSERT INTO paid_requests VALUES (?,?,?,?,?,'ordinary',?,1000000,0,'settled')",
+            [(*cell, case, 50_700_000_000, 1), (*cell, case, 300_000_000_000, 2)],
+        )
+    route = object()
+    monkeypatch.setattr(billing, "active_route", lambda db, actor: route)
+
+    def projected(db, row, **kwargs):
+        assert kwargs["route"] is route
+        return max(row["cost_pico"], row["input_tokens"] * 300_000)
+
+    monkeypatch.setattr(billing, "projected_cost_pico", projected)
+    assert block_costs(tmp_path, design, 1, project=True)[0][cell] == pytest.approx(
+        0.60
+    )
+    assert block_costs(tmp_path, design, 1)[0][cell] == pytest.approx(0.3507)
 
 
 def test_snapshot_restores_committed_sql_and_receipt_without_touching_original(
@@ -281,3 +357,104 @@ def test_operational_repair_preserves_first_registration_and_rejects_science_cha
     register_runtime(tmp_path, after)
     with pytest.raises(ValueError, match="Unregistered"):
         register_runtime(tmp_path, {**after, "design": "different cases"}, "retry")
+
+
+def test_operator_snapshot_keeps_old_and_file_results_without_live_authority(tmp_path):
+    """Keep the pinned Kaggle version and receipts but leave the next lease independent."""
+    queue = tmp_path / "advisor"
+    old = queue / "sessions" / ("a" * 32)
+    current = queue / "sessions" / ("b" * 32)
+    historical = {"version": 2, "worker_public": "old-key"}
+    manifest = {"version": 12, "transport": "kaggle-private-files-v1"}
+    for directory in (old, current):
+        directory.mkdir(parents=True)
+    journal.save(old / "verified-smoke.json", historical)
+    journal.save(current / "packet-manifest.json", manifest)
+    journal.save(current / "controller.json", manifest)
+    journal.save(current / "remote-advisor.json", {"terminal": True})
+    journal.save(queue / "current.json", manifest)
+    for name in ("wave-identity.json", "wave-supervisor.json", "wave-frontier.json"):
+        journal.save(queue / name, {})
+    snapshot(tmp_path, "migration")
+    restored = tmp_path / "copy"
+    with ZipFile(tmp_path / "backups/migration.zip") as archive:
+        archive.extractall(restored)
+    assert (
+        journal.read_json(restored / old.relative_to(tmp_path) / "verified-smoke.json")
+        == historical
+    )
+    assert (
+        journal.read_json(
+            restored / current.relative_to(tmp_path) / "packet-manifest.json"
+        )
+        == manifest
+    )
+    assert journal.read_json(restored / "advisor/current.json") == manifest
+    assert not list((restored / "advisor").glob("wave-*.json"))
+
+
+def test_file_revision_pins_dispatcher_and_worker_preserving_earlier_design(
+    tmp_path, monkeypatch
+):
+    """Cover the exact transport migration in registration and both software gates."""
+    from testing.bench import variant_a_study as study
+
+    monkeypatch.setattr(
+        study.subprocess, "check_output", lambda *args, **kwargs: "same-cli"
+    )
+    design = journal.read_json(FROZEN)
+    current = study.fingerprint(design)
+    changed = {
+        "variant_a_study",
+        "testing/bench/variant_a_waves.py",
+        "src/tcin_harness/remote_advisor_crypto.py",
+        "src/tcin_harness/remote_advisor_worker.py",
+        "scripts/remote_advisor_kaggle.py",
+        "scripts/remote_advisor_verify.py",
+        "scripts/remote_advisor.py",
+        "scripts/remote_advisor_supervisor.py",
+    }
+    added = {"notebooks/remote-advisor.ipynb", "scripts/remote_advisor_batch.py"}
+    assert changed | added <= set(current["sources"])
+    before = {
+        **current,
+        "sources": {
+            k: "previous" if k in changed else v
+            for k, v in current["sources"].items()
+            if k not in added
+        },
+    }
+    study.register_runtime(tmp_path, before)
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        db.execute("create table paid_requests(id integer,phase text)")
+        db.execute("insert into paid_requests values(2153,'ordinary')")
+    with pytest.raises(ValueError, match="Unregistered"):
+        study.register_runtime(tmp_path, current)
+    study.register_runtime(tmp_path, current, "Switch to private Kaggle file versions")
+    revision = journal.read_json(tmp_path / "protocol/revision-001.json")
+    assert revision["changed"] == sorted(changed | added)
+    assert revision["through_billing_id"] == 2153
+    assert journal.read_json(tmp_path / "protocol/main.json") == before
+    altered = {
+        **current,
+        "sources": {**current["sources"], "variant_a_design": "changed"},
+    }
+    with pytest.raises(ValueError, match="Unregistered"):
+        study.register_runtime(tmp_path, altered, "Change panel")
+
+
+def test_ordinary_cli_refuses_legacy_gpu_mode_before_accessing_study(
+    monkeypatch, tmp_path
+):
+    """Reject the former synchronous path before opening any ledger."""
+    import sys
+
+    from testing.bench import variant_a_study as study
+
+    path = tmp_path / "uncreated"
+    monkeypatch.setattr(
+        sys, "argv", ["variant_a_study", "run", "--live", "--study", str(path)]
+    )
+    with pytest.raises(SystemExit) as failure:
+        study.main()
+    assert failure.value.code == 2 and not path.exists()

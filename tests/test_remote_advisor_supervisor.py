@@ -132,7 +132,8 @@ def test_probe_ids_do_not_trigger_natural_batch(tmp_path):
         {
             "mode": "batch",
             "session": owner,
-            "items": [],
+            "items": probes,
+            "transport": waves.FILE_TRANSPORT,
             "probe_ids": [[r["id"] for r in probes[:2]], [r["id"] for r in probes[2:]]],
         },
         q.home / "sessions" / owner / "stage",
@@ -191,8 +192,8 @@ def test_supervisor_dispatches_only_real_demand_bounded_and_stops(
     def fake_start(args, **kwargs):
         starts.append(args)
         assert "OPENROUTER_API_KEY" not in kwargs["env"]
-        assert "--prewarm" in args and args[args.index("--max-seconds") + 1] == "1200"
-        assert args[args.index("--stop-after") + 1] == "8"
+        assert "batch" in args and args[args.index("--max-seconds") + 1] == "1200"
+        assert args[args.index("--batch-size") + 1] == "4"
         for item in q.claim(owner, 10):
             finish(q, owner, item)
         (q.home / "wave-stop").touch()

@@ -1,20 +1,29 @@
-"""Sensitivity of both-turn task success to undelivered provider timeouts."""
+"""Sensitivity of both-turn task success to documented provider non-delivery."""
 
 
-def affected_turns(rows):
-    """Return the earliest documented timeout turn in each ordinary episode."""
+def affected_turns(rows, *, include_responses=False):
+    """Select either the historical 504 category or the union of delivery incidents."""
     episodes = {}
     for row in rows:
         if row["phase"] != "ordinary" or not (
             row.get("first_attempt_infrastructure_failure")
             or row["status"] == "quarantined_undelivered_504"
+            or (
+                include_responses
+                and (
+                    row.get("responses_delivery_failure")
+                    or row["status"] == "quarantined_undelivered_responses"
+                )
+            )
         ):
             continue
         case = row["episode_id"].rsplit("/", 1)[-1]
         key = (row["actor_id"], row["harness_id"], row["condition"], case)
         turn = row["turn"]
         if turn not in (1, 2):
-            raise ValueError("A timeout must belong to a registered user turn")
+            raise ValueError(
+                "A delivery incident must belong to a registered user turn"
+            )
         episodes[key] = min(episodes.get(key, turn), turn)
     return episodes
 
@@ -73,12 +82,12 @@ def markdown(contrasts, observed, ledger_present):
         return []
     lines = [
         "",
-        "## Undelivered provider timeouts",
+        "## Undelivered provider decisions",
         "",
-        f"Ordinary episodes with a documented undelivered 504 across all blocks: {observed}.",
+        f"Ordinary episodes with an isolated 504 or an undelivered Responses error in this scope: {observed}.",
     ]
     affected = [
-        r for r in contrasts if r["timeout_sensitivity"]["affected_unique_cases"]
+        r for r in contrasts if r["delivery_sensitivity"]["affected_unique_cases"]
     ]
     if not affected:
         return lines
@@ -86,17 +95,17 @@ def markdown(contrasts, observed, ledger_present):
         [
             "",
             (
-                "The service contrast scores an episode with an undelivered 504 as failed. "
-                "The bounds cover both possible grades of the missing first answer when an earlier "
+                "The service contrast counts an affected episode as failed on non-delivery. "
+                "The bounds cover both possible grades of the unavailable decision when an earlier "
                 "turn has not already failed. These are identification bounds."
             ),
             "",
-            "| Actor | Harness | Advisor | Affected control / advised | Service Δ, pp | First-answer Δ bounds, pp |",
+            "| Actor | Harness | Advisor | Affected control / advised | Service Δ, pp | Missing-answer Δ bounds, pp |",
             "| --- | --- | --- | ---: | ---: | ---: |",
         ]
     )
     for r in affected:
-        s = r["timeout_sensitivity"]
+        s = r["delivery_sensitivity"]
         lo, hi = s["unknown_first_answer_delta_bounds"]
         lines.append(
             f"| {r['actor']} | {r['harness']} | {r['condition']} | "

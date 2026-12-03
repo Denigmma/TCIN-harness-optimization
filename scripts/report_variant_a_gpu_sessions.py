@@ -25,6 +25,7 @@ from tcin_harness.remote_advisor import (
     TIERS,
     verify_weights,
 )
+from tcin_harness.remote_advisor_crypto import FILE_TRANSPORT
 
 
 def bracket_quota(before, after_samples, controller, sessions):
@@ -184,6 +185,8 @@ def summarize_session(home, folder, controller, samples, controls):
     result["prewarm_forwards_by_tier"] = dict(
         Counter(r["tier"] for r in smoke["predictions"])
     )
+    file_mode = evidence.get("transport") == FILE_TRANSPORT
+    result["transport"] = evidence.get("transport", "historical_warm")
     records = []
     for key, payload, encoded in raw:
         tier = json.loads(payload)["tier"]
@@ -197,11 +200,12 @@ def summarize_session(home, folder, controller, samples, controls):
             raise ValueError(
                 "Verified result is absent or belongs to another authenticated session"
             )
-        if key not in probes and (
-            provenance["claimed_at"] is None
-            or provenance["claimed_at"] < smoke["verified_at"]
-        ):
-            raise ValueError("Ordinary state leased before published prewarm")
+        if key not in probes:
+            available = (
+                provenance["completed_at"] if file_mode else provenance["claimed_at"]
+            )
+            if available is None or available + 0.001 < smoke["verified_at"]:
+                raise ValueError("Missing proof before ordinary work became available")
         value = json.loads(encoded)
         records.append(
             {
@@ -224,8 +228,17 @@ def summarize_session(home, folder, controller, samples, controls):
         status = "missing_terminal_receipt"
         if receipt_path.is_file():
             receipt = read(receipt_path)
+            metadata = (
+                {
+                    k: v
+                    for k, v in receipt.items()
+                    if k not in {"outputs", "signature", "probe_ids"}
+                }
+                if file_mode
+                else receipt
+            )
             if (
-                receipt != controller.get("receipt")
+                metadata != controller.get("receipt")
                 or controller.get("kaggle_status") != "complete"
                 or receipt["session"] != folder.name
                 or receipt["worker_public"] != evidence["worker_public"]
@@ -243,6 +256,8 @@ def summarize_session(home, folder, controller, samples, controls):
             result["worker_wall_seconds"] = receipt["wall_seconds"]
             result["first_observed_running_to_terminal_receipt_seconds"] = (
                 controller["completed_at"] - controller["first_running_at"]
+                if controller.get("first_running_at")
+                else None
             )
             status = "complete_verified"
     ordinary = [

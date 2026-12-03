@@ -1,13 +1,16 @@
 """Verify that two trained predictors handled both frozen synthetic smoke states."""
 
+import hashlib
 import json
 import math
-import re
 import statistics
 import time
 from collections import Counter, defaultdict
+from functools import lru_cache
 
-from tcin_harness.remote_advisor import TIERS, canonical, request, verify_weights
+from scripts.remote_advisor_kaggle import PREDICTION_HASH
+from tcin_harness.remote_advisor import PROTOCOL, TIERS, request, verify_weights
+from tcin_harness.remote_advisor_crypto import FILE_TRANSPORT, digest, verify_packet
 
 
 def describe_timing(values):
@@ -62,67 +65,66 @@ def runtime_metrics(queue):
     }
 
 
-def smoke_report(queue, registration, logs):
-    """Verify local predictions against a complete, pinned private Kaggle session."""
-    meta = registration["receipt"]
-    verify_weights(meta["sha256"])
-    owner = registration["session"]
+def validate_packet(packet, manifest):
+    """Verify the signed, ordered response to this exact private input packet."""
+    verify_packet(packet)
+    verify_weights(packet["sha256"])
+    answers = packet["outputs"]
+    ids = [r["id"] for r in answers]
     if (
-        registration["phase"] != "complete"
-        or meta.get("session") != owner
-        or meta.get("mode") != "warm"
-        or meta.get("completed") != 4
+        packet["transport"] != FILE_TRANSPORT
+        or packet["protocol"] != PROTOCOL
+        or packet["mode"] != "batch"
+        or packet["predictor_source"] != PREDICTION_HASH
+        or packet["session"] != manifest["session"]
+        or packet["input_sha256"] != manifest["input_sha256"]
+        or packet["probe_ids"] != manifest["probe_ids"]
+        or packet["probe_ids"] != [ids[:2], ids[2:4]]
+        or len(ids) < 4
+        or len(ids) != len(set(ids))
+        or ids != manifest["ids"]
+        or packet["completed"] != len(ids)
+        or not 0 < packet["probe_wall_seconds"] <= packet["wall_seconds"]
     ):
         raise ValueError(
-            "Expected four completions in the finished private smoke session"
+            "Private output does not match the exact versioned input manifest"
         )
-    waves = list(map(int, re.findall(r"Scored (\d+) private requests", logs)))
-    if waves != [2, 2]:
-        raise ValueError(
-            "The pinned Kaggle log did not attest two consecutive two-state waves"
-        )
-    reports = verified_states(queue, owner)
-    return {
-        "version": registration["version"],
-        "mode": "private warm notebook",
-        "wave_sizes": waves,
-        "distinct_states": 2,
-        "predictions": reports,
-        "worker_wall_seconds": meta["wall_seconds"],
-        "scope": "Native-predictor transport and reuse across waves on synthetic states.",
-    }
 
 
-def verified_states(queue, owner, ids=None):
-    """Revalidate the persisted native decisions for the same two states and two models."""
-    rows = []
-    counts = Counter()
-    probe_states = {}
-    with queue.connect() as db:
-        jobs = db.execute("SELECT payload,result FROM jobs WHERE owner=?", (owner,))
-        for encoded, completed in jobs:
-            job = json.loads(encoded)
-            if ids is not None and job["id"] not in ids:
-                continue
-            if request(job["tier"], job["record"]) != job or not completed:
-                raise ValueError("Missing or invalid durable smoke record")
-            answer = json.loads(completed)
-            value = answer["value"]
-            names = {s["name"] for s in job["record"]["tools"]} | {"NO_TOOL"}
-            if (
-                answer["id"] != job["id"]
-                or value["tool"] not in names
-                or set(value["tools"][value["strategy"]]) != names
-                or len(value["aspects"]) != 4
-                or len(value["strategies"]) != 4
-                or value["intervene"] != bool(value["feedback"])
-                or not answer["gpu_seconds"] > 0
-                or not answer["gpu"]
-            ):
-                raise ValueError("Incomplete checkpoint prediction")
-            counts[job["tier"]] += 1
-            probe_states.setdefault(canonical(job["record"]), set()).add(job["tier"])
-            rows.append(
+def verify_states(items, packet, manifest):
+    """Validate all native predictions before making even one state available."""
+    validate_packet(packet, manifest)
+    if digest(items) != manifest["input_sha256"]:
+        raise ValueError("Input records differ from the submitted manifest")
+    if items[0]["record"] == items[2]["record"]:
+        raise ValueError("Two distinct observable probe states are required")
+    for a, b in (items[:2], items[2:4]):
+        if a["record"] != b["record"] or {a["tier"], b["tier"]} != set(TIERS):
+            raise ValueError("Each probe requires both registered advisors")
+    probes = []
+    for index, (job, answer) in enumerate(zip(items, packet["outputs"], strict=True)):
+        value = answer["value"]
+        names = {s["name"] for s in job["record"]["tools"]} | {"NO_TOOL"}
+        if (
+            request(job["tier"], job["record"]) != job
+            or answer["id"] != job["id"]
+            or value["tool"] not in names
+            or value["strategy"] not in value["strategies"]
+            or set(value["tools"]) != set(value["strategies"])
+            or any(set(options) != names for options in value["tools"].values())
+            or len(value["aspects"]) != 4
+            or len(value["strategies"]) != 4
+            or not isinstance(value["feedback"], str)
+            or not isinstance(value["intervene"], bool)
+            or value["intervene"] != bool(value["feedback"])
+            or not math.isfinite(answer["gpu_seconds"])
+            or answer["gpu_seconds"] <= 0
+            or not isinstance(answer["gpu"], str)
+            or not answer["gpu"]
+        ):
+            raise ValueError("Incomplete native checkpoint prediction")
+        if index < 4:
+            probes.append(
                 {
                     "id": job["id"],
                     "tier": job["tier"],
@@ -133,78 +135,36 @@ def verified_states(queue, owner, ids=None):
                     "intervene": value["intervene"],
                 }
             )
+    return probes
+
+
+def archive_digests(folder, meta):
+    """Recheck after any file replacement, caching only verified output hashes."""
+    paths = [folder / "remote-advisor.json", folder / "packet-manifest.json"]
+    stamps = tuple(
+        (s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+        for s in (p.stat() for p in paths)
+    )
+    return _archive_digests(
+        folder,
+        stamps,
+        meta["terminal_receipt_sha256"],
+        meta["worker_public"],
+        meta["version"],
+    )
+
+
+@lru_cache(maxsize=16)
+def _archive_digests(folder, stamps, receipt_sha, public_key, version):
+    raw = (folder / "remote-advisor.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != receipt_sha:
+        raise ValueError("Archived file receipt digest changed")
+    packet = json.loads(raw)
+    validate_packet(packet, json.loads((folder / "packet-manifest.json").read_bytes()))
     if (
-        counts != {t: 2 for t in TIERS}
-        or len(probe_states) != 2
-        or any(tiers != set(TIERS) for tiers in probe_states.values())
+        packet["session"] != folder.name
+        or packet["worker_public"] != public_key
+        or version < 1
     ):
-        raise ValueError(
-            "Each predictor must answer the exact same pair of probe states"
-        )
-    return sorted(rows, key=lambda x: x["id"])
-
-
-class LiveProbe:
-    """Require two distinct authenticated GPU waves before enabling ordinary inference."""
-
-    def __init__(self, items):
-        self.groups = [items[:2], items[2:]]
-        self.ids = [[r["id"] for r in group] for group in self.groups]
-        self.proofs = []
-        self.evidence = None
-
-    def next_ids(self):
-        return self.ids[len(self.proofs)] if len(self.proofs) < 2 else None
-
-    def finish(self, broker, body):
-        from scripts.remote_advisor_kaggle import PREDICTION_HASH
-        from tcin_harness.remote_advisor import MODEL_FILES_HASH
-
-        proof = body.get("probe")
-        if proof is None:
-            if self.next_ids():
-                raise ValueError(
-                    "An authenticated probe receipt is required before ordinary work"
-                )
-            return
-        stage = proof["stage"]
-        if (
-            stage not in (0, 1)
-            or set(proof["ids"]) != set(self.ids[stage])
-            or (
-                set(proof["ids"]) != {o["id"] for o in body["outputs"]}
-                or proof["session"] != broker.session
-                or proof["worker_public"] != broker.peer
-                or proof["predictor_source"] != PREDICTION_HASH
-            )
-        ):
-            raise ValueError("Wrong probe identity, model source, worker or input set")
-        verify_weights(proof["sha256"])
-        if stage < len(self.proofs):
-            if self.proofs[stage] != proof:
-                raise ValueError("Inconsistent replayed probe evidence")
-            return
-        if stage != len(self.proofs):
-            raise ValueError("Out-of-order probe")
-        if stage == 0:
-            self.proofs.append(proof)
-            broker.queue.submit(self.groups[1])
-            return
-        results = verified_states(
-            broker.queue, broker.session, set(self.ids[0] + self.ids[1])
-        )
-        self.evidence = {
-            "version": broker.version,
-            "session": broker.session,
-            "worker_public": broker.peer,
-            "predictor_source": PREDICTION_HASH,
-            "checkpoint_files_sha256": MODEL_FILES_HASH,
-            "mode": "private warm notebook",
-            "wave_sizes": [2, 2],
-            "distinct_states": 2,
-            "predictions": results,
-            "worker_wall_seconds": proof["wall_seconds"],
-            "verified_at": time.time(),
-            "scope": "Two sequential native-predictor waves before enabling ordinary episodes.",
-        }
-        self.proofs.append(proof)
+        raise ValueError("Conflicting signed session")
+    return {item["id"]: digest(item) for item in packet["outputs"]}

@@ -129,7 +129,11 @@ def preflight(study, design):
     tests = [
         "tests/test_paid_transport.py",
         "tests/test_paid_undelivered.py",
+        "tests/test_paid_responses.py",
+        "tests/test_variant_a_responses_retry.py",
         "tests/test_paid_price_refusal.py",
+        "tests/test_paid_price_recovery.py",
+        "tests/test_variant_a_price_resume.py",
         "tests/test_variant_a_price_parking.py",
         "tests/test_variant_a_operator_drain.py",
         "tests/test_paid_transport_overlap.py",
@@ -138,6 +142,8 @@ def preflight(study, design):
         "tests/test_variant_a_study.py",
         "tests/test_variant_a_recovery.py",
         "tests/test_variant_a_waves.py",
+        "tests/test_remote_advisor.py",
+        "tests/test_remote_advisor_prewarm.py",
         "tests/test_remote_advisor_supervisor.py",
         "tests/test_variant_a_retry_gate.py",
         "tests/test_variant_a_physical_retry.py",
@@ -184,33 +190,33 @@ def check_preflight(study, design):
         record["design"] != journal.digest(design)
         or record["test_sources"]
         != {p: file_hash(ROOT / p) for p in record["test_sources"]}
-        or record["software"] != fingerprint(design, with_gpu=False)
+        or record["software"] != fingerprint(design)
     ):
         raise ValueError("Preflight evidence must be refreshed for this program")
     return record
 
 
-def fingerprint(design, *, with_gpu=True):
+def fingerprint(design):
     """Bind the harness, policy, grader and scheduling sources to the paid run."""
     sources = protocol_fingerprint()
     # The local controller only dispatches inference to Kaggle, regardless of local GPU flags.
     sources.pop("inference_device", None)
-    if not with_gpu:
-        # The independent qualification uses a fixed synthetic hint, without remote inference.
-        sources = {
-            k: v
-            for k, v in sources.items()
-            if not k.startswith("src/tcin_harness/remote_advisor")
-        }
+    # The same preflight authorizes ordinary execution. Include the actual file
+    # worker and verifier even for the synthetic qualification gate.
     for name in ("variant_a_runner", "variant_a_design", "variant_a_study"):
         p = Path(__file__).with_name(name + ".py")
         sources[name] = file_hash(p)
     for path in (
         ROOT / "testing/bench/variant_a_gate.py",
+        ROOT / "testing/bench/variant_a_responses.py",
+        ROOT / "testing/bench/variant_a_price_resume.py",
+        ROOT / "src/tcin_harness/paid_tariff.py",
         ROOT / "testing/bench/variant_a_drain.py",
         ROOT / "testing/bench/variant_a_waves.py",
         ROOT / "testing/bench/variant_a_store.py",
         ROOT / "scripts/remote_advisor_supervisor.py",
+        ROOT / "scripts/remote_advisor_batch.py",
+        ROOT / "notebooks/remote-advisor.ipynb",
         ROOT / "scripts/remote_advisor.py",
         ROOT / "scripts/remote_advisor_verify.py",
         ROOT / "scripts/remote_advisor_kaggle.py",
@@ -242,7 +248,7 @@ def consented_cells(design):
     )
 
 
-def wait_for_provider(study, *, isolate_504=False):
+def wait_for_provider(study, *, isolate_504=False, isolate_responses=False):
     """Observe the service-wide retry deadline before submitting another scenario."""
     data = totals(study / "billing.sqlite3")
     if data["blocking_uncertain"]:
@@ -257,6 +263,12 @@ def wait_for_provider(study, *, isolate_504=False):
             from tcin_harness.paid_transport import reconcile_pending_undelivered_504
 
             reconcile_pending_undelivered_504(db, wait=True)
+        if isolate_responses and totals(db)["blocking_uncertain"]:
+            from tcin_harness.paid_transport import (
+                reconcile_pending_undelivered_responses,
+            )
+
+            reconcile_pending_undelivered_responses(db, wait=True)
         if totals(db)["blocking_uncertain"]:
             from tcin_harness.paid_transport import reconcile_pending_price_refusal
 
@@ -301,8 +313,8 @@ def qualification(study, design, attempt, only, retry_429=False):
     return all((latest_qualification(study, *c) or {}).get("passed") for c in cells)
 
 
-def block_costs(study, design, through):
-    """Return actual per-cell block charges, independently of grader outcomes."""
+def block_costs(study, design, through, project=False):
+    """Aggregate receipts, optionally pricing earlier usage at current planning caps."""
     ids = {
         case: b for b, group in enumerate(design["blocks"][:through]) for case in group
     }
@@ -318,14 +330,27 @@ def block_costs(study, design, through):
         for _ in range(through)
     ]
     with sqlite3.connect(f"file:{study / 'billing.sqlite3'}?mode=ro", uri=True) as db:
-        rows = db.execute(
-            "SELECT actor_id,harness_id,condition,episode_id,sum(cost_pico) "
-            "FROM paid_requests WHERE phase='ordinary' GROUP BY 1,2,3,4"
-        )
-        for a, h, c, episode, cost in rows:
-            case = episode.split("/")[-1]
+        from tcin_harness import paid_transport as billing
+
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        columns = "actor_id,harness_id,condition,episode_id,cost_pico"
+        if project:
+            from tcin_harness.paid_price_refusal import ACTOR
+
+            route = billing.active_route(db, ACTOR)
+            columns += ",id,input_tokens,output_tokens,status"
+        rows = db.execute(f"SELECT {columns} FROM paid_requests WHERE phase='ordinary'")
+        for row in rows:
+            case = row["episode_id"].split("/")[-1]
             if case in ids:
-                data[ids[case]][a, h, c] += (cost or 0) / 1e12
+                cell = row["actor_id"], row["harness_id"], row["condition"]
+                cost = (
+                    billing.projected_cost_pico(db, row, route=route)
+                    if project
+                    else row["cost_pico"]
+                )
+                data[ids[case]][cell] += (cost or 0) / 1e12
     return data
 
 
@@ -380,10 +405,18 @@ def snapshot(study, tag):
                 *study.glob("advisor/sessions/*/probe-registration.json"),
                 *study.glob("advisor/sessions/*/remote-advisor.json"),
                 *study.glob("advisor/sessions/*/quota-at-submission.json"),
+                *study.glob("advisor/sessions/*/packet-manifest.json"),
+                *study.glob("advisor/current.json"),
                 *study.glob("advisor/wave-events.jsonl"),
                 *study.glob("*.json"),
                 *study.glob("events.jsonl"),
             ]
+            # Only private file packets need their notebook for a version match
+            # after interruption between submission and acknowledgement.
+            for manifest in study.glob("advisor/sessions/*/packet-manifest.json"):
+                staged = manifest.parent / "stage/remote-advisor.ipynb"
+                if staged.is_file():
+                    paths.append(staged)
             for p in sorted(paths):
                 archive.write(p, str(p.relative_to(study)))
         with ZipFile(private, "r") as archive:
@@ -408,6 +441,8 @@ def run_block(
     gpu_waves=False,
     wait_for_supervisor=False,
     retry_undelivered_504=False,
+    retry_undelivered_responses=False,
+    retry_price_refusal=False,
     control=None,
 ):
     """Keep limited independent episodes active and stop dispatch on infrastructure errors."""
@@ -435,6 +470,8 @@ def run_block(
                 design["config"]["seed"],
                 retry_rejected_429=retry_429,
                 retry_undelivered_504=retry_undelivered_504,
+                retry_undelivered_responses=retry_undelivered_responses,
+                retry_price_refusal=retry_price_refusal,
                 wave_design=design if gpu_waves else None,
                 wait_for_supervisor=wait_for_supervisor,
             )
@@ -461,9 +498,14 @@ def run_block(
                     receipt,
                     allow_429=retry_429,
                     allow_504=retry_undelivered_504,
+                    allow_responses=retry_undelivered_responses,
+                    allow_price=retry_price_refusal,
                 )
             )
-            if retry_429 or retry_undelivered_504
+            if retry_429
+            or retry_undelivered_504
+            or retry_undelivered_responses
+            or retry_price_refusal
             else None,
         )
     pending = iter(ordered_jobs(design, block))
@@ -616,15 +658,23 @@ def register_runtime(study, current, repair=None):
     allowed = {
         "src/tcin_harness/paid_transport.py",
         "src/tcin_harness/paid_undelivered.py",
+        "src/tcin_harness/paid_responses.py",
         "src/tcin_harness/paid_price_refusal.py",
+        "src/tcin_harness/paid_tariff.py",
+        "testing/bench/variant_a_price_resume.py",
         "variant_a_runner",
         "variant_a_study",
         "testing/bench/variant_a_gate.py",
+        "testing/bench/variant_a_responses.py",
         "testing/bench/variant_a_drain.py",
         "testing/bench/variant_a_waves.py",
         "testing/bench/run_v2.py",
         "testing/bench/variant_a_store.py",
         "scripts/remote_advisor_supervisor.py",
+        "scripts/remote_advisor_batch.py",
+        "notebooks/remote-advisor.ipynb",
+        "src/tcin_harness/remote_advisor_crypto.py",
+        "src/tcin_harness/remote_advisor_worker.py",
         "scripts/remote_advisor.py",
         "scripts/remote_advisor_verify.py",
         "scripts/remote_advisor_kaggle.py",
@@ -682,6 +732,8 @@ def managed_block(
     gpu_waves=False,
     wait_for_supervisor=False,
     retry_undelivered_504=False,
+    retry_undelivered_responses=False,
+    retry_price_refusal=False,
     control=None,
 ):
     """Resume audited rate-limit or delayed billing holds only when the ledger advances."""
@@ -695,6 +747,12 @@ def managed_block(
             retry_429,
             **({"control": control} if control else {}),
             **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
+            **({"retry_price_refusal": True} if retry_price_refusal else {}),
+            **(
+                {"retry_undelivered_responses": True}
+                if retry_undelivered_responses
+                else {}
+            ),
             **(
                 {"gpu_waves": True, "wait_for_supervisor": wait_for_supervisor}
                 if gpu_waves
@@ -705,7 +763,12 @@ def managed_block(
             control.checkpoint(block, done, halted)
         if (
             not halted
-            or not (retry_429 or retry_undelivered_504)
+            or not (
+                retry_429
+                or retry_undelivered_504
+                or retry_undelivered_responses
+                or retry_price_refusal
+            )
             or any(
                 h[-1] not in {"PaidError", "AwaitingOtherBilling", "ProviderCooldown"}
                 for h in halted
@@ -713,7 +776,9 @@ def managed_block(
         ):
             return done, halted
         finance = wait_for_provider(
-            study, **({"isolate_504": True} if retry_undelivered_504 else {})
+            study,
+            **({"isolate_504": True} if retry_undelivered_504 else {}),
+            **({"isolate_responses": True} if retry_undelivered_responses else {}),
         )
         with sqlite3.connect(
             f"file:{study / 'billing.sqlite3'}?mode=ro", uri=True
@@ -767,6 +832,8 @@ def run_blocks(
     *,
     gpu_waves=False,
     retry_undelivered_504=False,
+    retry_undelivered_responses=False,
+    retry_price_refusal=False,
     control=None,
 ):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
@@ -794,10 +861,14 @@ def run_blocks(
             snapshot(study, f"block-{block:02}")
             continue
         finance = wait_for_provider(
-            study, **({"isolate_504": True} if retry_undelivered_504 else {})
+            study,
+            **({"isolate_504": True} if retry_undelivered_504 else {}),
+            **({"isolate_responses": True} if retry_undelivered_responses else {}),
         )
         projected = (
-            forecast(block_costs(study, design, block - 1)) if block > 1 else None
+            forecast(block_costs(study, design, block - 1, project=True))
+            if block > 1
+            else None
         )
         remaining = (
             design["config"]["limits"]["ordinary_usd"]
@@ -847,6 +918,12 @@ def run_blocks(
             retry_429,
             **({"control": control} if control else {}),
             **({"retry_undelivered_504": True} if retry_undelivered_504 else {}),
+            **({"retry_price_refusal": True} if retry_price_refusal else {}),
+            **(
+                {"retry_undelivered_responses": True}
+                if retry_undelivered_responses
+                else {}
+            ),
             **({"gpu_waves": True, "wait_for_supervisor": wait} if gpu_waves else {}),
         )
         if control:
@@ -918,10 +995,70 @@ def finish_operator_drain(study, design, control, stop):
         )
 
 
+def authorize_price(study, design, approval_file):
+    """Apply the documented Baidu amendment without scheduling an actor decision."""
+    from tcin_harness import paid_transport as billing
+
+    if journal.read_json(study / "protocol/main.json")["design"] != journal.digest(
+        design
+    ):
+        raise ValueError("Price amendment belongs to another study")
+    approval = journal.read_json(approval_file) if approval_file else None
+    path = study / "protocol" / "baidu-price-amendment.json"
+    if path.exists() and journal.read_json(path).get("approval") != approval:
+        raise ValueError("Conflicting saved price amendment")
+    if approval is not None:
+        limits = design["config"]["limits"]
+        if (
+            approval != billing.price_approval_document()
+            or approval["ordinary_usd"] != limits["ordinary_usd"]
+            or approval["hard_usd"] != limits["absolute_usd"]
+        ):
+            raise ValueError(
+                "Price approval differs from the documented scope or budget"
+            )
+    result = billing.authorize_price_recovery(
+        study / "billing.sqlite3", request_id=956, approval=approval
+    )
+    record = {
+        "design_sha256": journal.digest(design),
+        "approval": approval,
+        "decision": {
+            key: result[key]
+            for key in (
+                "status",
+                "request_id",
+                "rate_sha256",
+                "input_rate",
+                "output_rate",
+                "approval_sha256",
+            )
+        },
+    }
+    if path.exists() and journal.read_json(path) != record:
+        raise ValueError("Conflicting saved price amendment")
+    journal.save(path, record)
+    announce(study, "price_amendment", **record["decision"])
+    snapshot(study, "baidu-price-amendment-" + journal.digest(record)[:16])
+
+
 def main():
     """Run a single audited stage. Network requests require the explicit live switch."""
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("preflight", "qualify", "run", "status", "drain"))
+    p.add_argument(
+        "stage",
+        choices=("preflight", "qualify", "run", "status", "drain", "authorize-price"),
+    )
+    p.add_argument(
+        "--price-approval",
+        type=Path,
+        help="Exact private record of approval for the amended tariff.",
+    )
+    p.add_argument(
+        "--retry-price-refusal",
+        action="store_true",
+        help="Recover the isolated price refusal only under a registered financial amendment.",
+    )
     p.add_argument("--study", type=Path, default=STUDY)
     p.add_argument("--live", action="store_true")
     p.add_argument(
@@ -931,7 +1068,7 @@ def main():
     p.add_argument(
         "--wait-for-gpu",
         action="store_true",
-        help="Wait for both registered warm checkpoints before a block.",
+        help="Wait for the registered private Kaggle file supervisor before a block.",
     )
     p.add_argument("--only", nargs=2, metavar=("ACTOR", "HARNESS"))
     p.add_argument("--attempt", type=int, default=1)
@@ -944,6 +1081,11 @@ def main():
         "--retry-undelivered-504",
         action="store_true",
         help="Permit one funded replacement of an independently isolated, undelivered provider timeout.",
+    )
+    p.add_argument(
+        "--retry-undelivered-responses",
+        action="store_true",
+        help="Permit one independently isolated Responses replacement after replaying the authenticated Workbench prefix.",
     )
     p.add_argument(
         "--gpu-waves",
@@ -961,6 +1103,10 @@ def main():
         "--design-sha256", help="Exact design digest from dispatcher/active.json."
     )
     args = p.parse_args()
+    if args.price_approval and args.stage != "authorize-price":
+        p.error("--price-approval is restricted to authorize-price")
+    if args.retry_price_refusal and (args.stage != "run" or not args.gpu_waves):
+        p.error("--retry-price-refusal requires ordinary run --gpu-waves")
     if args.stage == "drain":
         if not (args.pid and args.run_id and args.design_sha256) or args.live:
             p.error("drain requires --pid, --run-id and --design-sha256 in local mode")
@@ -977,8 +1123,14 @@ def main():
         return
     if any(v is not None for v in (args.pid, args.run_id, args.design_sha256)):
         p.error("Dispatcher identity flags apply only to the local drain command")
+    if args.stage == "run" and not args.gpu_waves:
+        p.error(
+            "Ordinary execution requires --gpu-waves with the private Kaggle file supervisor"
+        )
     if args.retry_undelivered_504 and args.stage != "run":
         p.error("--retry-undelivered-504 is restricted to ordinary execution")
+    if args.retry_undelivered_responses and (args.stage != "run" or not args.gpu_waves):
+        p.error("--retry-undelivered-responses requires ordinary run --gpu-waves")
     if args.gpu_waves and args.stage != "run":
         p.error("--gpu-waves is restricted to ordinary execution")
     study = args.study.resolve()
@@ -995,7 +1147,7 @@ def main():
         if args.stage == "preflight":
             data = preflight(study, design)
             use_registry(CONFIG)
-            data["software"] = fingerprint(design, with_gpu=False)
+            data["software"] = fingerprint(design)
             journal.save(study / "preflight.json", data)
             announce(
                 study,
@@ -1015,6 +1167,9 @@ def main():
         initialize_ledger(db)
         os.environ["TCIN_ENABLE_LIVE"] = "1"
         os.environ["OPENAI_AGENTS_DISABLE_TRACING"] = "1"
+        if args.stage == "authorize-price":
+            authorize_price(study, design, args.price_approval)
+            return
         if args.stage == "qualify":
             try:
                 passed = qualification(
@@ -1059,6 +1214,8 @@ def main():
                         args.register_transport_repair,
                         gpu_waves=args.gpu_waves,
                         retry_undelivered_504=args.retry_undelivered_504,
+                        retry_undelivered_responses=args.retry_undelivered_responses,
+                        retry_price_refusal=args.retry_price_refusal,
                         control=control,
                     )
                     if control:

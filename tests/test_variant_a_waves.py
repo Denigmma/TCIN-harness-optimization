@@ -100,7 +100,10 @@ def local_supervisor(monkeypatch):
         )
 
     fixture.verify_result = verify
-    fixture.verify_supervisor = lambda path, design: {"authenticated": True}
+    fixture.verify_supervisor = lambda path, design: {
+        "authenticated": True,
+        "transport": waves.FILE_TRANSPORT,
+    }
     fixture.publish_frontier = lambda *_: None
     fixture.clear_frontier = lambda *_: None
     monkeypatch.setitem(sys.modules, fixture.__name__, fixture)
@@ -484,10 +487,13 @@ def test_only_temporary_supervisor_holds_can_wait(local_supervisor, tmp_path):
     def finite(_path, _design):
         if not next(checks):
             raise local_supervisor.WaveWaiting("quota reset")
-        return {"ready": True}
+        return {"ready": True, "transport": waves.FILE_TRANSPORT}
 
     local_supervisor.verify_supervisor = finite
-    assert waves.check_supervisor(tmp_path, {}, True, poll=0) == {"ready": True}
+    assert waves.check_supervisor(tmp_path, {}, True, poll=0) == {
+        "ready": True,
+        "transport": waves.FILE_TRANSPORT,
+    }
 
     def corrupt(_path, _design):
         raise ValueError("Invalid attestation")
@@ -636,3 +642,20 @@ def test_mature_billing_retries_preempt_new_work_after_interrupted_scan(
         if e == "billing_retry_admitted"
     ]
     assert tags == [(1101, 5), (902, 7), (1190, 8)]
+
+
+def test_only_new_admissions_require_the_authenticated_file_transport(
+    local_supervisor, tmp_path
+):
+    """Historical advice remains eligible while active exchanges require file provenance."""
+    historical = {"version": 2, "session": "previous", "worker_public": "original"}
+    state = {"last_attestation": historical}
+    local_supervisor.verify_supervisor = lambda *_: state.copy()
+    for marker in (None, "legacy"):
+        if marker:
+            state["transport"] = marker
+        with pytest.raises(ValueError, match="private Kaggle file"):
+            waves.check_supervisor(tmp_path, {}, wait=True, poll=0)
+    state["transport"] = "kaggle-private-files-v1"
+    proof = waves.check_supervisor(tmp_path, {})
+    assert proof["last_attestation"] == historical

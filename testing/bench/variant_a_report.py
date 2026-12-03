@@ -192,18 +192,25 @@ def billing(study):
             dict(r)
             for r in db.execute("""SELECT r.id AS billing_id,r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
                 r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
+                first.amended_input_rate,first.amended_output_rate,
                 first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold,
                 coalesce(first.first_infra,0) AS first_attempt_infrastructure_failure, coalesce(first.timeout_retry,0) AS timeout_retry,
-                coalesce(first.timeout_hold,0) AS timeout_hold, coalesce(first.price_refusal,0) AS price_refusal
+                coalesce(first.timeout_hold,0) AS timeout_hold, coalesce(first.price_refusal,0) AS price_refusal,
+                coalesce(first.responses_delivery_failure,0) AS responses_delivery_failure,
+                coalesce(first.responses_retry,0) AS responses_retry
                 FROM paid_requests AS r LEFT JOIN (
                   SELECT request_id,min(CASE WHEN event IN ('received','unknown','rejected','audit_hold','settled')
                      THEN created_utc END) AS first_observation_utc,
                      sum(CASE WHEN event='replay' THEN 1 ELSE 0 END) AS replay_events,
+                     max(CASE WHEN event='reserve' THEN json_extract(details_json,'$.tariff.input_rate') END) AS amended_input_rate,
+                     max(CASE WHEN event='reserve' THEN json_extract(details_json,'$.tariff.output_rate') END) AS amended_output_rate,
                      max(CASE WHEN event='bounded_429_hold' THEN 1 ELSE 0 END) AS bounded_hold,
                      max(CASE WHEN event='quarantined_undelivered_504' AND json_extract(details_json,'$.first_attempt_infrastructure_failure')=1 THEN 1 ELSE 0 END) AS first_infra,
                      max(CASE WHEN event='retry_undelivered_504' THEN 1 ELSE 0 END) AS timeout_retry,
                      max(CASE WHEN event='bounded_504_hold' THEN 1 ELSE 0 END) AS timeout_hold,
-                     max(CASE WHEN event='quarantined_price_refusal' THEN 1 ELSE 0 END) AS price_refusal
+                     max(CASE WHEN event='quarantined_price_refusal' THEN 1 ELSE 0 END) AS price_refusal,
+                     max(CASE WHEN event='quarantined_undelivered_responses' THEN 1 ELSE 0 END) AS responses_delivery_failure,
+                     max(CASE WHEN event='retry_undelivered_responses' THEN 1 ELSE 0 END) AS responses_retry
                   FROM paid_audits WHERE request_id IS NOT NULL GROUP BY request_id
                 ) AS first ON first.request_id=r.id""")
         ], True
@@ -220,6 +227,50 @@ def financial_amounts(rows):
         if r["status"] not in {"settled", "rejected"}
     )
     return incurred, held
+
+
+def tariff_periods(rows, actors):
+    """Group physical sends by the price ceilings in force at reservation."""
+    groups = collections.defaultdict(list)
+    for actor in actors:
+        if "input_usd_per_million" not in actor:
+            continue
+        for row in rows:
+            if row["actor_id"] != actor["id"]:
+                continue
+            source = (
+                "amendment"
+                if row.get("amended_input_rate") is not None
+                else "registration"
+            )
+            rates = (
+                float(
+                    row["amended_input_rate"]
+                    if source == "amendment"
+                    else actor["input_usd_per_million"]
+                ),
+                float(
+                    row["amended_output_rate"]
+                    if source == "amendment"
+                    else actor["output_usd_per_million"]
+                ),
+            )
+            groups[actor["id"], source, *rates].append(row)
+    result = []
+    for (actor, source, input_rate, output_rate), sends in groups.items():
+        paid, held = financial_amounts(sends)
+        result.append(
+            {
+                "actor": actor,
+                "basis": source,
+                "input_cap_per_million": input_rate,
+                "output_cap_per_million": output_rate,
+                "physical_requests": len(sends),
+                "incurred_usd": paid / PICO,
+                "reserved_unsettled_usd": held / PICO,
+            }
+        )
+    return result
 
 
 def costs(rows):
@@ -314,6 +365,16 @@ def costs(rows):
         ),
         "first_attempt_undelivered_504": sum(
             r.get("first_attempt_infrastructure_failure", 0) for r in rows
+        ),
+        "undelivered_responses_errors": sum(
+            bool(
+                r.get("responses_delivery_failure")
+                or r["status"] == "quarantined_undelivered_responses"
+            )
+            for r in rows
+        ),
+        "undelivered_responses_replacement_reservations": sum(
+            r.get("responses_retry", 0) for r in rows
         ),
         "undelivered_504_replacement_reservations": sum(
             r.get("timeout_retry", 0) for r in rows
@@ -440,6 +501,57 @@ def qualification(study, actor, harness, bills):
         "status_counts": dict(collections.Counter(r["status"] for r in attempts)),
         "billing": costs(bills),
     }
+
+
+def intervention_counts(turns):
+    """Measure visible hints against the next actor decision in the same turn."""
+    counts = collections.Counter(episodes=1)
+    first_failure = None
+    for number, turn in enumerate(turns, 1):
+        status = turn["status"]
+        if first_failure is None:
+            if status in {
+                "actor_output_limited",
+                "actor_output_stopped",
+                "budget_exhausted",
+            }:
+                first_failure = status
+            elif status == "completed" and not turn["grade"]["success"]:
+                first_failure = "grader"
+            if first_failure:
+                counts[f"first_failure_turn_{number}_{first_failure}"] += 1
+        pending = []
+        for event in turn.get("trace", []):
+            if event.get("event") == "actor":
+                calls = event.get("calls")
+                if isinstance(calls, list):
+                    counts["named_hints_with_next_decision"] += len(pending)
+                    counts["next_decision_included_tool"] += sum(
+                        tool in calls for tool in pending
+                    )
+                else:
+                    counts["named_hints_missing_call_list"] += len(pending)
+                pending.clear()
+                continue
+            if event.get("event") != "tool":
+                continue
+            advice = event.get("advisor") or {}
+            if advice:
+                counts["assessed_steps"] += 1
+            feedback = advice.get("feedback") or ""
+            if not feedback.strip():
+                continue
+            counts["attached_hints"] += 1
+            strategy = advice.get("strategy")
+            if strategy in {"CONTINUE", "GATHER", "RETRY", "REPLAN"}:
+                counts["hint_" + strategy] += 1
+            tool = advice.get("tool")
+            if tool and tool != "NO_TOOL" and f"Suggested tool: {tool}." in feedback:
+                pending.append(tool)
+        counts["named_hints_without_next_decision"] += len(pending)
+    if first_failure is None:
+        counts["passed"] += 1
+    return counts
 
 
 def _telemetry_turn(t):
@@ -625,6 +737,9 @@ def build(study, design=None, *, as_of=None):
             cache[key] = {
                 "id": ident,
                 "status": r["status"],
+                "interventions": intervention_counts(r["turns"])
+                if verdict is not None
+                else {},
                 "turns": current_turns,
                 "completed_grades": [
                     t.get("grade", {}).get("success")
@@ -678,6 +793,7 @@ def build(study, design=None, *, as_of=None):
     full = set(included)
     raw, have_ledger = billing(study)
     timed_out = timeouts.affected_turns(raw)
+    undelivered = timeouts.affected_turns(raw, include_responses=True)
     state_origins = waves.origins(study, cache)
 
     def resources(rows):
@@ -710,6 +826,9 @@ def build(study, design=None, *, as_of=None):
         actor, harness, arm = cell
         recs = [cache[(*cell, c)] for c in cases if (*cell, c) in cache]
         in_prefix = [r for r in recs if r["id"] in full]
+        interventions = collections.Counter()
+        for receipt in in_prefix:
+            interventions.update(receipt["interventions"])
         candidates.append(
             {
                 "actor": actor,
@@ -719,6 +838,7 @@ def build(study, design=None, *, as_of=None):
                 "observed": resources(recs),
                 "all_recovery": _attempts(recs),
                 "prefix_recovery": _attempts(in_prefix),
+                "prefix_interventions": dict(interventions),
                 "prefix_status_counts": dict(
                     collections.Counter(r["status"] for r in in_prefix)
                 ),
@@ -773,9 +893,34 @@ def build(study, design=None, *, as_of=None):
                     timed_out,
                     ledger_present=have_ledger,
                 ),
+                "delivery_sensitivity": timeouts.sensitivity(
+                    included,
+                    ((actor, harness, "silence"), cell),
+                    verdicts,
+                    cache,
+                    undelivered,
+                    ledger_present=have_ledger,
+                ),
                 **scores,
             }
         )
+    # Resample families jointly across actors and harnesses, including the
+    # shared control only once within each advisor comparison.
+    pooled = []
+    for advisor in cfg["conditions"]:
+        if advisor == "silence":
+            continue
+        pairs = [
+            (
+                case,
+                verdicts[actor, harness, "silence", case],
+                verdicts[actor, harness, advisor, case],
+            )
+            for actor, harness, arm in cells
+            if arm == advisor
+            for case in included
+        ]
+        pooled.append({"condition": advisor, **contrast(pairs)})
     return {
         "study": cfg["name"],
         "observation_clock_utc": as_of,
@@ -792,15 +937,20 @@ def build(study, design=None, *, as_of=None):
         "quality_status": "available" if prefix else "no_complete_common_block",
         "blocks": blocks,
         "contrasts": quality,
+        "exploratory_pooled_contrasts": pooled,
         "cells": candidates,
         "qualification": results,
         "ledger_present": have_ledger,
+        "ordinary_episodes_with_undelivered_decisions": len(undelivered)
+        if have_ledger
+        else None,
         "ordinary_episodes_with_undelivered_504": len(timed_out)
         if have_ledger
         else None,
         "prefix_observed": resources([r for r in cache.values() if r["id"] in full]),
         "ordinary_observed": resources(list(cache.values())),
         "study_billing": costs(raw),
+        "study_tariff_periods": tariff_periods(raw, cfg["actors"]),
         "ordinary_billing": costs([r for r in raw if r["phase"] == "ordinary"]),
         "prefix_billing": costs(
             [
@@ -874,7 +1024,7 @@ def render(result):
     lines.extend(
         timeouts.markdown(
             result["contrasts"],
-            result["ordinary_episodes_with_undelivered_504"],
+            result["ordinary_episodes_with_undelivered_decisions"],
             result["ledger_present"],
         )
     )
@@ -907,6 +1057,21 @@ def render(result):
                 "physical requests at the registered price. Pending episodes contribute to "
                 "operational coverage until their task grades are available."
             )
+        if result.get("study_tariff_periods"):
+            lines.extend(
+                [
+                    "",
+                    "### Price ceilings across the study, including qualification",
+                    "",
+                    "| Actor | Basis | Input / output USD per million | Physical requests | Confirmed USD | Reserved USD |",
+                    "| --- | --- | ---: | ---: | ---: | ---: |",
+                ]
+            )
+            for row in result["study_tariff_periods"]:
+                lines.append(
+                    f"| {row['actor']} | {row['basis']} | {row['input_cap_per_million']} / {row['output_cap_per_million']} | "
+                    f"{row['physical_requests']} | {row['incurred_usd']:.7f} | {row['reserved_unsettled_usd']:.7f} |"
+                )
     scheduling = result["ordinary_observed"]["scheduling"]
     lines.extend(
         [
@@ -958,6 +1123,28 @@ def render(result):
             )
     p = result["prefix_observed"]
     if result["complete_prefix_blocks"]:
+        lines.extend(
+            [
+                "",
+                "## Exploratory averages across the fixed actor and harness panel",
+                "",
+                "Each case contributes one pair per actor and harness for each advisor. The interval resamples entire task families jointly. The same control appears in both comparisons.",
+                "",
+                "| Advisor | Pairs | Rescue / harm / tie | Change, pp | Family interval, pp |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for row in result.get("exploratory_pooled_contrasts", []):
+            interval = row["family_ci95"]
+            bounds = (
+                f"{100 * interval[0]:+.2f} to {100 * interval[1]:+.2f}"
+                if interval
+                else "n/a"
+            )
+            lines.append(
+                f"| {row['condition']} | {row['paired']} | {row['rescued']} / {row['harmed']} / {row['tied']} | "
+                f"{100 * row['delta']:+.2f} | {bounds} |"
+            )
         lines.extend(
             [
                 "",

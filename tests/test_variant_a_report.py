@@ -11,9 +11,34 @@ from testing.bench.variant_a_report import (
     build,
     costs,
     exposure,
+    intervention_counts,
     paired_actor_cost,
     render,
+    tariff_periods,
 )
+
+
+def test_tariff_periods_use_actual_charges_and_keep_prior_reserves():
+    actors = [
+        {"id": "a", "input_usd_per_million": 0.0507, "output_usd_per_million": 0.2028}
+    ]
+    prior = {
+        "actor_id": "a",
+        "status": "quarantined_price_refusal",
+        "cost_pico": None,
+        "reserved_pico": PICO,
+    }
+    current = {
+        **prior,
+        "status": "settled",
+        "cost_pico": PICO // 5,
+        "amended_input_rate": "0.30",
+        "amended_output_rate": "1.20",
+    }
+    old, new = tariff_periods([prior, current], actors)
+    assert old["basis"] == "registration" and old["reserved_unsettled_usd"] == 1
+    assert new["basis"] == "amendment" and new["reserved_unsettled_usd"] == 0
+    assert new["input_cap_per_million"] == 0.3 and new["incurred_usd"] == 0.2
 
 
 def test_paired_actor_cost_bounds_include_retries_and_ignore_other_cases():
@@ -125,6 +150,40 @@ def test_matched_rescue_harm_and_ties_ignore_partial_block(tmp_path):
     )
     assert small["primary"] and not large["primary"] and large["delta"] == 0.5
     assert result["cells"][0]["unattempted_cases"] == 3
+    assert result["exploratory_pooled_contrasts"][0]["family_ci95"] == [-1, 1]
+    assert (
+        result["cells"][0]["prefix_interventions"][
+            "first_failure_turn_1_budget_exhausted"
+        ]
+        == 1
+    )
+
+
+def test_parallel_hints_match_only_the_next_actor_in_the_same_turn():
+    def hint(tool):
+        return {
+            "event": "tool",
+            "advisor": {"tool": tool, "feedback": f"Suggested tool: {tool}."},
+        }
+
+    def decision(*tools):
+        return {"event": "actor", "calls": list(tools)}
+
+    turns = [
+        {
+            "status": "completed",
+            "grade": {"success": False},
+            "trace": [hint("a"), hint("b"), decision("b"), decision("a"), hint("c")],
+        },
+        {"status": "actor_output_limited", "trace": [decision("c")]},
+    ]
+    counts = intervention_counts(turns)
+    assert counts["first_failure_turn_1_grader"] == 1
+    assert counts["first_failure_turn_2_actor_output_limited"] == 0
+    assert counts["attached_hints"] == 3
+    assert counts["named_hints_without_next_decision"] == 1
+    assert counts["named_hints_with_next_decision"] == 2
+    assert counts["next_decision_included_tool"] == 1
 
 
 def test_separate_queue_gpu_and_unknown_charge():

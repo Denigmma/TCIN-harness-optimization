@@ -30,19 +30,19 @@ if __package__ in (None, ""):
 from scripts.remote_advisor import (
     atomic,
     quota_snapshot,
-    recover_warm,
     restricted_environment,
 )
 from scripts.remote_advisor_kaggle import PREDICTION_HASH, ROOT
+from scripts.remote_advisor_verify import archive_digests
 from tcin_harness.remote_advisor import (
     DEFAULT_QUEUE,
     MODEL_FILES_HASH,
     PROTOCOL,
     TIERS,
-    AdvisorQueue,
     canonical,
     request,
 )
+from tcin_harness.remote_advisor_crypto import FILE_TRANSPORT
 
 WAVE_PROTOCOL = "variant-a-gpu-waves-v1"
 MAX_HEARTBEAT_AGE = 45
@@ -111,7 +111,23 @@ def checked_proof(home, session):
     claimed_sha = meta.get("prewarm_receipt_sha256")
     if claimed_sha is not None and claimed_sha != sha:
         raise WaveUnavailable("Changed probe receipt")
+    extra = {}
+    if meta.get("transport") is not None or proof.get("transport") is not None:
+        if (
+            meta.get("transport") != FILE_TRANSPORT
+            or proof.get("transport") != FILE_TRANSPORT
+            or meta.get("phase") not in {"verified", "complete"}
+            or meta["terminal_receipt_sha256"] != proof.get("terminal_receipt_sha256")
+        ):
+            raise WaveUnavailable("Inconsistent private packet registration")
+        archive_digests(folder, meta)
+        extra = {
+            "transport": FILE_TRANSPORT,
+            "terminal_receipt_sha256": meta["terminal_receipt_sha256"],
+            "kernel_slug": meta["kernel"],
+        }
     return {
+        **extra,
         "session": session,
         "version": proof["version"],
         "prewarm_receipt_sha256": sha,
@@ -157,6 +173,11 @@ def _verify_result(queue_dir, request_id, tier):
                     raise WaveUnavailable("Conflicting completion provenance")
                 completed = saved[1]
     evidence = checked_proof(home, owner)
+    if evidence.get("transport") == FILE_TRANSPORT:
+        folder = home / "sessions" / owner
+        hashes = archive_digests(folder, read(folder / "controller.json"))
+        if hashes.get(request_id) != hashlib.sha256(raw.encode()).hexdigest():
+            raise WaveUnavailable("Private result differs from the signed packet")
     result = json.loads(raw)
     value = result["value"]
     names = {r["name"] for r in job["record"]["tools"]} | {"NO_TOOL"}
@@ -269,6 +290,7 @@ def _verify_supervisor(queue_dir, design):
     now = time.time()
     if (
         state["protocol"] != WAVE_PROTOCOL
+        or state.get("transport") != FILE_TRANSPORT
         or state["nonce"] != binding["nonce"]
         or state["queue"] != str(home.resolve())
         or {tier: digest(v["sha256"]) for tier, v in design["checkpoints"].items()}
@@ -391,29 +413,21 @@ def worker_args(home, marker, kind, pending, done, available, reserve):
     maximum = min(1800 if kind == "backlog" else 1200, permitted)
     if maximum < 600:
         return None
-    args = [
+    return [
         sys.executable,
         str(ROOT / "scripts/remote_advisor.py"),
-        "serve",
+        "batch",
         "--queue-dir",
         str(home),
-        "--prewarm",
         "--publish-probe-to",
         str(marker),
         "--batch-size",
-        "48",
-        "--idle-seconds",
-        "12" if kind == "backlog" else "120",
+        str(min(pending, 300)),
         "--max-seconds",
         str(maximum),
-        "--max-sessions",
-        "1",
         "--free-reserve-seconds",
         str(reserve),
     ]
-    if kind == "backlog":
-        args.extend(["--stop-after", str(done + pending + 4)])
-    return args
 
 
 class Heartbeat:
@@ -433,6 +447,7 @@ class Heartbeat:
         atomic(home / "wave-identity.json", ident)
         self.state = {
             "protocol": WAVE_PROTOCOL,
+            "transport": FILE_TRANSPORT,
             "nonce": ident["nonce"],
             "queue": str(home.resolve()),
             "pid": os.getpid(),
@@ -488,16 +503,6 @@ def worker_locked(home):
     return False
 
 
-def reconcile_previous(home):
-    """Reclaim only a confirmed terminal version after a controller interruption."""
-    with (home / "dispatcher.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return
-        recover_warm(AdvisorQueue(home))
-
-
 def record(home, event, **info):
     with (home / "wave-events.jsonl").open("a") as stream:
         stream.write(canonical({"event": event, "utc": time.time(), **info}) + "\n")
@@ -523,7 +528,6 @@ def supervise(args):
         child = None
         failed_versions = 0
         cooldown = 0.0
-        next_reconcile = 0.0
         last_quota = time.monotonic()
         record(
             home,
@@ -572,8 +576,6 @@ def supervise(args):
                 stopping = (home / "wave-stop").exists()
                 if stopping and child is None:
                     break
-                if stopping and child is not None:
-                    (home / "serve-drain").touch()
                 if failed_versions >= 2:
                     hb.update(status="transport_hold", quota=quota)
                     time.sleep(5)
@@ -620,25 +622,40 @@ def supervise(args):
                     hb.update(status="admission_hold", quota=quota)
                     time.sleep(3)
                     continue
-                if current.get("phase") not in {"complete", "failed"}:
-                    hb.update(status="transport_hold", quota=quota)
-                    if current.get("version") and time.monotonic() >= next_reconcile:
-                        next_reconcile = time.monotonic() + 60
-                        try:
-                            reconcile_previous(home)
-                        except (
-                            RuntimeError,
-                            ValueError,
-                            OSError,
-                            subprocess.SubprocessError,
-                        ) as err:
-                            record(
-                                home,
-                                "pending_reconciliation",
-                                version=current["version"],
-                                reason=type(err).__name__,
+                if current.get("phase") not in {"complete", "failed", None}:
+                    if (
+                        current.get("transport") != FILE_TRANSPORT
+                        or current.get("phase") == "submitting"
+                    ):
+                        hb.update(status="transport_hold", quota=quota)
+                        time.sleep(5)
+                        continue
+                    if time.monotonic() >= cooldown:
+                        cmd = [
+                            sys.executable,
+                            str(ROOT / "scripts/remote_advisor.py"),
+                            "recover",
+                            "--queue-dir",
+                            str(home),
+                            "--publish-probe-to",
+                            str(args.probe_marker.resolve()),
+                            "--free-reserve-seconds",
+                            str(args.reserve_seconds),
+                        ]
+                        with (home / "wave-worker.log").open("a") as stream:
+                            child = subprocess.Popen(
+                                cmd,
+                                cwd=ROOT,
+                                stdout=stream,
+                                stderr=stream,
+                                env=restricted_environment(),
                             )
-                    time.sleep(5)
+                        record(
+                            home,
+                            "resume_private_packet",
+                            version=current.get("version"),
+                        )
+                    time.sleep(3)
                     continue
                 if time.monotonic() < cooldown:
                     hb.update(status="transport_hold", quota=quota)
@@ -715,9 +732,9 @@ def main():
         help="Require an explicit local release before submitting any new GPU version",
     )
     args = parser.parse_args()
-    if not 1 <= args.min_pending <= 300 or args.reserve_seconds < 0:
+    if not 1 <= args.min_pending <= 300 or args.reserve_seconds < 300:
         parser.error(
-            "Choose 1 to 300 natural parked states and a nonnegative free-quota reserve"
+            "Choose 1 to 300 natural parked states and a free-quota reserve of at least 300 seconds"
         )
     if args.command in {"serve", "resume"}:
         if args.command == "resume":
