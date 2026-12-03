@@ -471,6 +471,12 @@
       "admission": {
         "status": "no_admission_manifest"
       },
+      "sealed_file_packet": {
+        "exact_input_set_verified": true,
+        "ordinary_states_at_packaging": 27,
+        "all_predictions_published_after_local_verification": true,
+        "format": "kaggle-private-files-v1"
+      },
       "status": "complete_verified",
       "verified_native_forwards": 31,
       "verified_probe_forwards": 4,

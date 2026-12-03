@@ -134,6 +134,7 @@ def preflight(study, design):
         "tests/test_paid_price_refusal.py",
         "tests/test_paid_price_recovery.py",
         "tests/test_variant_a_price_resume.py",
+        "tests/test_variant_a_route_schedule.py",
         "tests/test_variant_a_price_parking.py",
         "tests/test_variant_a_operator_drain.py",
         "tests/test_paid_transport_overlap.py",
@@ -489,6 +490,7 @@ def run_block(
                 study, job, receipt
             ),
             monitor_gpu=gpu_waves,
+            route_breaks=gpu_waves,
             control=control,
             wait_for_supervisor=wait_for_supervisor,
             billing_delay=(

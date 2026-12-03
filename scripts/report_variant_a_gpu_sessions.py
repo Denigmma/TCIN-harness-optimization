@@ -267,6 +267,19 @@ def summarize_session(home, folder, controller, samples, controls):
         result["admission"] = check_admission(
             home, controller.get("submitted_at"), ordinary
         )
+        if file_mode:
+            manifest = read(folder / "packet-manifest.json")
+            expected = set(manifest["ids"]) - probes
+            if expected != {row["id"] for row in ordinary}:
+                raise ValueError(
+                    "Authenticated packet differs from its ordinary state manifest"
+                )
+            result["sealed_file_packet"] = {
+                "exact_input_set_verified": True,
+                "ordinary_states_at_packaging": len(expected),
+                "all_predictions_published_after_local_verification": True,
+                "format": FILE_TRANSPORT,
+            }
     return {
         **result,
         "status": status,

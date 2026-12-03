@@ -598,6 +598,51 @@ def _restore_retry_queue(study, jobs, billing_delay, prices):
     return restored
 
 
+def route_backoff(study):
+    """Reconstruct short admission pauses from closed ordinary decisions only.
+
+    Each registered actor has one pinned provider. A settled request resets its
+    streak. The existing financial gate remains authoritative for every send.
+    """
+    path = study / "billing.sqlite3"
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        rows = db.execute("""
+            WITH successful AS (
+              SELECT actor_id, max(id) AS last_id FROM paid_requests
+              WHERE phase='ordinary' AND status='settled' GROUP BY actor_id
+            ), streak AS (
+              SELECT r.actor_id, max(r.id) AS source, count(*) AS n
+              FROM paid_requests r LEFT JOIN successful s ON s.actor_id=r.actor_id
+              WHERE r.phase='ordinary' AND r.id>coalesce(s.last_id,0)
+                AND ((r.status='quarantined_429' AND r.error_code='unexpected_http_429')
+                  OR (r.status='rejected' AND r.error_code='http_429'))
+              GROUP BY r.actor_id HAVING count(*)>=2
+            )
+            SELECT streak.actor_id,source,n,coalesce(
+                (SELECT min(created_utc) FROM paid_audits
+                 WHERE request_id=source AND event IN ('unknown','rejected')),r.ended_utc)
+            FROM streak JOIN paid_requests r ON r.id=source
+        """).fetchall()
+    return {
+        actor: (source, at + (180, 360, 720, 900)[min(count, 5) - 2], count)
+        for actor, source, count, at in rows
+    }
+
+
+def _waiting_route_case(study, job):
+    """Identify local terminal receipts and queued GPU work without resuming the actor."""
+    from testing.bench.variant_a_runner import arm_dir
+
+    path = arm_dir(study, *job[:3]) / "receipts" / (job[-1] + ".json")
+    receipt = journal.read_json(path) if path.is_file() else {}
+    if receipt.get("status") == "awaiting_gpu":
+        cp = receipt["wave_checkpoint"]
+        if cp["job"] != list(job):
+            raise ValueError("Route pause does not match queued GPU receipt")
+        return False, cp["request_id"]
+    return receipt.get("status") in {"completed", "actor_failure"}, None
+
+
 def schedule(
     study,
     design,
@@ -613,6 +658,7 @@ def schedule(
     billing_delay=None,
     price_gate=None,
     monitor_gpu=True,
+    route_breaks=False,
     control=None,
 ):
     """Use one worker only while an episode can make progress under its current condition."""
@@ -631,6 +677,8 @@ def schedule(
     )
     mature = []
     parked = {}
+    deferred = {}
+    announced = set()
     released_sources = {}
     active = {}
     holds = []
@@ -659,7 +707,13 @@ def schedule(
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             while (
-                mature or remaining or active or parked or rate_limited or prices.jobs
+                mature
+                or remaining
+                or active
+                or parked
+                or rate_limited
+                or prices.jobs
+                or deferred
             ):
                 draining = bool(control and control.requested())
                 if not holds and not draining:
@@ -670,6 +724,7 @@ def schedule(
                         or parked
                         or rate_limited
                         or prices.gpu
+                        or deferred
                     ):
                         tick()
                     release_due()
@@ -684,6 +739,18 @@ def schedule(
                             if found[0]:
                                 remaining.append(job)
                                 del parked[job]
+                    routes = route_backoff(study) if route_breaks else {}
+                    for job, (priority, _) in list(deferred.items()):
+                        if job[0] in routes and (
+                            time.time() < routes[job[0]][1]
+                            or any(j[0] == job[0] for j in active.values())
+                        ):
+                            continue
+                        del deferred[job]
+                        if priority:
+                            heapq.heappush(mature, (order[job], job))
+                        else:
+                            remaining.append(job)
                     if frontier and (mature or remaining or active):
                         clear_frontier(queue_dir)
                         frontier = False
@@ -697,6 +764,25 @@ def schedule(
                         )
                         if prices.defer(job):
                             continue
+                        if job[0] in routes:
+                            source, deadline, streak = routes[job[0]]
+                            known, pending_key = _waiting_route_case(study, job)
+                            if not known and (
+                                time.time() < deadline
+                                or any(j[0] == job[0] for j in active.values())
+                            ):
+                                deferred[job] = priority, pending_key
+                                if source not in announced:
+                                    announce(
+                                        study,
+                                        "route_backoff",
+                                        actor=job[0],
+                                        source_request_id=source,
+                                        not_before_utc=deadline,
+                                        consecutive_429=streak,
+                                    )
+                                    announced.add(source)
+                                continue
                         handle = (
                             control.submit(pool, run, job)
                             if control
@@ -719,16 +805,32 @@ def schedule(
                 if not active:
                     if control and control.requested():
                         break
-                    if draining or holds or not (parked or rate_limited or prices.jobs):
+                    if (
+                        draining
+                        or holds
+                        or not (parked or rate_limited or prices.jobs or deferred)
+                    ):
                         break
                     pending = set(parked.values()) | prices.pending_gpu(queue)
+                    gpu_ids = {key for _, key in deferred.values() if key}
+                    if gpu_ids and monitor_gpu:
+                        states = queue.read(sorted(gpu_ids))
+                        if set(states) != gpu_ids or any(
+                            error for _, error in states.values()
+                        ):
+                            raise ValueError(
+                                "A route-paused GPU state is missing or failed"
+                            )
+                        pending.update(
+                            key for key, (result, _) in states.items() if not result
+                        )
                     if pending and monitor_gpu:
                         publish_frontier(queue_dir, block, sorted(pending))
                         frontier = True
                     elif frontier:
                         clear_frontier(queue_dir)
                         frontier = False
-                    waiting = not (pending or parked or rate_limited)
+                    waiting = not (pending or parked or rate_limited or deferred)
                     prices.heartbeat(
                         "waiting_for_route" if waiting else "draining", done, queue
                     )
