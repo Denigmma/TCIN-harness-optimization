@@ -325,11 +325,30 @@ def pending_rate_limit(study, job, receipt, *, allow_429=True, allow_504=False):
     ):
         return None
     failed = receipt["turns"][-1]
-    if failed.get("error_class") not in {"PaidError", "AwaitingOtherBilling"}:
+    from testing.bench.variant_a_gate import is_cold_frame_receipt, sealed_codex_proof
+
+    cold = is_cold_frame_receipt(receipt)
+    if not cold and failed.get("error_class") not in {
+        "PaidError",
+        "AwaitingOtherBilling",
+    }:
         return None
     model, harness, condition, ident = job
     turn = len(_prefix(receipt)) + 1
     rows = _requests(study, "ordinary", model, harness, condition, ident, turn)
+    if cold:
+        scope = {
+            "episode_id": episode_key("ordinary", *job),
+            "turn": turn,
+            "harness_id": harness,
+            "condition": condition,
+            "actor_id": model,
+            "phase": "ordinary",
+        }
+        archive = arm_dir(study, *job[:3]) / "attempts" / ident
+        if sealed_codex_proof(study, scope, receipt, rows, archive):
+            return rows[-1]["id"], 0.0, "codex_frame_replay"
+        return None
     if (
         not rows
         or failed.get("metrics", {}).get("model_calls") != len(rows) - 1
@@ -406,10 +425,20 @@ def _prepare_recovery(
     problem = receipt.get("problem") or (
         receipt["turns"][-1].get("error_class") if receipt["turns"] else None
     )
-    if problem not in {"AdvisorTimeout", "PaidError", "AwaitingOtherBilling"}:
+    from testing.bench.variant_a_gate import (
+        is_cold_frame_receipt,
+        no_send_proof,
+        sealed_codex_proof,
+    )
+
+    cold = is_cold_frame_receipt(receipt)
+    if not cold and problem not in {
+        "AdvisorTimeout",
+        "PaidError",
+        "AwaitingOtherBilling",
+    }:
         return receipt, None
     rows = _requests(study, phase, model, harness, condition, ident, turn)
-    from testing.bench.variant_a_gate import no_send_proof
 
     scope = {
         "episode_id": episode_key(phase, model, harness, condition, ident),
@@ -424,6 +453,12 @@ def _prepare_recovery(
         if problem in {"PaidError", "AwaitingOtherBilling"}
         else None
     )
+    if cold:
+        proof = sealed_codex_proof(
+            study, scope, receipt, rows, folder / "attempts" / ident
+        )
+        if not proof:
+            return receipt, None
     if (not rows and not proof) or any(r["status"] != "settled" for r in rows[:-1]):
         return receipt, None
     last = rows[-1] if rows else None
@@ -519,6 +554,8 @@ def _prepare_recovery(
         event["retry_policy"] = policy
     if proof:
         event["no_send"] = proof
+    if cold:
+        event["cold_restart_target"] = [turn, proof["ordinal"], proof["payload_sha256"]]
     if reconciled:
         event["reconciled_request_id"] = last["id"]
     record.update(

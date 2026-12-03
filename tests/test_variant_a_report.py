@@ -5,7 +5,37 @@ import operator
 from itertools import product
 
 from testing.bench import journal
-from testing.bench.variant_a_report import arm_path, build, costs, exposure, render
+from testing.bench.variant_a_report import (
+    PICO,
+    arm_path,
+    build,
+    costs,
+    exposure,
+    paired_actor_cost,
+    render,
+)
+
+
+def test_paired_actor_cost_bounds_include_retries_and_ignore_other_cases():
+    def row(case, status, cost, reserve):
+        return {
+            "episode_id": "scope/" + case,
+            "status": status,
+            "cost_pico": cost * PICO if cost is not None else None,
+            "reserved_pico": reserve * PICO,
+        }
+
+    cases = {"a", "b"}
+    control = [row("a", "settled", 1, 5), row("b", "settled", 2, 4)]
+    treatment = [row("a", "settled", 3, 5), row("b", "settled", 1, 6)]
+    control.append(row("a", "quarantined_429", None, 2))
+    treatment.extend([row("b", "audit_hold", 1, 2), row("c", "unknown", None, 9)])
+    result = paired_actor_cost(cases, control, treatment)
+    assert result["control_usd_per_case_bounds"] == [1.5, 2.5]
+    assert result["advised_usd_per_case_bounds"] == [2.5, 3.0]
+    assert result["incremental_usd_per_case_bounds"] == [0, 1.5]
+    assert paired_actor_cost({"a", "b", "c"}, control, treatment) is None
+    assert paired_actor_cost(set(), control, treatment) is None
 
 
 def design():

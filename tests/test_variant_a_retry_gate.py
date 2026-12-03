@@ -188,3 +188,156 @@ def test_changed_identity_or_unavailable_retry_fails_closed(incident, defect):
             (json.dumps(event), gate),
         )
     assert no_send_proof(study, SCOPE, receipt, rows) is None
+
+
+def test_cross_midnight_unissued_codex_frame_allows_one_hash_bound_cold_restart(
+    tmp_path,
+):
+    import copy
+
+    from test_variant_a_waves import clock_input
+
+    from tcin_harness.codex_wire import sha
+    from testing.bench import variant_a_runner as runner
+    from testing.bench.variant_a_gate import (
+        GuardedClient,
+        UnissuedCodexFrameMismatch,
+        request_hash,
+    )
+    from testing.bench.variant_a_waves import EpisodeClock
+
+    original = clock_input("2026-12-02")
+    actor = original["model"]
+    cap = original["max_output_tokens"]
+    second = copy.deepcopy(original)
+    second["input"].append(
+        {"type": "function_call_output", "call_id": "c01", "output": "stock=5"}
+    )
+    authorized = request_hash(second, "responses", cap)
+    case = "test-07"
+    scope = {
+        **SCOPE,
+        "actor_id": actor,
+        "episode_id": runner.episode_key(
+            "ordinary", actor, "codex-cli", "silence", case
+        ),
+    }
+    first_sha = request_hash(original, "responses", cap)
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        db.executescript(billing._SCHEMA)
+        insert(db, 1, scope["episode_id"], 1, "settled", first_sha)
+        db.execute("update paid_requests set actor_id=? where id=1", (actor,))
+        insert(db, 2, "independent-blocker", 1, "settled", SHA)
+        audit(db, 2, "reserve")
+        audit(
+            db,
+            None,
+            "scope_no_send",
+            {
+                **scope,
+                "ordinal": 2,
+                "endpoint": "responses",
+                "payload_sha256": authorized,
+                "blocking_request_ids": [2],
+                "scope_key": journal.digest([*(scope[k] for k in SCOPE_FIELDS), 2]),
+            },
+        )
+        audit(db, 2, "settled")
+    folder = runner.arm_dir(tmp_path, actor, "codex-cli", "silence")
+
+    def recover(r):
+        return runner._prepare_recovery(
+            tmp_path,
+            "ordinary",
+            actor,
+            "codex-cli",
+            "silence",
+            case,
+            r,
+            folder,
+            retry_rejected_429=False,
+        )[0]
+
+    def failed(problem, frame, recovery=()):
+        trace = [
+            {"event": "tool", "tool": "desk_stock", "observation": {"stock": 5}},
+            {
+                "event": "codex_transport",
+                "requests": [
+                    {
+                        "actor_model": actor,
+                        "response_id": "cached-first",
+                        "provider_body_sha256": sha(original),
+                    },
+                    {"actor_model": actor, "provider_body_sha256": sha(frame)},
+                ],
+            },
+        ]
+        return {
+            "id": case,
+            "status": "infrastructure_error",
+            "problem": problem,
+            "recovery": list(recovery),
+            "turns": [
+                {
+                    "status": "infrastructure_error",
+                    "error_class": problem,
+                    "trace": trace,
+                    "history": [],
+                    "state": {"stock": 5},
+                    "metrics": {"model_calls": 1, "tool_calls": 1},
+                }
+            ],
+        }
+
+    archived = failed("AwaitingOtherBilling", second)
+    ready = recover(archived)
+    proof = ready["recovery"][-1]["no_send"]
+    assert ready["status"] == "ready" and proof["payload_sha256"] == authorized
+    seen = []
+
+    class Local:
+        max_output_tokens = cap
+
+        def post_responses(self, body):
+            seen.append(request_hash(body, "responses", cap))
+
+    clock = EpisodeClock(tmp_path / "clock.json")
+    clock.apply(original, actor, cap, None)
+    guard = GuardedClient(Local(), proof)
+    guard.post_responses(original)
+    drift = copy.deepcopy(second)
+    drift["input"].append(clock_input("2026-12-03")["input"][0])
+    with pytest.raises(UnissuedCodexFrameMismatch):
+        guard.post_responses(clock.apply(drift, actor, cap, None))
+    assert seen == [first_sha]
+    broken = failed("UnissuedCodexFrameMismatch", drift, ready["recovery"])
+    assert (
+        recover({**broken, "problem": "ValueError"})["status"] == "infrastructure_error"
+    )
+    changed = copy.deepcopy(broken)
+    changed["turns"][0]["history"] = [{"role": "user", "content": "changed"}]
+    assert recover(changed)["status"] == "infrastructure_error"
+    job = actor, "codex-cli", "silence", case
+    assert runner.pending_rate_limit(tmp_path, job, broken) == (
+        1,
+        0.0,
+        "codex_frame_replay",
+    )
+    resumed = recover(broken)
+    assert resumed["status"] == "ready" and resumed["recovery"][-1][
+        "cold_restart_target"
+    ] == [1, 2, authorized]
+    fresh = GuardedClient(Local(), resumed["recovery"][-1]["no_send"])
+    exact = copy.deepcopy(second)
+    exact["input"][0] = clock_input("2026-12-03")["input"][0]
+    fresh.post_responses(clock.apply(clock_input("2026-12-03"), actor, cap, None))
+    fresh.post_responses(clock.apply(exact, actor, cap, None))
+    assert seen == [first_sha, first_sha, authorized]
+    again = failed("UnissuedCodexFrameMismatch", drift, resumed["recovery"])
+    assert runner.pending_rate_limit(tmp_path, job, again) is None
+    assert recover(again)["status"] == "infrastructure_error"
+    with sqlite3.connect(tmp_path / "billing.sqlite3") as db:
+        insert(db, 3, scope["episode_id"], 2, "settled", authorized)
+        db.execute("update paid_requests set actor_id=? where id=3", (actor,))
+    assert recover(broken)["status"] == "infrastructure_error"

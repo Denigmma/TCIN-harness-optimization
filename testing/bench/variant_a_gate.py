@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -21,6 +22,14 @@ def request_hash(body, api, limit):
     return hashlib.sha256(raw).hexdigest()
 
 
+# Before typed diagnostics, this single verified cold-replay incident recorded ValueError.
+LEGACY_CODEX_FRAME = "6f7a1a39633ceb6f3ea869c0f505fe34bb7249c95a3d780591dff933636c05a0"
+
+
+class UnissuedCodexFrameMismatch(ValueError):
+    """The saved Responses ordinal failed its hash check before entering billing."""
+
+
 class GuardedClient:
     """Verify the unissued decision before the original bound client can reserve it."""
 
@@ -35,11 +44,16 @@ class GuardedClient:
         if self.ordinal != self.proof["ordinal"]:
             return
         kind = self.proof["digest_kind"]
+        if endpoint != self.proof["endpoint"]:
+            raise ValueError("The unissued request changed endpoint")
         if (
-            endpoint != self.proof["endpoint"]
-            or request_hash(body, kind, self.max_output_tokens)
+            request_hash(body, kind, self.max_output_tokens)
             != self.proof["payload_sha256"]
         ):
+            if endpoint == kind == "responses":
+                raise UnissuedCodexFrameMismatch(
+                    "Codex changed the sealed Responses request before send"
+                )
             raise ValueError(
                 "The unissued request does not match its saved transport boundary"
             )
@@ -54,6 +68,87 @@ class GuardedClient:
 
 
 SCOPE_FIELDS = ("episode_id", "turn", "harness_id", "condition", "actor_id", "phase")
+
+
+def _unissued_frame(turn, ordinal, scope):
+    traces = [e for e in turn["trace"] if e["event"] == "codex_transport"]
+    if len(traces) != 1:
+        return None
+    frames = traces[0].get("requests", [])
+    if (
+        len(frames) != ordinal
+        or any(f.get("actor_model") != scope["actor_id"] for f in frames)
+        or not all(f.get("response_id") for f in frames[:-1])
+        or {"response_id", "usage", "generation_id"} & frames[-1].keys()
+    ):
+        return None
+    return frames[-1].get("provider_body_sha256")
+
+
+def is_cold_frame_receipt(receipt):
+    """Recognize the typed no-send boundary and the single archived pre-diagnostic incident."""
+    problem = receipt.get("problem")
+    return problem == "UnissuedCodexFrameMismatch" or (
+        problem == "ValueError" and journal.digest(receipt) == LEGACY_CODEX_FRAME
+    )
+
+
+def sealed_codex_proof(study, scope, receipt, rows, archive):
+    """Authorize one fresh CLI reconstruction of an already sealed and still unissued ordinal."""
+    problem = receipt.get("problem")
+    if (
+        scope["harness_id"] != "codex-cli"
+        or scope["phase"] != "ordinary"
+        or not is_cold_frame_receipt(receipt)
+    ):
+        return None
+    recovery = receipt.get("recovery", [])
+    prior = recovery[-1] if recovery else {}
+    proof = prior.get("no_send") or {}
+    ordinal = proof.get("ordinal")
+    if (
+        prior.get("problem") != "AwaitingOtherBilling"
+        or prior.get("turn") != scope["turn"]
+        or proof.get("endpoint") != "responses"
+        or proof.get("digest_kind") != "responses"
+        or not rows
+        or ordinal != len(rows) + 1
+        or any(r["status"] != "settled" for r in rows)
+        or prior.get("last_request_id") != rows[-1]["id"]
+        or prior.get("payload_sha256") != rows[-1]["payload_sha256"]
+        or any(
+            r.get("cold_restart_target")
+            == [scope["turn"], ordinal, proof["payload_sha256"]]
+            for r in recovery
+        )
+    ):
+        return None
+    digest = prior.get("archive_sha256", "")
+    if not re.fullmatch(r"[a-f0-9]{64}", digest):
+        return None
+    previous = journal.read_json(archive / (digest + ".json"))
+    if (
+        journal.digest(previous) != digest
+        or previous.get("problem") != "AwaitingOtherBilling"
+        or previous["turns"][:-1] != receipt["turns"][:-1]
+        or no_send_proof(study, scope, previous, rows) != proof
+    ):
+        return None
+    first, current = previous["turns"][-1], receipt["turns"][-1]
+    if (
+        current.get("status") != "infrastructure_error"
+        or current.get("error_class") != problem
+        or current["metrics"].get("model_calls") != ordinal - 1
+        or any(first.get(k) != current.get(k) for k in ("history", "state"))
+        or [e for e in first["trace"] if e["event"] == "tool"]
+        != [e for e in current["trace"] if e["event"] == "tool"]
+    ):
+        return None
+    a = _unissued_frame(first, ordinal, scope)
+    b = _unissued_frame(current, ordinal, scope)
+    if not (a and b and a != b):
+        return None
+    return proof
 
 
 def scoped_requests(db, scope, *, bodies=False):

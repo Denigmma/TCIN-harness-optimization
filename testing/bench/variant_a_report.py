@@ -211,9 +211,20 @@ def billing(study):
         db.close()
 
 
+def financial_amounts(rows):
+    """Return receipted spend and remaining open financial exposure in picodollars."""
+    incurred = sum(r["cost_pico"] or 0 for r in rows)
+    held = sum(
+        max(r["reserved_pico"] - (r["cost_pico"] or 0), 0)
+        for r in rows
+        if r["status"] not in {"settled", "rejected"}
+    )
+    return incurred, held
+
+
 def costs(rows):
     counter = collections.Counter(r["status"] for r in rows)
-    closed = {"settled", "rejected"}
+    incurred, held = financial_amounts(rows)
 
     def detail(usage, names, name):
         return next(
@@ -321,13 +332,8 @@ def costs(rows):
         ),
         "episodes_with_send_reservations": len(spans),
         "status_counts": dict(counter),
-        "incurred_usd": sum(r["cost_pico"] or 0 for r in rows) / PICO,
-        "reserved_unsettled_usd": sum(
-            max(r["reserved_pico"] - (r["cost_pico"] or 0), 0)
-            for r in rows
-            if r["status"] not in closed
-        )
-        / PICO,
+        "incurred_usd": incurred / PICO,
+        "reserved_unsettled_usd": held / PICO,
         "known_input_tokens": sum(billed_input),
         "known_output_tokens": sum(billed_output),
         "requests_with_token_counts": paired_tokens,
@@ -355,6 +361,31 @@ def paired_counts(pairs):
         "both_passed": sum(b and t for b, t in pairs),
         "both_failed": sum(not b and not t for b, t in pairs),
         "delta": (rescued - harmed) / len(pairs) if pairs else None,
+    }
+
+
+def paired_actor_cost(cases, control, advised):
+    """Bound incremental API cost on the same complete cases using physical reserves."""
+    if not cases:
+        return None
+    bounds = []
+    for arm in (control, advised):
+        observed = {r["episode_id"].rsplit("/", 1)[-1] for r in arm}
+        if not cases.issubset(observed):
+            return None
+        rows = [r for r in arm if r["episode_id"].rsplit("/", 1)[-1] in cases]
+        confirmed, open_exposure = financial_amounts(rows)
+        bounds.append((confirmed, confirmed + open_exposure))
+    (c_low, c_high), (t_low, t_high) = bounds
+    scale = PICO * len(cases)
+    return {
+        "paired_episodes_per_arm": len(cases),
+        "control_usd_per_case_bounds": [c_low / scale, c_high / scale],
+        "advised_usd_per_case_bounds": [t_low / scale, t_high / scale],
+        "incremental_usd_per_case_bounds": [
+            (t_low - c_high) / scale,
+            (t_high - c_low) / scale,
+        ],
     }
 
 
@@ -729,6 +760,11 @@ def build(study, design=None, *, as_of=None):
                 "condition": arm,
                 "control": "silence",
                 "primary": primary,
+                "actor_cost": paired_actor_cost(
+                    full,
+                    charges[actor, harness, "silence"],
+                    charges[cell],
+                ),
                 "timeout_sensitivity": timeouts.sensitivity(
                     included,
                     ((actor, harness, "silence"), cell),
@@ -815,8 +851,8 @@ def render(result):
             [
                 "Intervals resample full task families, 2,000 draws, seed 1701. The primary contrast is preregistered. Secondary intervals are unadjusted.",
                 "",
-                "| Actor | Harness | Advisor | Paired | Control / advised successes | Rescued / harmed / tied | Δ success, pp [95% CI] |",
-                "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+                "| Actor | Harness | Advisor | Paired | Control / advised successes | Rescued / harmed / tied | Δ success, pp [95% CI] | Δ API USD/case bounds |",
+                "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
             ]
         )
         for r in result["contrasts"]:
@@ -827,9 +863,13 @@ def render(result):
                 else "[unavailable]"
             )
             label = r["condition"] + (" (primary)" if r["primary"] else "")
+            expense = "unavailable"
+            if r["actor_cost"] is not None:
+                lo, hi = r["actor_cost"]["incremental_usd_per_case_bounds"]
+                expense = f"[{lo:+.6f}, {hi:+.6f}]"
             lines.append(
                 f"| {r['actor']} | {r['harness']} | {label} | {r['paired']} | {r['control_passed']} / {r['treatment_passed']} | "
-                f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} {interval} |"
+                f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} {interval} | {expense} |"
             )
     lines.extend(
         timeouts.markdown(
