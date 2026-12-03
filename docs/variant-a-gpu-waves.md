@@ -15,3 +15,18 @@ The automated tests use two-step user dialogues, multi-call decisions, a real pe
 ```sh
 .venv/bin/python -m pytest -q tests/test_variant_a_waves.py
 ```
+
+## First deferred production batch
+
+On 3 December 2026 the actor dispatcher paused with 102 distinct, genuine advisor requests ready to score. We authorized one early free T4 session with a threshold of 100. The standing supervisor threshold stayed at 160. Kaggle accepted version 3 and reported it running after 41.3 seconds. Two successive pairs of synthetic forward passes verified both registered checkpoints and the predictor before ordinary work started. The signed prewarm receipt was available 195.0 seconds after the first observed running status. The first ordinary lease followed it by 0.006 seconds, and the first batch of results became durable 57.6 seconds later.
+
+All 102 records present at admission matched the initial identifier-set digest. Three new arrivals also finished. The final Kaggle receipt and the local store agree on 109 predictions, comprising 105 ordinary states and four probes. The worker loop occupied 314.1 seconds. Of that, 122.2 seconds were spent evaluating ordinary states. The reported free allowance decreased by 349.3 seconds to 49,253.2 seconds, with no remaining GPU reservation. The supervisor returned to buffering.
+
+| Session | Advisor | Ordinary states | Hints emitted | Predictor median / p95, s | Queue median, s |
+|---|---|---:|---:|---:|---:|
+| 2, continuous | Harrier 0.6B | 54 | 31 | 0.263 / 0.301 | 0.74 |
+| 2, continuous | Qwen3 8B | 56 | 35 | 2.954 / 3.062 | 0.76 |
+| 3, deferred | Harrier 0.6B | 54 | 36 | 0.246 / 0.291 | 7,076 |
+| 3, deferred | Qwen3 8B | 51 | 46 | 2.106 / 2.234 | 7,346 |
+
+Predictor time covers one CUDA-synchronized native forward per distinct ordinary model-state pair. Queue time begins when a genuine state is first submitted locally and includes the deliberate wait for a wave. The two versions scored different observed states, so these distributions describe deployment timing. The public aggregate includes sample counts, nearest-rank p95, checkpoint bindings, full receipt digests and the quota observations. [Wave measurement](../testing/bench/results/variant-a-v1/wave-session-3.json)
