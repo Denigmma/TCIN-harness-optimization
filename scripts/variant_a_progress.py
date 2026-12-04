@@ -16,6 +16,7 @@ if __package__ in (None, ""):
 
 from testing.bench import journal
 from testing.bench.variant_a_design import FROZEN, STUDY
+from testing.bench.variant_a_wave_report import LOCAL_TRANSPORT
 
 MOSCOW = ZoneInfo("Europe/Moscow")
 
@@ -44,6 +45,108 @@ def read_db(path):
     db.row_factory = sqlite3.Row
     db.execute("BEGIN")
     return db
+
+
+def _read_if_present(path):
+    """A restored archive may omit the transient worker heartbeat."""
+    return journal.read_json(path) if path.is_file() else {}
+
+
+def _heartbeat(home, activation):
+    """Only display a worker update signed for this exact activation."""
+    from tcin_harness.remote_advisor_crypto import verify_packet
+
+    beat = _read_if_present(home / "local/heartbeat.json")
+    if not beat or beat.get("activation_sha256") != journal.digest(activation):
+        return {}
+    try:
+        verify_packet(beat)
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return beat
+
+
+def inference_status(
+    home, now, ready, metal, pending, errors, retired=0, *, migrated=False
+):
+    """Display queue bookkeeping independently of scientific provenance verification."""
+    activation = home / "local/activation.json"
+    local = activation.is_file()
+    marker = journal.read_json(activation) if local else {}
+    if local and marker.get("transport") != LOCAL_TRANSPORT:
+        raise ValueError("Unknown local advisor activation")
+    lines = [
+        "",
+        "## Расчёты TCIN",
+        "",
+        (
+            f"В общей очереди записано результатов {ready}, из них с локальным идентификатором Apple MPS {metal}. "
+            f"Ожидают расчёта {pending}, ошибок {errors}. Снятых контрольных проб {retired}. "
+            "В итоговом отчёте происхождение каждого использованного результата проверяется отдельно."
+        ),
+        "",
+    ]
+    if local:
+        beat = _heartbeat(home, marker)
+        updated = beat.get("updated_at")
+        if (
+            beat.get("transport") != LOCAL_TRANSPORT
+            or not str(beat.get("session", "")).startswith("metal-")
+            or beat.get("version") != 1
+            or type(updated) not in (float, int)
+            or not -2 <= now - updated <= 60
+        ):
+            lines.append(
+                "Выбран Apple MPS. Свежего подтверждения состояния локального процесса нет."
+            )
+        else:
+            statuses = {
+                "loading": "загрузка",
+                "warming": "контрольные расчёты",
+                "ready": "готов к работе",
+                "busy": "идёт расчёт",
+                "stopping": "завершение работы",
+                "stopped": "остановлен",
+                "error": "ошибка",
+            }
+            state = statuses.get(beat.get("status"), "неизвестно")
+            lines.append(
+                f"Выбран Apple MPS. Состояние на {stamp(updated)} мск: {state}. "
+                f"За эту сессию обработано {beat.get('processed', 0)}."
+            )
+    elif migrated or metal:
+        lines.append("Есть запись о переходе на MPS. Файл активации пока недоступен.")
+    else:
+        gpu = _read_if_present(home / "current.json")
+        supervisor = _read_if_present(home / "wave-supervisor.json").get("state", {})
+        updated = supervisor.get("heartbeat")
+        if updated is not None:
+            lines.append(
+                f"Kaggle. Последняя версия {gpu.get('version', '?')}, состояние {gpu.get('phase', '?')}. "
+                f"Очередь на {stamp(updated)} мск: {supervisor.get('status', '?')}."
+            )
+            quota = supervisor.get("quota", {})
+            if quota.get("reported_unreserved_seconds") is not None:
+                hours = quota["reported_unreserved_seconds"] / 3600
+                observed = stamp(quota.get("observed_at", updated))
+                lines.extend(
+                    [
+                        "",
+                        f"Свободная квота Kaggle GPU на {observed} мск составляла {hours:.2f} ч.",
+                    ]
+                )
+        else:
+            lines.append("Сведения о состоянии очереди Kaggle отсутствуют.")
+    lines.extend(
+        [
+            "",
+            (
+                "Эпизод на этапе TCIN может уже иметь расчёт и ждать продолжения. "
+                "Счётчики обновляются после записи в соответствующий журнал."
+            ),
+        ]
+    )
+    return lines
 
 
 def render(study, design):
@@ -86,12 +189,18 @@ def render(study, design):
             "SELECT id,actor_id,status,error_code,created_utc FROM paid_requests ORDER BY id DESC LIMIT 1"
         ).fetchone()
     with closing(read_db(study / "advisor/remote.sqlite3")) as db:
-        ready, pending, errors = db.execute(
+        migrated = (
+            db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_transition'"
+            ).fetchone()
+            is not None
+        )
+        ready, pending, errors, metal, retired = db.execute(
             """SELECT count(result), count(*) FILTER (WHERE result IS NULL AND error IS NULL),
-            count(error) FROM jobs"""
+            count(*) FILTER (WHERE error != 'abandoned synthetic prewarm'),
+            count(*) FILTER (WHERE result IS NOT NULL AND owner GLOB 'metal-*'),
+            count(*) FILTER (WHERE error = 'abandoned synthetic prewarm') FROM jobs"""
         ).fetchone()
-    gpu = journal.read_json(study / "advisor/current.json")
-    supervisor = journal.read_json(study / "advisor/wave-supervisor.json")["state"]
     budget = cfg["limits"]["ordinary_usd"]
     paid = (money["paid"] or 0) / 1e12
     held = (money["held"] or 0) / 1e12
@@ -171,30 +280,17 @@ def render(study, design):
             ]
         )
     lines.extend(
-        [
-            "",
-            "## Kaggle",
-            "",
-            (
-                f"Последняя версия {gpu.get('version', '?')}, состояние {gpu['phase']}. "
-                f"Состояние очереди {supervisor['status']}, отметка от {stamp(supervisor['heartbeat'])} мск. "
-                f"Записано результатов с контрольными проверками {ready}. "
-                f"В очереди {pending}, ошибок {errors}."
-            ),
-            "",
-            (
-                "Эпизод на этапе TCIN может уже иметь расчёт и ждать продолжения. "
-                "Счётчики обновляются после записи в соответствующий журнал."
-            ),
-        ]
-    )
-    quota = supervisor.get("quota", {})
-    if quota.get("reported_unreserved_seconds") is not None:
-        hours = quota["reported_unreserved_seconds"] / 3600
-        observed = stamp(quota.get("observed_at", supervisor["heartbeat"]))
-        lines.extend(
-            ["", f"Свободная квота GPU на {observed} мск составляла {hours:.2f} ч."]
+        inference_status(
+            study / "advisor",
+            now,
+            ready,
+            metal,
+            pending,
+            errors,
+            retired,
+            migrated=migrated,
         )
+    )
     lines.extend(
         [
             "",

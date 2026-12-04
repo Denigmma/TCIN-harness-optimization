@@ -238,6 +238,10 @@ def main():
     else:
         with (queue.home / "dispatcher.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if (queue.home / "local/activation.json").exists():
+                raise SystemExit(
+                    "Kaggle submissions are disabled after the local transition"
+                )
             journal = queue.home / "current.json"
             if args.command == "recover" and (
                 not journal.exists()

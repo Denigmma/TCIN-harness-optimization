@@ -2,6 +2,7 @@
 
 import argparse
 import collections
+import hashlib
 import itertools
 import json
 import math
@@ -529,6 +530,25 @@ def contrast(pairs):
     }
 
 
+def inference_sensitivity(cases, cells, cache, verdicts, states):
+    """Pair each retained treatment with its original control and stratify by actual inference."""
+    groups = {name: [] for name in waves.STRATA}
+    for actor, harness, arm in cells:
+        for case in cases:
+            key = actor, harness, arm, case
+            control = actor, harness, "silence", case
+            platform = waves.exposure_platform(cache[key], states)
+            if waves.exposure_platform(cache[control], states) != "no_advisor":
+                platform = "unknown"
+            groups[platform].append((case, verdicts[control], verdicts[key]))
+    return {
+        "descriptive_only": True,
+        "registered_pairs": sum(map(len, groups.values())),
+        "by_platform": {k: contrast(v) for k, v in groups.items()},
+        "without_mps_or_unknown": contrast(groups["cuda"] + groups["no_advisor"]),
+    }
+
+
 def provider_sensitivity(cases, actor, harness, arm, verdicts, charges):
     """Keep original-only and alternate-only contrasts separate on the same complete prefix."""
     from tcin_harness import paid_route_change as changed
@@ -673,6 +693,13 @@ def _telemetry_turn(t):
         a = e.get("advisor")
         remote = a.get("remote_advisor") if isinstance(a, dict) else None
         if remote:
+            provenance = remote.get("wave_provenance") or {}
+            if provenance.get("transport") == waves.LOCAL_TRANSPORT:
+                delivered = {k: v for k, v in a.items() if k != "remote_advisor"}
+                if journal.digest(delivered) != provenance.get("value_sha256"):
+                    raise ValueError(
+                        "Recorded advice differs from its local MPS publication"
+                    )
             events.append(
                 {
                     "advisor": {
@@ -815,7 +842,8 @@ def build(study, design=None, *, as_of=None):
             if not file.exists():
                 statuses["missing"] += 1
                 continue
-            r = read(file)
+            receipt_bytes = file.read_bytes()
+            r = json.loads(receipt_bytes)
             verdict = outcome(r, ident)
             if verify_archives and r["status"] == "completed":
                 for i, t in enumerate(r["turns"]):
@@ -849,6 +877,7 @@ def build(study, design=None, *, as_of=None):
             failed, missing_archives = _archived_failures(r, file)
             cache[key] = {
                 "id": ident,
+                "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
                 "status": r["status"],
                 "interventions": intervention_counts(r["turns"])
                 if verdict is not None
@@ -908,6 +937,7 @@ def build(study, design=None, *, as_of=None):
     timed_out = timeouts.affected_turns(raw)
     undelivered = timeouts.affected_turns(raw, include_responses=True)
     state_origins = waves.origins(study, cache)
+    transition = waves.local_transition(study, design, cache, raw)
 
     def resources(rows):
         result = exposure(rows)
@@ -1005,6 +1035,9 @@ def build(study, design=None, *, as_of=None):
                 "provider_sensitivity": provider_sensitivity(
                     included, actor, harness, arm, verdicts, charges
                 ),
+                "inference_sensitivity": inference_sensitivity(
+                    included, [cell], cache, verdicts, state_origins
+                ),
                 "timeout_sensitivity": timeouts.sensitivity(
                     included,
                     ((actor, harness, "silence"), cell),
@@ -1040,11 +1073,24 @@ def build(study, design=None, *, as_of=None):
             if arm == advisor
             for case in included
         ]
-        pooled.append({"condition": advisor, **contrast(pairs)})
+        pooled.append(
+            {
+                "condition": advisor,
+                "inference_sensitivity": inference_sensitivity(
+                    included,
+                    [cell for cell in cells if cell[2] == advisor],
+                    cache,
+                    verdicts,
+                    state_origins,
+                ),
+                **contrast(pairs),
+            }
+        )
     return {
         "study": cfg["name"],
         "observation_clock_utc": as_of,
         "runtime_coverage": waves.runtime_coverage(study, raw),
+        "local_transition": transition,
         "native_qwen_latency": waves.native_qwen(candidates),
         "design_sha256": journal.digest(design),
         "complete_prefix_blocks": prefix,
@@ -1094,6 +1140,91 @@ def build(study, design=None, *, as_of=None):
             [r for r in raw if r["phase"] == "qualification"]
         ),
     }
+
+
+def _inference_tables(result, scheduling):
+    """Render only the same complete prefix as the primary paired analysis."""
+    platforms = scheduling.get("state_origins_by_platform", {})
+    if not platforms:
+        return []
+
+    def median_time(values):
+        return f"{values['p50']:.3f} ({values['n']})" if values["n"] else "n/a (0)"
+
+    lines = [
+        "",
+        "### Predictor execution by device",
+        "",
+        (
+            "Each state is counted once on the device that produced the cached result. "
+            "This timing table includes incomplete episodes and results waiting to be consumed. "
+            "A claim can precede Kaggle admission. The visible-result clock includes the queue and transfer. "
+            "Medians are in seconds, with the measurement count in parentheses."
+        ),
+        "",
+        "| Origin | States | Predictor total, s | Predictor median | Enqueue to claim | Enqueue to visible result |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for key, label in (
+        ("cuda", "Kaggle CUDA"),
+        ("mps", "Apple MPS"),
+        ("unknown", "Unverified origin"),
+    ):
+        p = platforms[key]
+        lines.append(
+            f"| {label} | {p['states']} | {p['predictor_seconds_sum']:.3f} | "
+            f"{median_time(p['predictor_seconds'])} | {median_time(p['enqueue_to_claim_seconds'])} | "
+            f"{median_time(p['enqueue_to_visible_seconds'])} |"
+        )
+    counts = scheduling["terminal_episodes_by_platform"]
+    lines.extend(
+        [
+            "",
+            (
+                "Across all known episodes, including controls and partial blocks, the retained turns "
+                f"used only CUDA in {counts.get('cuda', 0)}, only MPS in {counts.get('mps', 0)} and both in "
+                f"{counts.get('mixed', 0)}. There were {counts.get('no_advisor', 0)} episodes without an advisor "
+                f"call and {counts.get('unknown', 0)} with incomplete attribution."
+            ),
+        ]
+    )
+    if not result["complete_prefix_blocks"]:
+        return lines
+    lines.extend(
+        [
+            "",
+            "### Sensitivity to the inference transition",
+            "",
+            (
+                "The registered estimates retain every pair in the complete prefix. Here the advised arm "
+                "determines the stratum from its actual predictor calls, including abstentions and cached results. "
+                "Each pair keeps its original silence control. The last row per contrast retains CUDA and episodes "
+                "with no advisor call. It overlaps the preceding strata. Missing evidence is unknown. "
+                "Task mix, timing and the agent trajectory can affect device exposure, so these comparisons "
+                "are descriptive. Intervals use the same task-family resampling as the main estimates."
+            ),
+            "",
+            "| Actor | Harness | Advisor | Inference | Pairs | Rescued / harmed / tied | Difference, pp [95% CI] |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: |",
+        ]
+    )
+    for row in [*result["contrasts"], *result["exploratory_pooled_contrasts"]]:
+        data = row["inference_sensitivity"]
+        for label, part in {
+            **data["by_platform"],
+            "CUDA or no call": data["without_mps_or_unknown"],
+        }.items():
+            if not part["paired"] and label != "CUDA or no call":
+                continue
+            diff = "n/a" if part["delta"] is None else f"{100 * part['delta']:+.1f}"
+            ci = part["family_ci95"]
+            interval = f"[{100 * ci[0]:+.1f}, {100 * ci[1]:+.1f}]" if ci else "[n/a]"
+            lines.append(
+                f"| {row.get('actor', 'Exploratory pool')} | {row.get('harness', 'all')} | "
+                f"{row['condition']} | {label} | {part['paired']} | "
+                f"{part['rescued']} / {part['harmed']} / {part['tied']} | {diff} {interval} |"
+            )
+    return lines
 
 
 def render(result):
@@ -1271,6 +1402,20 @@ def render(result):
             ),
         ]
     )
+    if transition := result.get("local_transition"):
+        lines.extend(
+            [
+                "",
+                (
+                    f"The move to Apple MPS followed physical request {transition['through_billing_id']}. "
+                    f"All {transition['retained_outcomes']} frozen outcomes match their saved hashes and have "
+                    f"no subsequent charges. The queue transferred {transition['transferred_ordinary_states']} "
+                    "ordinary states, excluding startup probes. Cached predictions retain their original device. "
+                    "The local worker reconstructs the 8B NF4 weights in FP16. Numerical differences are possible."
+                ),
+            ]
+        )
+    lines.extend(_inference_tables(result, scheduling))
     if result["native_qwen_latency"]:
         lines.extend(
             [

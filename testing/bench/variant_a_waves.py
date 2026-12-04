@@ -9,6 +9,7 @@ import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from tcin_harness import paid_transport as billing
 from tcin_harness.remote_advisor import AdvisorQueue, RemoteAdvisor, request
@@ -26,6 +27,13 @@ def check_supervisor(queue_dir, design, wait=False, *, poll=10.0, stopping=None)
     while True:
         if stopping and stopping():
             return None
+        if (Path(queue_dir) / "local/activation.json").is_file():
+            from local_inference.evidence import TRANSPORT, verify_live
+
+            active = verify_live(Path(queue_dir), design)
+            if active.get("transport") != TRANSPORT:
+                raise ValueError("Unexpected local inference provider")
+            return active
         try:
             active = verify_supervisor(queue_dir, design)
             # The most recent completed result may predate migration. Only
@@ -379,13 +387,27 @@ class WaveEpisode:
         return bound
 
     def __call__(self, record):
+        called_at = time.monotonic()
         item = request(self.tier, record)
         ident = item["id"]
         if self.expected and self.expected[0][0] != ident:
             raise ValueError("Different observable tool prefix on GPU replay")
         self.verify_supervisor()
+        local = (self.queue_dir / "local/activation.json").is_file()
+        cached = (
+            bool((self.remote.queue.read([ident]).get(ident) or (None,))[0])
+            if local
+            else False
+        )
         self.remote.queue.submit([item])
         proof = self.verified(ident)
+        if proof is None and local:
+            # Metal shares this host. A short wait normally avoids replaying a
+            # whole Codex turn. A longer queue uses the durable checkpoint below.
+            deadline = time.monotonic() + 15
+            while proof is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+                proof = self.verified(ident)
         if proof is None:
             if self.expected or not self.client:
                 raise ValueError("Lost a verified GPU result during sealed replay")
@@ -431,6 +453,21 @@ class WaveEpisode:
                 "Verified result no longer identifies the requested GPU state"
             )
         info["wave_provenance"] = proof
+        if local:
+            # The inner cache read occurs *after* waiting for Metal. Report
+            # availability at entry and the actual caller-visible latency.
+            info.update(
+                wait_seconds=time.monotonic() - called_at,
+                cache_hit=cached,
+                gpu_seconds=0.0 if cached else proof["gpu_seconds"],
+                queue_seconds=0.0 if cached else proof["queue_seconds"],
+            )
+            raw, error = self.remote.queue.read([ident])[ident]
+            if (
+                error
+                or hashlib.sha256(raw.encode()).hexdigest() != proof["result_sha256"]
+            ):
+                raise ValueError("Advisor changed between verification and consumption")
         if self.expected:
             _, old_result = self.expected.popleft()
             if old_result is not None and old_result != proof["result_sha256"]:
@@ -824,7 +861,11 @@ def schedule(
                         pending.update(
                             key for key, (result, _) in states.items() if not result
                         )
-                    if pending and monitor_gpu:
+                    if (
+                        pending
+                        and monitor_gpu
+                        and not (queue_dir / "local/activation.json").is_file()
+                    ):
                         publish_frontier(queue_dir, block, sorted(pending))
                         frontier = True
                     elif frontier:

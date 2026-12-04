@@ -24,6 +24,10 @@ At billing record 2153 the controller also moved GPU work to private Kaggle inpu
 
 The catalogue later returned a fractional `discount` alongside the effective token prices. Revision 015 validates that fraction in the interval [0, 1] and uses the quoted rates directly. All fee ceilings still apply. One opening in Codex had stopped during the price check after a verified upstream refusal. A single further admission is allowed when the same refusal is still the latest durable send, the opening and its archives match, and all billing checks pass again. The original price refusal, failed admission, subsequent physical attempt and earlier reserves remain traceable.
 
+## Local inference from December 4
+
+After physical request 2536 the study owner moved future inference to Apple Metal. The [worker and replay notes](../local_inference/README.md) describe model precision, signed results and restart behavior. CUDA cache entries retain their original provenance. The report checks all 420 sealed outcomes against the transition record and rejects later charges to those episodes. A sensitivity analysis groups paired results by the actual source of advice. Actor settings, controls, tasks, grading and budget rules remain fixed.
+
 ## Prospective provider changes
 
 Revision 016 adds an optional pause after a complete block. The study owner allowed a provider change following service failures. Choose using availability, token prices and the exposure from unresolved sends. Keep outcomes out of this decision. Register a single endpoint and retain the model identifier, precision, context, tool interface, generation settings and study cases. No automatic fallback is enabled.

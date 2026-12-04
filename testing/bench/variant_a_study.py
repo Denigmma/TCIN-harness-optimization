@@ -27,6 +27,10 @@ from testing.bench.variant_a_drain import (
 from testing.bench.variant_a_runner import arm_dir, qualify, run_job, use_registry
 
 KNOWN = {"completed", "actor_failure"}
+LOCAL_SOURCES = tuple(
+    "local_inference/" + name + ".py"
+    for name in ("activate", "evidence", "worker", "nf4", "prepare", "replay")
+)
 
 
 def file_hash(path):
@@ -146,6 +150,11 @@ def preflight(study, design):
         "tests/test_variant_a_study.py",
         "tests/test_variant_a_recovery.py",
         "tests/test_variant_a_waves.py",
+        "tests/test_local_transition.py",
+        "tests/test_local_worker.py",
+        "tests/test_local_wave_report.py",
+        "tests/test_local_replay.py",
+        "tests/test_local_nf4.py",
         "tests/test_remote_advisor.py",
         "tests/test_remote_advisor_prewarm.py",
         "tests/test_remote_advisor_supervisor.py",
@@ -211,6 +220,7 @@ def fingerprint(design):
         p = Path(__file__).with_name(name + ".py")
         sources[name] = file_hash(p)
     for path in (
+        *(ROOT / name for name in LOCAL_SOURCES),
         ROOT / "testing/bench/variant_a_gate.py",
         ROOT / "testing/bench/variant_a_responses.py",
         ROOT / "testing/bench/variant_a_price_resume.py",
@@ -413,6 +423,8 @@ def snapshot(study, tag):
                 *study.glob("advisor/sessions/*/quota-at-submission.json"),
                 *study.glob("advisor/sessions/*/packet-manifest.json"),
                 *study.glob("advisor/current.json"),
+                *study.glob("advisor/local/**/*.json"),
+                *study.glob("advisor/wave-stop"),
                 *study.glob("advisor/wave-events.jsonl"),
                 *study.glob("*.json"),
                 *study.glob("events.jsonl"),
@@ -663,6 +675,7 @@ def register_runtime(study, current, repair=None):
         if before["sources"].get(k) != current["sources"].get(k)
     }
     allowed = {
+        *LOCAL_SOURCES,
         "src/tcin_harness/paid_transport.py",
         "src/tcin_harness/paid_undelivered.py",
         "src/tcin_harness/paid_responses.py",
@@ -1424,6 +1437,11 @@ def main():
         help="Park eligible ordinary episodes for authenticated GPU waves.",
     )
     p.add_argument(
+        "--local-metal",
+        action="store_true",
+        help="Require the registered resident Apple Metal worker for this run.",
+    )
+    p.add_argument(
         "--stop-after-block",
         type=int,
         choices=range(1, 9),
@@ -1468,7 +1486,7 @@ def main():
         p.error("Dispatcher identity flags apply only to the local drain command")
     if args.stage == "run" and not args.gpu_waves:
         p.error(
-            "Ordinary execution requires --gpu-waves with the private Kaggle file supervisor"
+            "Ordinary execution requires --gpu-waves with the registered inference worker"
         )
     if args.retry_undelivered_504 and args.stage != "run":
         p.error("--retry-undelivered-504 is restricted to ordinary execution")
@@ -1477,6 +1495,13 @@ def main():
     if args.gpu_waves and args.stage != "run":
         p.error("--gpu-waves is restricted to ordinary execution")
     study = args.study.resolve()
+    if args.local_metal and args.stage != "run":
+        p.error("--local-metal applies only to ordinary execution")
+    if (
+        args.stage == "run"
+        and args.local_metal != (study / "advisor/local/activation.json").is_file()
+    ):
+        p.error("--local-metal must match the recorded inference transition")
     journal.durable_directory(study)
     if study == STUDY.resolve():
         study.chmod(0o700)
@@ -1556,7 +1581,8 @@ def main():
                 announce(
                     study,
                     "ordinary_dispatcher",
-                    waiting_for_cuda=args.wait_for_gpu,
+                    waiting_for_cuda=args.wait_for_gpu and not args.local_metal,
+                    local_metal=args.local_metal,
                     **({"identity": control.identity} if control else {}),
                 )
                 try:

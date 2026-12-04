@@ -172,6 +172,10 @@ def _verify_result(queue_dir, request_id, tier):
                 if saved[0] != owner:
                     raise WaveUnavailable("Conflicting completion provenance")
                 completed = saved[1]
+    if (owner or "").startswith("metal-"):
+        from local_inference.evidence import verify_local
+
+        return verify_local(home, request_id, tier)
     evidence = checked_proof(home, owner)
     if evidence.get("transport") == FILE_TRANSPORT:
         folder = home / "sessions" / owner
@@ -516,6 +520,8 @@ def supervise(args):
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (home / "wave-supervisor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if (home / "local/activation.json").exists():
+            raise WaveUnavailable("This study has switched to local inference")
         proof = latest_proof(home)
         install_clock(home)
         quota = quota_snapshot()
@@ -737,6 +743,10 @@ def main():
             "Choose 1 to 300 natural parked states and a free-quota reserve of at least 300 seconds"
         )
     if args.command in {"serve", "resume"}:
+        if (args.queue_dir / "local/activation.json").exists():
+            raise SystemExit(
+                "Kaggle submissions are disabled after the local transition"
+            )
         if args.command == "resume":
             (args.queue_dir / "wave-stop").unlink(missing_ok=True)
         if (args.queue_dir / "wave-stop").exists():

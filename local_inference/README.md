@@ -1,6 +1,22 @@
 # Local TCIN inference on Apple Silicon
 
-This directory runs the two released advisors on a saved Workbench packet. It can run offline after preparation. It starts no listener, sends no actor requests and cannot insert results into the CUDA queue. The original model files and study records stay intact.
+This directory supports isolated replay and a resident inference worker. Both run offline after preparation. Neither starts a listener or sends actor requests. Replay writes only private comparison files. The resident worker consumes the existing local SQLite queue and publishes separately signed Metal results. Earlier CUDA results remain immutable.
+
+## Resident study worker
+
+The operator activated Metal after physical request 2536. The migration binds the hashes of all 420 finished outcomes and the 30 parked states to a verified archive. The four retired Kaggle probe rows stay in the queue for audit. Both Kaggle launch commands reject a study with this activation. The one-time migration command belongs only to the original transition.
+
+Run the worker from the repository root after restoring the private study files and verified local models.
+
+```sh
+OMP_NUM_THREADS=6 VECLIB_MAXIMUM_THREADS=6 .venv/bin/python -m local_inference.worker --home runs/variant-a-v1/advisor
+```
+
+On startup it checks both inventories, runs four probes, and validates the 30 transferred decisions against the two independent local replays. Each model stays in memory. A file lock prevents a second writer. The worker signs each receipt and records its hash in the same database transaction as the result. Interrupting the worker lets it finish its current prediction. Restarting reuses verified completed states.
+
+The ordinary dispatcher requires both `--gpu-waves` and `--local-metal`. The first flag preserves the original checkpoint and replay protocol. The second binds execution to this local transition. The worker can serve a fresh state while the current turn waits. After 15 seconds, an unresolved request uses the same durable parking procedure as earlier versions. No provider decision can be purchased until the worker passes its readiness check. An unavailable worker stops admissions.
+
+The analysis follows the original producer of each consumed state, even on a cache hit. It reports CUDA, Metal, mixed episodes and episodes without an advisor call separately. The transition coincides with task order and time, so comparisons across devices are descriptive. The main analysis still uses all paired outcomes in complete blocks. See the [replay measurements](measurement.md).
 
 ## Local files
 
