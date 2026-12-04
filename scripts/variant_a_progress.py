@@ -56,13 +56,17 @@ def render(study, design):
     case_block = {case: i for i, cases in enumerate(blocks) for case in cases}
     total = per_block * len(blocks)
     with closing(read_db(study / "outcomes.sqlite3")) as db:
-        episodes = db.execute("SELECT case_id,actor,status FROM episodes").fetchall()
+        episodes = db.execute(
+            "SELECT case_id,actor,harness,condition,status FROM episodes"
+        ).fetchall()
     counts = Counter()
     finished = Counter()
-    for case, actor, status in episodes:
+    coverage = Counter()
+    for case, actor, harness, condition, status in episodes:
         counts[actor, status] += 1
         if status in {"completed", "actor_failure"}:
             finished[case_block[case]] += 1
+            coverage[actor, harness, condition] += 1
     known = sum(finished.values())
     prefix = next(
         (i for i in range(len(blocks)) if finished[i] != per_block), len(blocks)
@@ -82,11 +86,15 @@ def render(study, design):
             "SELECT id,actor_id,status,error_code,created_utc FROM paid_requests ORDER BY id DESC LIMIT 1"
         ).fetchone()
     with closing(read_db(study / "advisor/remote.sqlite3")) as db:
-        pending = db.execute(
-            "SELECT count(*) FROM jobs WHERE result IS NULL AND error IS NULL"
-        ).fetchone()[0]
+        ready, pending, errors = db.execute(
+            """SELECT count(result), count(*) FILTER (WHERE result IS NULL AND error IS NULL),
+            count(error) FROM jobs"""
+        ).fetchone()
     gpu = journal.read_json(study / "advisor/current.json")
     supervisor = journal.read_json(study / "advisor/wave-supervisor.json")["state"]
+    budget = cfg["limits"]["ordinary_usd"]
+    paid = (money["paid"] or 0) / 1e12
+    held = (money["held"] or 0) / 1e12
     now = time.time()
     lines = [
         "# TCIN · ход эксперимента",
@@ -131,8 +139,8 @@ def render(study, design):
             "## OpenRouter",
             "",
             (
-                f"Подтверждено ${(money['paid'] or 0) / 1e12:.8f}. "
-                f"Сумма исходных резервов по незакрытым квитанциям ${(money['held'] or 0) / 1e12:.8f}. "
+                f"Подтверждено ${paid:.8f}. Зарезервировано ${held:.8f}. "
+                f"До рабочего предела ${budget} с учётом резервов остаётся ${budget - paid - held:.4f}. "
                 "В резерв входят максимальные оценки по отказам и текущим запросам."
             ),
             "",
@@ -170,7 +178,8 @@ def render(study, design):
             (
                 f"Последняя версия {gpu.get('version', '?')}, состояние {gpu['phase']}. "
                 f"Состояние очереди {supervisor['status']}, отметка от {stamp(supervisor['heartbeat'])} мск. "
-                f"Уникальных входов без результата {pending}."
+                f"Записано результатов с контрольными проверками {ready}. "
+                f"В очереди {pending}, ошибок {errors}."
             ),
             "",
             (
@@ -179,6 +188,32 @@ def render(study, design):
             ),
         ]
     )
+    quota = supervisor.get("quota", {})
+    if quota.get("reported_unreserved_seconds") is not None:
+        hours = quota["reported_unreserved_seconds"] / 3600
+        observed = stamp(quota.get("observed_at", supervisor["heartbeat"]))
+        lines.extend(
+            ["", f"Свободная квота GPU на {observed} мск составляла {hours:.2f} ч."]
+        )
+    lines.extend(
+        [
+            "",
+            "## Покрытие по харнесам",
+            "",
+            f"Число окончательных оценок. План на каждую ячейку составляет {len(case_block)}.",
+            "",
+            "| Модель | Харнес | Без TCIN | Harrier 0.6B | Qwen 8B |",
+            "| --- | --- | ---: | ---: | ---: |",
+        ]
+    )
+    for actor in actors:
+        for item in cfg["harnesses"]:
+            harness = item["id"]
+            values = [
+                str(coverage[actor, harness, condition])
+                for condition in ("silence", "harrier-0.6b", "qwen3-8b")
+            ]
+            lines.append(f"| {actor} | {harness} | " + " | ".join(values) + " |")
     return "\n".join(lines) + "\n"
 
 

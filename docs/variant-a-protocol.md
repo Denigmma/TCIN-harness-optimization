@@ -24,6 +24,16 @@ At billing record 2153 the controller also moved GPU work to private Kaggle inpu
 
 The catalogue later returned a fractional `discount` alongside the effective token prices. Revision 015 validates that fraction in the interval [0, 1] and uses the quoted rates directly. All fee ceilings still apply. One opening in Codex had stopped during the price check after a verified upstream refusal. A single further admission is allowed when the same refusal is still the latest durable send, the opening and its archives match, and all billing checks pass again. The original price refusal, failed admission, subsequent physical attempt and earlier reserves remain traceable.
 
+## Prospective provider changes
+
+Revision 016 adds an optional pause after a complete block. The study owner allowed a provider change following service failures. Choose using availability, token prices and the exposure from unresolved sends. Keep outcomes out of this decision. Register a single endpoint and retain the model identifier, precision, context, tool interface, generation settings and study cases. No automatic fallback is enabled.
+
+The preferred cut is a complete block. Verify its archive and the full set of receipts before admitting later cases. A candidate must pass a separate two-turn inventory task with Native, LangGraph and Codex CLI. Each attempt counts against the shared qualification and study budgets. Candidate episodes stay outside the 3,600 ordinary episodes. A Codex qualification left between turns across a UTC date change stops for review. Each trial and activation records the software revision. A successful trial alone leaves the study route unchanged.
+
+At activation the ledger freezes a physical cutoff, the archived prefix digest and the terms of the new route. A resumed call must still match its canonical body. Only provider selection and price ceilings may change on the wire. An exceptional transfer within a block requires individually verified, quarantined upstream refusals. Every prior reserve remains in force. The report separates qualification and ordinary charges and shows DeepSeek pairs by verified provider. Mixed or unverified pairs are counted separately. The original paired contrast includes the common completed prefix. Block order and task difficulty can vary with provider, so the strata cannot estimate a causal provider effect.
+
+The revision enables this procedure. Actual transitions, if any, are recorded in the study report.
+
 ## Local records and resumption
 
 The start event binds a block admission to its ordered cases and design digest. A restart during an admitted block reuses that decision, and every new physical request must still pass the ordinary spending limit with its outstanding reserves. The next block receives a new forecast.

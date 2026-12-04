@@ -8,6 +8,7 @@ import math
 import random
 import sqlite3
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from statistics import median
 
@@ -191,7 +192,7 @@ def billing(study):
         return [
             dict(r)
             for r in db.execute("""SELECT r.id AS billing_id,r.actor_id,r.harness_id,r.condition,r.phase,r.episode_id,r.turn,r.ordinal,r.status,
-                r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
+                r.route_tag,r.actual_provider,r.cost_pico,r.reserved_pico,r.input_tokens,r.output_tokens,r.usage_json,r.created_utc,
                 first.amended_input_rate,first.amended_output_rate,
                 first.first_observation_utc,coalesce(first.replay_events,0) AS replay_events,coalesce(first.bounded_hold,0) AS bounded_hold,
                 coalesce(first.first_infra,0) AS first_attempt_infrastructure_failure, coalesce(first.timeout_retry,0) AS timeout_retry,
@@ -255,13 +256,34 @@ def tariff_periods(rows, actors):
                     else actor["output_usd_per_million"]
                 ),
             )
-            groups[actor["id"], source, *rates].append(row)
+            groups[
+                actor["id"],
+                row.get("phase", "unknown"),
+                row.get("route_tag", "unknown"),
+                source,
+                *rates,
+            ].append(row)
     result = []
-    for (actor, source, input_rate, output_rate), sends in groups.items():
+    for (
+        actor,
+        phase,
+        route_tag,
+        source,
+        input_rate,
+        output_rate,
+    ), sends in groups.items():
         paid, held = financial_amounts(sends)
         result.append(
             {
                 "actor": actor,
+                "phase": phase,
+                "route_tag": route_tag,
+                "first_billing_id": min(
+                    (r["billing_id"] for r in sends if "billing_id" in r), default=None
+                ),
+                "last_billing_id": max(
+                    (r["billing_id"] for r in sends if "billing_id" in r), default=None
+                ),
                 "basis": source,
                 "input_cap_per_million": input_rate,
                 "output_cap_per_million": output_rate,
@@ -271,6 +293,35 @@ def tariff_periods(rows, actors):
             }
         )
     return result
+
+
+def provider_transition(epoch, rows):
+    """Distinguish authorization time from the first ordinary reservation under it."""
+    if not epoch:
+        return None
+    approval = epoch["approval"]
+    cutoff = epoch["through_request_id"]
+    later = [
+        r
+        for r in rows
+        if r["actor_id"] == approval["actor"]
+        and r["phase"] == "ordinary"
+        and r["billing_id"] > cutoff
+    ]
+    if any(r["route_tag"] != approval["new_route"] for r in later):
+        raise ValueError("Ordinary route disagrees with the activated provider")
+    first = min(later, key=lambda r: r["billing_id"], default=None)
+    return {
+        "actor": approval["actor"],
+        "old_route": approval["old_route"],
+        "new_route": approval["new_route"],
+        "mode": approval["mode"],
+        "after_block": approval["after_block"],
+        "activated_utc": epoch["activated_utc"],
+        "through_request_id": cutoff,
+        "first_new_ordinary_billing_id": first["billing_id"] if first else None,
+        "first_new_ordinary_utc": first["created_utc"] if first else None,
+    }
 
 
 def costs(rows):
@@ -478,6 +529,65 @@ def contrast(pairs):
     }
 
 
+def provider_sensitivity(cases, actor, harness, arm, verdicts, charges):
+    """Keep original-only and alternate-only contrasts separate on the same complete prefix."""
+    from tcin_harness import paid_route_change as changed
+
+    if actor != changed.ACTOR:
+        return None
+    cells = [(actor, harness, c) for c in ("silence", arm)]
+    rows = [
+        r
+        for cell in cells
+        for r in charges[cell]
+        if r["episode_id"].rsplit("/", 1)[-1] in cases
+    ]
+    labels = changed.episode_labels(rows)
+    groups = collections.defaultdict(list)
+    for case in cases:
+        pair = [
+            labels.get("/".join(("variant-a-v1", "ordinary", *cell, case)))
+            for cell in cells
+        ]
+        group = changed.pair_stratum(*pair)
+        if group == "alternate":
+            group = "alternate:" + pair[0]["attempted"][0]
+        groups[group].append((case, *(verdicts[*cell, case] for cell in cells)))
+    return {
+        "registered_pairs": len(cases),
+        "mixed_excluded": len(groups.pop("mixed", [])),
+        "unclassified_excluded": len(groups.pop("unclassified", [])),
+        "original_only": contrast(groups.pop("original", [])),
+        "alternate_only": {tag: contrast(items) for tag, items in groups.items()},
+        "descriptive_only": True,
+    }
+
+
+def candidate_report(study, bills):
+    """Keep separately billed technical probes out of the original qualification ratios."""
+    from tcin_harness import paid_provider_trial as trial
+    from tcin_harness import paid_route_change as change
+
+    results = []
+    for tag in change.OPTIONS:
+        for harness in trial.HARNESSES:
+            path = trial.receipt_path(study, tag, harness)
+            if not path.exists() and (tag, harness) not in bills:
+                continue
+            receipt = read(path) if path.exists() else {}
+            results.append(
+                {
+                    "route": tag,
+                    "harness": harness,
+                    "status": receipt.get("status", "missing"),
+                    "turns": len(receipt.get("turns", [])),
+                    "task_passed": trial.passed(receipt),
+                    "billing": costs(bills.get((tag, harness), [])),
+                }
+            )
+    return results
+
+
 def qualification(study, actor, harness, bills):
     folder = study / "qualification" / actor.replace("/", "--") / harness
     attempts = [read(p) for p in sorted(folder.glob("qualification-stock-*.json"))]
@@ -672,6 +782,9 @@ def build(study, design=None, *, as_of=None):
     as_of = time.time() if as_of is None else as_of
     verify_archives = design is None
     design = design or read(FROZEN)
+    from testing.bench.variant_a_study import verify_provider_record
+
+    epoch = verify_provider_record(study, design, reporting=True)
     if verify_archives:
         from testing.bench.run_v2 import DATA, corpus
         from testing.bench.v2_grader import grade
@@ -813,12 +926,16 @@ def build(study, design=None, *, as_of=None):
 
     charges = collections.defaultdict(list)
     qb = collections.defaultdict(list)
+    trial_bills = collections.defaultdict(list)
     for r in raw:
         key = (r["actor_id"], r["harness_id"], r["condition"])
         if r["phase"] == "ordinary":
             charges[key].append(r)
         elif r["phase"] == "qualification":
-            qb[key[:2]].append(r)
+            if r["episode_id"].rsplit("/", 1)[-1].startswith("provider-check-"):
+                trial_bills[r["route_tag"], r["harness_id"]].append(r)
+            else:
+                qb[key[:2]].append(r)
     results = []
     quality = []
     candidates = []
@@ -885,6 +1002,9 @@ def build(study, design=None, *, as_of=None):
                     charges[actor, harness, "silence"],
                     charges[cell],
                 ),
+                "provider_sensitivity": provider_sensitivity(
+                    included, actor, harness, arm, verdicts, charges
+                ),
                 "timeout_sensitivity": timeouts.sensitivity(
                     included,
                     ((actor, harness, "silence"), cell),
@@ -940,6 +1060,7 @@ def build(study, design=None, *, as_of=None):
         "exploratory_pooled_contrasts": pooled,
         "cells": candidates,
         "qualification": results,
+        "candidate_qualification": candidate_report(study, trial_bills),
         "ledger_present": have_ledger,
         "ordinary_episodes_with_undelivered_decisions": len(undelivered)
         if have_ledger
@@ -951,6 +1072,7 @@ def build(study, design=None, *, as_of=None):
         "ordinary_observed": resources(list(cache.values())),
         "study_billing": costs(raw),
         "study_tariff_periods": tariff_periods(raw, cfg["actors"]),
+        "provider_transition": provider_transition(epoch, raw),
         "ordinary_billing": costs([r for r in raw if r["phase"] == "ordinary"]),
         "prefix_billing": costs(
             [
@@ -1021,6 +1143,49 @@ def render(result):
                 f"| {r['actor']} | {r['harness']} | {label} | {r['paired']} | {r['control_passed']} / {r['treatment_passed']} | "
                 f"{r['rescued']} / {r['harmed']} / {r['tied']} | {100 * r['delta']:+.1f} {interval} | {expense} |"
             )
+    if result.get("candidate_qualification"):
+        lines.extend(
+            [
+                "",
+                "## Separate provider checks",
+                "",
+                "These technical checks count toward the shared qualification budget. They do not enter scientific outcomes or the original qualification ratios. A task pass describes the stock exercise. Activation requires a separate verified financial record for all three harnesses.",
+                "",
+                "| Route | Harness | Turns | Task passed | Confirmed USD | Held USD |",
+                "| --- | --- | ---: | --- | ---: | ---: |",
+            ]
+        )
+        for item in result["candidate_qualification"]:
+            lines.append(
+                f"| {item['route']} | {item['harness']} | {item['turns']} | {item['task_passed']} | {item['billing']['incurred_usd']:.7f} | {item['billing']['reserved_unsettled_usd']:.7f} |"
+            )
+    provider_rows = [r for r in result["contrasts"] if r.get("provider_sensitivity")]
+    if provider_rows:
+        lines.extend(
+            [
+                "",
+                "## DeepSeek provider sensitivity",
+                "",
+                "The registered contrasts above retain all complete pairs. These descriptive strata require both arms to use the same provider on every physical attempt. Mixed or unverifiable pairs are excluded from the strata. Timing and task differences can confound comparisons across providers.",
+                "",
+                "| Harness | Advisor | Route | Pairs | Rescued / harmed | Difference, pp | Mixed / unverifiable in contrast |",
+                "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for row in provider_rows:
+            data = row["provider_sensitivity"]
+            for tag, part in {
+                "baidu/fp8": data["original_only"],
+                **data["alternate_only"],
+            }.items():
+                delta = (
+                    "unavailable"
+                    if part["delta"] is None
+                    else f"{100 * part['delta']:+.1f}"
+                )
+                lines.append(
+                    f"| {row['harness']} | {row['condition']} | {tag} | {part['paired']} | {part['rescued']} / {part['harmed']} | {delta} | {data['mixed_excluded']} / {data['unclassified_excluded']} |"
+                )
     lines.extend(
         timeouts.markdown(
             result["contrasts"],
@@ -1057,19 +1222,39 @@ def render(result):
                 "physical requests at the registered price. Pending episodes contribute to "
                 "operational coverage until their task grades are available."
             )
+        if transition := result.get("provider_transition"):
+            stamp = datetime.fromtimestamp(transition["activated_utc"], UTC).isoformat()
+            first = transition["first_new_ordinary_billing_id"]
+            start = (
+                f"First subsequent ordinary reservation for this actor was {first} at "
+                f"{datetime.fromtimestamp(transition['first_new_ordinary_utc'], UTC).isoformat()}."
+                if first is not None
+                else "No new ordinary reservation for this actor yet."
+            )
+            boundary = (
+                f"after sealed block {transition['after_block']}"
+                if transition["after_block"] is not None
+                else "during an unresolved rate incident"
+            )
+            lines.extend(
+                [
+                    "",
+                    f"{transition['actor']} changed from {transition['old_route']} to {transition['new_route']} {boundary} at {stamp}, after physical reservation {transition['through_request_id']}. {start}",
+                ]
+            )
         if result.get("study_tariff_periods"):
             lines.extend(
                 [
                     "",
                     "### Price ceilings across the study, including qualification",
                     "",
-                    "| Actor | Basis | Input / output USD per million | Physical requests | Confirmed USD | Reserved USD |",
-                    "| --- | --- | ---: | ---: | ---: | ---: |",
+                    "| Actor | Phase | Pinned route | Basis | Input / output USD per million | Physical requests | Confirmed USD | Reserved USD |",
+                    "| --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
                 ]
             )
             for row in result["study_tariff_periods"]:
                 lines.append(
-                    f"| {row['actor']} | {row['basis']} | {row['input_cap_per_million']} / {row['output_cap_per_million']} | "
+                    f"| {row['actor']} | {row.get('phase', 'unknown')} | {row.get('route_tag', 'unknown')} | {row['basis']} | {row['input_cap_per_million']} / {row['output_cap_per_million']} | "
                     f"{row['physical_requests']} | {row['incurred_usd']:.7f} | {row['reserved_unsettled_usd']:.7f} |"
                 )
     scheduling = result["ordinary_observed"]["scheduling"]

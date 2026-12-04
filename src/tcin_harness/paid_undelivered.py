@@ -52,7 +52,7 @@ def incident(con, row):
         or row["endpoint"] != "chat/completions"
         or row["harness_id"] not in {"native", "langgraph"}
         or row["actor_id"] not in pt.ROUTES
-        or row["route_tag"] != pt.ROUTES[row["actor_id"]].tag
+        or row["route_tag"] != pt.tariff.historical(con, row)[0].tag
         or row["condition"] not in {"silence", "harrier-0.6b", "qwen3-8b"}
         or not pt._wire_id(row["generation_id"], r"gen-[A-Za-z0-9._:-]{1,140}")
     ):
@@ -83,7 +83,8 @@ def incident(con, row):
         and wire.get("response_type") == "json_error"
         and wire.get("generation_id") == row["generation_id"]
         and wire.get("content_type") in {"application/json", "application/problem+json"}
-        and wire.get("provider_name") in {None, pt.ROUTES[row["actor_id"]].provider}
+        and wire.get("provider_name")
+        in {None, pt.tariff.historical(con, row)[0].provider}
         and re.fullmatch(r"[0-9a-f]{64}", str(wire.get("body_sha256", "")))
     ):
         return None
@@ -109,7 +110,7 @@ def incident(con, row):
         wire.get("reported_model")
         not in {None, row["actor_id"], pt.ROUTES[row["actor_id"]].canonical}
         or wire.get("reported_provider")
-        not in {None, pt.ROUTES[row["actor_id"]].provider}
+        not in {None, pt.tariff.historical(con, row)[0].provider}
         or wire.get("reported_error_type") not in {None, "timeout"}
     ):
         return None
@@ -182,7 +183,11 @@ def _exact_pair(key, generation_id):
                                     for name in (item[0], item[1].canonical)
                                 },
                             ),
-                            ("provider_name", {r.provider for r in pt.ROUTES.values()}),
+                            (
+                                "provider_name",
+                                {r.provider for r in pt.ROUTES.values()}
+                                | {v[0] for v in pt.change.OPTIONS.values()},
+                            ),
                             (
                                 "finish_reason",
                                 {
@@ -280,7 +285,7 @@ def _existing_record(con, row, info, exact, event="undelivered_504_exact_record"
 
     pt._audit(con, row["id"], event, {**info, **exact})
     meta = exact.get("metadata", {})
-    route = pt.ROUTES[row["actor_id"]]
+    route = pt.tariff.historical(con, row)[0]
     charge = None
     if (
         meta.get("provider_name") == route.provider

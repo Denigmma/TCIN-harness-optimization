@@ -133,6 +133,9 @@ def preflight(study, design):
         "tests/test_variant_a_responses_retry.py",
         "tests/test_paid_price_refusal.py",
         "tests/test_paid_price_recovery.py",
+        "tests/test_paid_route_change.py",
+        "tests/test_paid_provider_trial.py",
+        "tests/test_variant_a_report.py",
         "tests/test_variant_a_price_resume.py",
         "tests/test_variant_a_route_schedule.py",
         "tests/test_variant_a_price_parking.py",
@@ -212,6 +215,8 @@ def fingerprint(design):
         ROOT / "testing/bench/variant_a_responses.py",
         ROOT / "testing/bench/variant_a_price_resume.py",
         ROOT / "src/tcin_harness/paid_tariff.py",
+        ROOT / "src/tcin_harness/paid_route_change.py",
+        ROOT / "src/tcin_harness/paid_provider_trial.py",
         ROOT / "testing/bench/variant_a_drain.py",
         ROOT / "testing/bench/variant_a_waves.py",
         ROOT / "testing/bench/variant_a_store.py",
@@ -663,6 +668,8 @@ def register_runtime(study, current, repair=None):
         "src/tcin_harness/paid_responses.py",
         "src/tcin_harness/paid_price_refusal.py",
         "src/tcin_harness/paid_tariff.py",
+        "src/tcin_harness/paid_route_change.py",
+        "src/tcin_harness/paid_provider_trial.py",
         "testing/bench/variant_a_price_resume.py",
         "variant_a_runner",
         "variant_a_study",
@@ -837,6 +844,7 @@ def run_blocks(
     retry_undelivered_responses=False,
     retry_price_refusal=False,
     control=None,
+    stop_after_block=None,
 ):
     """Wrap each balanced block in a durable, receipt-backed resource decision."""
     from testing.bench.variant_a_report import build, render
@@ -849,9 +857,14 @@ def run_blocks(
         raise RuntimeError(
             "One or more of the fifteen live transport checks is incomplete"
         )
+    amendment = verify_provider_record(study, design)
+    sealed_after = (amendment and amendment["approval"]["after_block"]) or 0
     register_runtime(study, fingerprint(design), repair)
     rebuild(study, design)
     for block, cases in enumerate(design["blocks"], 1):
+        if stop_after_block is not None and block > stop_after_block:
+            announce(study, "planned_boundary_stop", after_block=stop_after_block)
+            return
         if control:
             control.checkpoint(block)
         jobs = ordered_jobs(design, block)
@@ -860,7 +873,10 @@ def run_blocks(
             and journal.read_json(f)["status"] in KNOWN
             for a, h, c, i in jobs
         ):
-            snapshot(study, f"block-{block:02}")
+            # A restored study may omit the original zip. Never fabricate a new
+            # archive under the historical label after the provider boundary.
+            if block > sealed_after:
+                snapshot(study, f"block-{block:02}")
             continue
         finance = wait_for_provider(
             study,
@@ -1044,12 +1060,325 @@ def authorize_price(study, design, approval_file):
     snapshot(study, "baidu-price-amendment-" + journal.digest(record)[:16])
 
 
+def provider_runtimes(study, design):
+    """Verify the whole registered lineage without requiring an old installation on disk."""
+    folder = study / "protocol"
+    root = journal.read_json(folder / "main.json")
+    design_hash = journal.digest(design)
+    cli = root.get("cli")
+    if not cli or root.get("design") != design_hash or not root.get("sources"):
+        raise ValueError("Invalid provider study design or CLI registration")
+    history = [{"revision": 0, "software_sha256": journal.digest(root)}]
+    cutoff = 0
+    for index, path in enumerate(sorted(folder.glob("revision-*.json")), 1):
+        rec = journal.read_json(path)
+        current = rec["runtime"]
+        if (
+            path.name != f"revision-{index:03}.json"
+            or rec["previous_sha256"] != history[-1]["software_sha256"]
+            or rec["through_billing_id"] < cutoff
+            or current.get("design") != design_hash
+            or current.get("cli") != cli
+            or not current.get("sources")
+        ):
+            raise ValueError("Invalid registered provider runtime chain")
+        cutoff = rec["through_billing_id"]
+        history.append({"revision": index, "software_sha256": journal.digest(current)})
+    return history
+
+
+def provider_runtime(study, design, repair):
+    """Use the ordinary revision gate before any technical send or prospective activation."""
+    provider_runtimes(study, design)
+    current = check_preflight(study, design)["software"]
+    register_runtime(study, current, repair)
+    latest = provider_runtimes(study, design)[-1]
+    if latest["software_sha256"] != journal.digest(current):
+        raise ValueError("Current software differs from registered runtime")
+    return latest
+
+
+def verify_provider_prefix(study, design, con, epoch):
+    """Recheck the exact receipt bytes and billing cut without needing old zip files."""
+    from testing.bench.variant_a_runner import episode_key
+
+    after = epoch["approval"]["after_block"]
+    boundary = epoch["boundary"]
+    if after is None and boundary is None:
+        return
+    if (
+        not boundary
+        or not after
+        or boundary["after_block"] != after
+        or not 1 <= after < len(design["blocks"])
+    ):
+        raise ValueError("Invalid registered provider boundary")
+    keys = {}
+    for index in range(1, after + 1):
+        for job in ordered_jobs(design, index):
+            path = arm_dir(study, *job[:3]) / "receipts" / (job[3] + ".json")
+            if not path.is_file():
+                raise ValueError("Missing sealed provider receipt")
+            keys[episode_key("ordinary", *job)] = file_hash(path)
+    cases = sorted({k.rsplit("/", 1)[-1] for k in keys})
+    if (
+        len(keys) != boundary["episodes"]
+        or journal.digest(keys) != boundary["prefix_sha256"]
+        or cases != boundary["cases"]
+    ):
+        raise ValueError("Sealed provider prefix changed")
+    cutoff = epoch["through_request_id"]
+    old = {
+        r[0]
+        for r in con.execute(
+            "SELECT DISTINCT episode_id FROM paid_requests WHERE phase='ordinary' AND id<=?",
+            (cutoff,),
+        )
+    }
+    if old != set(keys):
+        raise ValueError("Historical billing coverage differs from provider prefix")
+    sealed = set(cases)
+    for row in con.execute(
+        "SELECT DISTINCT episode_id FROM paid_requests WHERE phase='ordinary' AND id>?",
+        (cutoff,),
+    ):
+        if row[0].rsplit("/", 1)[-1] in sealed:
+            raise ValueError("Later ordinary billing inside sealed provider prefix")
+
+
+def verify_provider_record(study, design, *, reporting=False):
+    """Do not resume an interrupted provider amendment without its matching record."""
+    from tcin_harness import paid_route_change as change
+
+    path = study / "protocol" / "provider-amendment.json"
+    db = study / "billing.sqlite3"
+    if not db.exists() and not path.exists():
+        return
+    with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as c:
+        if (
+            not c.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='paid_metadata'"
+            ).fetchone()
+            and not path.exists()
+        ):
+            return
+        c.row_factory = sqlite3.Row
+        c.execute("BEGIN")
+        epoch = change.epoch(c)
+        if (
+            epoch
+            and change.pt.trial.require(study, c, epoch["approval"]["new_route"])
+            != epoch["qualification"]
+        ):
+            raise ValueError("Changed provider qualification")
+        if epoch:
+            if epoch["qualification"]["runtime"] not in provider_runtimes(
+                study, design
+            ):
+                raise ValueError(
+                    "Qualification software is absent from registered history"
+                )
+            verify_provider_prefix(study, design, c, epoch)
+        if (
+            not reporting
+            and c.execute(
+                "SELECT 1 FROM paid_metadata WHERE key='provider_transfer_hold'"
+            ).fetchone()
+        ):
+            raise ValueError("A provider transfer has unresolved evidence")
+    if not epoch and not path.exists():
+        return
+    if (
+        not epoch
+        or not path.exists()
+        or journal.read_json(path)
+        != {
+            "design_sha256": journal.digest(design),
+            "decision": epoch,
+        }
+    ):
+        raise ValueError(
+            "Incomplete provider amendment. Restore its protocol record before dispatch."
+        )
+    return epoch
+
+
+def provider_boundary(study, design, con, after):
+    """Attest all receipts and snapshot digests, and reject any later admission or billing."""
+    from testing.bench.variant_a_runner import episode_key
+    from testing.bench.variant_a_store import check
+
+    if not 1 <= after < len(design["blocks"]):
+        raise ValueError("Boundary outside registered block sequence")
+    if any(
+        was_admitted(study, design, n)
+        for n in range(after + 1, len(design["blocks"]) + 1)
+    ):
+        raise ValueError("A later block has already been admitted")
+    keys = {}
+    seals = {}
+    for index in range(1, after + 1):
+        tag = f"block-{index:02}"
+        backup = study / "backups" / (tag + ".zip")
+        checksum = (study / "backups" / (tag + ".sha256")).read_text().strip()
+        if file_hash(backup) != checksum:
+            raise ValueError("Completed block snapshot mismatch")
+        seals[tag] = checksum
+        with ZipFile(backup) as archive:
+            for job in ordered_jobs(design, index):
+                path = arm_dir(study, *job[:3]) / "receipts" / (job[3] + ".json")
+                receipt = journal.read_json(path)
+                if receipt.get("id") != job[3] or receipt.get("status") not in KNOWN:
+                    raise ValueError("Incomplete prefix at provider boundary")
+                receipt_hash = file_hash(path)
+                with archive.open(path.relative_to(study).as_posix()) as frozen:
+                    if (
+                        hashlib.file_digest(frozen, "sha256").hexdigest()
+                        != receipt_hash
+                    ):
+                        raise ValueError(
+                            "Completed receipt differs from block snapshot"
+                        )
+                keys[episode_key("ordinary", *job)] = receipt_hash
+    rows = con.execute(
+        "SELECT DISTINCT episode_id FROM paid_requests WHERE phase='ordinary'"
+    )
+    if {r[0] for r in rows} != set(keys):
+        raise ValueError("Prefix coverage differs from the paid episode set")
+    if not check(study, design)["ok"]:
+        raise ValueError("Receipt index mismatch at provider boundary")
+    return {
+        "after_block": after,
+        "episodes": len(keys),
+        "prefix_sha256": journal.digest(keys),
+        "cases": sorted({k.rsplit("/", 1)[-1] for k in keys}),
+        "snapshots": seals,
+    }
+
+
+def qualify_provider(study, design, path, *, repair=None):
+    """Use the original two-turn stock qualification under an isolated trial identity."""
+    from tcin_harness import paid_provider_trial as trial
+    from tcin_harness import paid_route_change as change
+    from testing.bench.variant_a_runner import _qualify_turns
+
+    if journal.read_json(study / "protocol/main.json")["design"] != journal.digest(
+        design
+    ):
+        raise ValueError("Candidate belongs to a different design")
+    doc = journal.read_json(path)
+    if (
+        doc.get("ordinary_including_qualification_usd")
+        != design["config"]["limits"]["ordinary_usd"]
+        or doc.get("hard_usd") != design["config"]["limits"]["absolute_usd"]
+    ):
+        raise ValueError("Candidate exceeds study limits")
+    db = study / "billing.sqlite3"
+    runtime = provider_runtime(study, design, repair)
+    wait_for_provider(study)
+    trial.start(db, doc, runtime=runtime)
+    tag = doc["route"]
+    for harness in trial.HARNESSES:
+        receipt = trial.receipt_path(study, tag, harness)
+        previous = journal.read_json(receipt) if receipt.exists() else None
+        if not previous or previous.get("status") == "ready":
+            wait_for_provider(study)
+            change.verify_quote(
+                change.catalogue(tag), change.target(tag), at=time.time()
+            )
+            journal.durable_directory(receipt.parent)
+            if harness == "codex-cli":
+                trial.verify_codex_restart(db, tag, previous)
+            with trial.permit(db, tag, harness):
+                previous = _qualify_turns(
+                    study,
+                    change.ACTOR,
+                    harness,
+                    trial.case(tag),
+                    receipt,
+                    previous,
+                    None,
+                )
+        passed = trial.passed(previous)
+        announce(
+            study,
+            "provider_trial",
+            route=tag,
+            harness=harness,
+            passed=passed,
+            turns=len(previous.get("turns", [])),
+        )
+        if not passed:
+            raise RuntimeError(
+                "Candidate stopped without activation. Resolve any uncertain charge before ordinary work."
+            )
+    return trial.seal(study, tag)
+
+
+def authorize_provider(study, design, path, *, repair=None):
+    """Record the exact actor-specific change and checkpoint before any future dispatch."""
+    from tcin_harness import paid_route_change as change
+
+    design_sha = journal.digest(design)
+    if journal.read_json(study / "protocol/main.json")["design"] != design_sha:
+        raise ValueError("Provider amendment belongs to a different study")
+    doc = journal.read_json(path)
+    limits = design["config"]["limits"]
+    if (
+        doc.get("ordinary_including_qualification_usd") != limits["ordinary_usd"]
+        or doc.get("hard_usd") != limits["absolute_usd"]
+    ):
+        raise ValueError("Conflicting study limits")
+    target = study / "protocol" / "provider-amendment.json"
+    if target.exists() and journal.read_json(target)["decision"]["approval"] != doc:
+        raise ValueError("Conflicting provider approval")
+    grant = change.authorize(
+        study / "billing.sqlite3",
+        approval=doc,
+        runtime=provider_runtime(study, design, repair),
+        boundary_check=lambda con, n: provider_boundary(study, design, con, n),
+    )
+    record = {"design_sha256": design_sha, "decision": grant}
+    if target.exists() and journal.read_json(target) != record:
+        raise ValueError("Conflicting provider record")
+    journal.save(target, record)
+    verify_provider_record(study, design)
+    announce(
+        study,
+        "provider_amendment",
+        actor=doc["actor"],
+        route=doc["new_route"],
+        through_billing_id=grant["through_request_id"],
+        rate_sha256=grant["rate_sha256"],
+    )
+    snapshot(study, "provider-amendment-" + journal.digest(record)[:16])
+
+
 def main():
     """Run a single audited stage. Network requests require the explicit live switch."""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "stage",
-        choices=("preflight", "qualify", "run", "status", "drain", "authorize-price"),
+        choices=(
+            "preflight",
+            "qualify",
+            "run",
+            "status",
+            "drain",
+            "authorize-price",
+            "authorize-provider",
+            "qualify-provider",
+        ),
+    )
+    p.add_argument(
+        "--trial-approval",
+        type=Path,
+        help="Exact reviewed candidate qualification scope. Does not activate the route.",
+    )
+    p.add_argument(
+        "--provider-approval",
+        type=Path,
+        help="Reviewed single-provider amendment for a documented rate incident.",
     )
     p.add_argument(
         "--price-approval",
@@ -1094,6 +1423,12 @@ def main():
         action="store_true",
         help="Park eligible ordinary episodes for authenticated GPU waves.",
     )
+    p.add_argument(
+        "--stop-after-block",
+        type=int,
+        choices=range(1, 9),
+        help="Finish and snapshot this prefix, then return before admitting the next block.",
+    )
     p.add_argument("--workers", type=int, choices=range(1, 33), default=12)
     p.add_argument(
         "--pid",
@@ -1105,6 +1440,12 @@ def main():
         "--design-sha256", help="Exact design digest from dispatcher/active.json."
     )
     args = p.parse_args()
+    if (args.stage == "qualify-provider") != bool(args.trial_approval):
+        p.error("qualify-provider requires its own --trial-approval document")
+    if args.stop_after_block is not None and args.stage != "run":
+        p.error("--stop-after-block requires run")
+    if (args.stage == "authorize-provider") != bool(args.provider_approval):
+        p.error("authorize-provider requires its own --provider-approval document")
     if args.price_approval and args.stage != "authorize-price":
         p.error("--price-approval is restricted to authorize-price")
     if args.retry_price_refusal and (args.stage != "run" or not args.gpu_waves):
@@ -1165,10 +1506,36 @@ def main():
                 "Authorized live execution requires --live and a positive attempt"
             )
         use_registry(CONFIG)
-        check_preflight(study, design)
+        checked = check_preflight(study, design)
         initialize_ledger(db)
         os.environ["TCIN_ENABLE_LIVE"] = "1"
         os.environ["OPENAI_AGENTS_DISABLE_TRACING"] = "1"
+        if args.stage == "qualify-provider":
+            announce(
+                study,
+                "provider_trial_preflight",
+                design_sha256=journal.digest(design),
+                software_sha256=journal.digest(checked["software"]),
+                approval_sha256=file_hash(args.trial_approval),
+            )
+            try:
+                qualify_provider(
+                    study,
+                    design,
+                    args.trial_approval,
+                    repair=args.register_transport_repair,
+                )
+            finally:
+                snapshot(study, f"provider-trial-{time.time_ns()}")
+            return
+        if args.stage == "authorize-provider":
+            authorize_provider(
+                study,
+                design,
+                args.provider_approval,
+                repair=args.register_transport_repair,
+            )
+            return
         if args.stage == "authorize-price":
             authorize_price(study, design, args.price_approval)
             return
@@ -1219,6 +1586,7 @@ def main():
                         retry_undelivered_responses=args.retry_undelivered_responses,
                         retry_price_refusal=args.retry_price_refusal,
                         control=control,
+                        stop_after_block=args.stop_after_block,
                     )
                     if control:
                         control.close_admissions()

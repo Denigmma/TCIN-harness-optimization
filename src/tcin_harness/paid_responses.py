@@ -205,7 +205,7 @@ def incident(con, row):
         or row["error_code"] != "unexpected_http_200"
     ):
         return None
-    route = pt.ROUTES.get(row["actor_id"])
+    route = pt.tariff.historical(con, row)[0] if row["actor_id"] in pt.ROUTES else None
     if not (
         route
         and row["route_tag"] == route.tag

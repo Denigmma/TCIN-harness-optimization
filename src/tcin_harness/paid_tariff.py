@@ -9,6 +9,7 @@ from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from pathlib import Path
 
 from . import paid_price_refusal as price
+from . import paid_route_change as change
 from . import paid_undelivered as finance
 
 SOURCE = 956
@@ -137,7 +138,12 @@ def active_route(con, actor_id):
     """Return the active ceilings for forecasting. Historical receipts keep their own basis."""
     from . import paid_transport as pt
 
-    grant = _registration(con) if actor_id == price.ACTOR else None
+    if actor_id != price.ACTOR:
+        return pt.ROUTES[actor_id]
+    grant = _registration(con)
+    override = change.selection(con)
+    if override:
+        return override[0]
     return _rates(grant["approval"])[0] if grant else pt.ROUTES[actor_id]
 
 
@@ -302,6 +308,7 @@ def wire_payload(canonical, route):
         or pt._json(body).encode() != canonical
     ):
         raise pt.PaidError("Unrecognized canonical Baidu wire")
+    provider["only"] = [route.tag]
     caps.update(prompt=float(route.input_rate), completion=float(route.output_rate))
     result = pt._json(body).encode()
     if len(result) > pt.MAX_BODY:
@@ -309,14 +316,23 @@ def wire_payload(canonical, route):
     return result
 
 
-def prepare(con, actor_id, canonical):
+def prepare(con, actor_id, canonical, *, candidate=None):
     """Derive a wire and the immutable rate basis under the global dispatch lock."""
     from . import paid_transport as pt
 
     grant = _registration(con) if actor_id == price.ACTOR else None
     if not grant:
+        if candidate:
+            raise pt.PaidError("Candidate needs registered financial ceilings")
         return canonical, pt.ROUTES[actor_id], None
-    route = _rates(grant["approval"])[0]
+    route, rate_hash = (
+        candidate
+        or change.selection(con)
+        or (
+            _rates(grant["approval"])[0],
+            grant["rate_sha256"],
+        )
+    )
     wire = wire_payload(canonical, route)
     return (
         wire,
@@ -324,7 +340,7 @@ def prepare(con, actor_id, canonical):
         {
             "canonical_sha256": _hash(canonical),
             "wire_sha256": _hash(wire),
-            "rate_sha256": grant["rate_sha256"],
+            "rate_sha256": rate_hash,
             "input_rate": route.input_rate,
             "output_rate": route.output_rate,
         },
@@ -357,12 +373,22 @@ def historical(con, row):
     ).fetchall()
     if not saved or len(audits) != 1:
         raise pt.PaidError("Missing historical tariff evidence")
-    route = _rates(grant["approval"])[0]
+    trial = pt.trial.historical(con, row) if row["phase"] == "qualification" else None
+    route, rate_hash = (
+        trial
+        or change.selection(con, row["id"])
+        or (
+            _rates(grant["approval"])[0],
+            grant["rate_sha256"],
+        )
+    )
+    if row["route_tag"] != route.tag:
+        raise pt.PaidError("Physical route conflicts with its provider epoch")
     info = json.loads(audits[0][0]).get("tariff")
     expected = {
         "canonical_sha256": row["payload_sha256"],
         "wire_sha256": saved[1],
-        "rate_sha256": grant["rate_sha256"],
+        "rate_sha256": rate_hash,
         "input_rate": route.input_rate,
         "output_rate": route.output_rate,
     }
@@ -426,6 +452,14 @@ def verify_replay_payload(db_or_con, request_id, raw):
     ).fetchone()
     if not row or row["status"] != "settled":
         raise pt.PaidError("Replay requires a settled source")
+    if row["route_tag"] in change.OPTIONS and row["actor_id"] == price.ACTOR:
+        chain = pt._decision_rows(
+            db_or_con,
+            tuple(row[k] for k in pt.SCOPE_FIELDS),
+            pt.logical_ordinal(row["ordinal"]),
+        )
+        if chain[-1]["id"] != row["id"]:
+            raise pt.PaidError("Invalid migrated replay source")
     return verify_row(db_or_con, row, raw)
 
 
@@ -448,7 +482,7 @@ def verify_price_link(con, old, new):
     ).fetchone()
     if not quote:
         raise pt.PaidError("Missing final price quote")
-    _check_quote(json.loads(quote[0]), active_route(con, price.ACTOR), fresh=False)
+    _check_quote(json.loads(quote[0]), historical(con, new)[0], fresh=False)
     if not 0 <= new["created_utc"] - quote[1] <= 60:
         raise pt.PaidError("Stale final price quote")
     proof = json.loads(checks[0][0])

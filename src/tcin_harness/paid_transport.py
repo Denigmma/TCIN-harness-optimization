@@ -21,7 +21,9 @@ import httpx
 from dotenv import dotenv_values
 
 from . import paid_price_refusal as price_refusal
+from . import paid_provider_trial as trial
 from . import paid_responses as responses_failure
+from . import paid_route_change as change
 from . import paid_tariff as tariff
 from . import paid_undelivered as undelivered
 
@@ -148,6 +150,9 @@ MAX_COMPLETION = 1536
 
 ORDINAL_STRIDE = 1_000_000
 MAX_RATE_ATTEMPTS = 4
+MAX_PHYSICAL_ATTEMPTS = (
+    5  # Only the audited one-time provider transition may use slot five.
+)
 SCOPE_FIELDS = ("episode_id", "turn", "harness_id", "condition", "actor_id", "phase")
 
 
@@ -155,7 +160,7 @@ def physical_ordinal(logical, attempt):
     """Keep the original positive ordinal and its historical negative first retry."""
     if type(logical) is not int or not 1 <= logical < ORDINAL_STRIDE:
         raise ValueError("Invalid logical decision ordinal")
-    if type(attempt) is not int or not 1 <= attempt <= MAX_RATE_ATTEMPTS:
+    if type(attempt) is not int or not 1 <= attempt <= MAX_PHYSICAL_ATTEMPTS:
         raise ValueError("Invalid physical attempt number")
     return logical if attempt == 1 else -((attempt - 2) * ORDINAL_STRIDE + logical)
 
@@ -165,7 +170,7 @@ def logical_ordinal(physical):
     if (
         type(physical) is not int
         or physical >= ORDINAL_STRIDE
-        or physical <= -(MAX_RATE_ATTEMPTS - 1) * ORDINAL_STRIDE
+        or physical <= -(MAX_PHYSICAL_ATTEMPTS - 1) * ORDINAL_STRIDE
         or not abs(physical) % ORDINAL_STRIDE
     ):
         raise ValueError("Invalid physical decision ordinal")
@@ -228,9 +233,18 @@ def effective_rows(rows):
                 )
                 and previous.get("error_code")
                 not in {None, "http_429", "unexpected_http_429"}
+                or (
+                    row.get("route_tag") != previous.get("route_tag")
+                    or attempt == MAX_PHYSICAL_ATTEMPTS
+                )
+                and not (
+                    previous.get("route_tag") == change.ORIGINAL
+                    and row.get("route_tag") in change.OPTIONS
+                    and previous["status"] == "quarantined_429"
+                )
                 or any(
                     row.get(k) != previous.get(k)
-                    for k in ("payload_sha256", "endpoint", "route_tag", *SCOPE_FIELDS)
+                    for k in ("payload_sha256", "endpoint", *SCOPE_FIELDS)
                 )
             )
         ):
@@ -420,7 +434,10 @@ def _rejection_message(error):
     meta = error.get("metadata")
     if isinstance(meta, dict):
         source = meta.get("provider_name")
-        for route in ROUTES.values():
+        for route in [
+            *ROUTES.values(),
+            *(change.target(tag) for tag in change.OPTIONS),
+        ]:
             if (
                 isinstance(source, str)
                 and source.casefold() == route.provider.casefold()
@@ -510,6 +527,10 @@ def totals(db_path):
         exhausted = con.execute(
             "SELECT count(DISTINCT request_id) FROM paid_audits WHERE event='bounded_429_hold'"
         ).fetchone()[0]
+        transfer_hold = con.execute(
+            "SELECT value FROM paid_metadata WHERE key='provider_transfer_hold'"
+        ).fetchone()
+        migration = change.epoch(con)
     costs = {"qualification": 0, "ordinary": 0}
     reserved = uncertain = 0
     counts = {}
@@ -520,6 +541,15 @@ def totals(db_path):
             reserved += r["potential"]
             uncertain += r["n"]
     return {
+        "provider_transfer_hold_request_id": int(transfer_hold[0])
+        if transfer_hold
+        else None,
+        "provider_amendment": None
+        if not migration
+        else {
+            "route": migration["approval"]["new_route"],
+            "through_request_id": migration["through_request_id"],
+        },
         "incurred_usd": sum(costs.values()) / SCALE,
         "reserved_usd": reserved / SCALE,
         "uncertain": uncertain,
@@ -794,7 +824,8 @@ def _wire_evidence(headers, raw, body, status):
             (
                 "reported_provider",
                 body.get("provider"),
-                {r.provider for r in ROUTES.values()},
+                {r.provider for r in ROUTES.values()}
+                | {v[0] for v in change.OPTIONS.values()},
             ),
             ("reported_error_type", metadata.get("error_type"), {"timeout"}),
         ):
@@ -924,7 +955,7 @@ def _http_post(key, api, payload):
 
 def _early_no_send(con):
     """Only raise the local no-send signal early for verified header-free upstream throttling."""
-    rows = con.execute("""SELECT id,status,error_code,generation_id,actor_id,cost_pico FROM paid_requests
+    rows = con.execute("""SELECT * FROM paid_requests
         WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
     if len(rows) != 1:
         return False
@@ -949,7 +980,7 @@ def _early_no_send(con):
         and wire.get("generation_id") == row["generation_id"]
         and wire.get("http_status") == wire.get("error_code") == 429
         and wire.get("response_type") == "json_error"
-        and wire.get("provider_name") == ROUTES[row["actor_id"]].provider
+        and wire.get("provider_name") == tariff.historical(con, row)[0].provider
         and wire.get("limit_source") == "upstream_provider_shared_pool"
     )
 
@@ -1109,6 +1140,13 @@ class PaidClient:
                         n_input,
                         reserve,
                     )
+            if self.phase == "ordinary":
+                amendment = change.epoch(con)
+                boundary = amendment and amendment["boundary"]
+                if boundary and self.scope[0].rsplit("/", 1)[-1] in boundary["cases"]:
+                    raise PaidError(
+                        "Cannot buy a new decision in the sealed provider prefix"
+                    )
             if self.actor_id == price_refusal.ACTOR:
                 prior_price = con.execute(
                     """SELECT details_json FROM paid_audits WHERE event='scope_price_no_send'
@@ -1121,6 +1159,10 @@ class PaidClient:
                         raise PaidError(
                             "Mutation of a previously blocked route-price ordinal"
                         )
+            if con.execute(
+                "SELECT 1 FROM paid_metadata WHERE key='provider_transfer_hold'"
+            ).fetchone():
+                raise PaidError("Provider transfer evidence requires financial review")
             route_hold = price_refusal.hold(con, self.actor_id)
             if route_hold:
                 data = {
@@ -1141,6 +1183,15 @@ class PaidClient:
                 raise RoutePriceHold(
                     "Registered Baidu route exceeds its agreed price ceiling"
                 )
+            handoff = bool(row and change.crossing(con, chain))
+            if (
+                row
+                and self.actor_id == change.ACTOR
+                and change.epoch(con)
+                and row["route_tag"] == change.ORIGINAL
+                and not handoff
+            ):
+                raise PaidError("Prior decision does not permit migration")
             if row:
                 if not (
                     (self.retry_rejected_429 and _retryable(con, row, chain))
@@ -1224,15 +1275,19 @@ class PaidClient:
             ).fetchone()
             if observed_allowance is not None:
                 limits.append(int(observed_allowance[0]))
-            wire_payload, route, basis = tariff.prepare(con, self.actor_id, payload)
+            candidate = trial.selection(con, self.scope, ordinal=physical, api=api)
+            wire_payload, route, basis = tariff.prepare(
+                con, self.actor_id, payload, candidate=candidate
+            )
             if basis:
-                if self.phase != "ordinary":
+                if self.phase != "ordinary" and not candidate:
                     raise PaidError(
                         "The tariff amendment covers only ordinary study decisions"
                     )
                 n_input, reserve = _wire_bounds(wire_payload, route, n_output)
                 if (
                     row
+                    and not handoff
                     and policy is not price_refusal
                     and tariff.historical(con, row)[1] != basis["wire_sha256"]
                 ):
@@ -1247,6 +1302,30 @@ class PaidClient:
             ):
                 raise PaidError("Insufficient unreserved study allowance")
             account_evidence = {}
+            if candidate:
+                # Qualification retains the same study and key ceilings. Require a
+                # fresh wallet check before the first paid decision of either turn.
+                if ordinal == 1:
+                    current = read_key_status(self._key)
+                    wallet = read_credit_status(self._key)
+                    if current.get("limit_remaining") is None or not wallet.get(
+                        "available"
+                    ):
+                        raise PaidError("Current trial capacity is unavailable")
+                    headroom = min(
+                        _money(current["limit_remaining"]), _money(wallet["remaining"])
+                    )
+                    held = con.execute(
+                        "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status NOT IN ('settled','rejected')"
+                    ).fetchone()[0]
+                    if headroom < held + full_reserve:
+                        raise PaidError("Insufficient current account allowance")
+                    con.execute(
+                        "INSERT OR REPLACE INTO paid_metadata VALUES('429_dispatch_limit_pico',?)",
+                        (str(n[1] - held + headroom),),
+                    )
+                    account_evidence["available_account_headroom_pico"] = headroom
+                account_evidence["provider_trial"] = route.tag
             if row:
                 # The account and key are shared. Retry reservations require a fresh
                 # capacity check. Ordinary decisions use the latest durable ceiling.
@@ -1303,6 +1382,9 @@ class PaidClient:
                 if chain[0]["status"] == price_refusal.STATUS:
                     tariff._check_quote(quote, route, fresh=True)
                 account_evidence["available_account_headroom_pico"] = headroom
+            transfer = (
+                change.recheck(con, self._key, chain, route, basis) if handoff else None
+            )
             rid = con.execute(
                 """INSERT INTO paid_requests(episode_id,turn,harness_id,condition,actor_id,phase,ordinal,
               endpoint,route_tag,payload_sha256,request_bytes,input_bound,output_bound,reserved_pico,status,created_utc)
@@ -1311,7 +1393,7 @@ class PaidClient:
                     *self.scope,
                     physical,
                     api,
-                    self.route.tag,
+                    route.tag,
                     digest,
                     len(wire_payload),
                     n_input,
@@ -1320,6 +1402,8 @@ class PaidClient:
                     time.time(),
                 ),
             ).lastrowid
+            if transfer:
+                _audit(con, rid, "provider_transfer", transfer)
             if basis:
                 tariff.record(con, rid, basis)
                 account_evidence["tariff"] = basis
@@ -1431,6 +1515,13 @@ class PaidClient:
                     con.execute(
                         "UPDATE paid_requests SET reserved_pico=max(reserved_pico, ?) WHERE id=?",
                         (full, rid),
+                    )
+                if attempt_number(row["ordinal"]) == MAX_PHYSICAL_ATTEMPTS:
+                    _audit(
+                        con,
+                        rid,
+                        "bounded_provider_transfer_hold",
+                        {"reason": "No sixth send after provider transfer"},
                     )
                 if attempt_number(row["ordinal"]) == MAX_RATE_ATTEMPTS:
                     _audit(
@@ -1689,15 +1780,20 @@ class PaidClient:
             )
             visible.update(usage=usage, provider=provider, generation_id=gen)
             rate_ok = True
+            expected_route = self.route
             if self.actor_id == price_refusal.ACTOR:
                 with _conn(self.db_path) as con:
+                    physical = con.execute(
+                        "SELECT * FROM paid_requests WHERE id=?", (rid,)
+                    ).fetchone()
+                    expected_route = tariff.historical(con, physical)[0]
                     rate_ok = tariff.verify_charge(con, rid, n_in, n_out, charged)
             mismatch = (
                 not rate_ok
                 or route_conflict
                 or audit_conflict
-                or provider.casefold() != self.route.provider.casefold()
-                or model not in {self.actor_id, self.route.canonical}
+                or provider.casefold() != expected_route.provider.casefold()
+                or model not in {self.actor_id, expected_route.canonical}
                 or n_in > prompt
                 or n_out > cap
                 or charged > reserve
@@ -1838,7 +1934,7 @@ def _identified_rate_limit(con, row, key):
     ).fetchone()
     detail = json.loads(evidence[0]) if evidence else {}
     wire = detail.get("wire", {})
-    route = ROUTES[row["actor_id"]]
+    route = tariff.historical(con, row)[0]
     if (
         wire.get("generation_id") != row["generation_id"]
         or wire.get("limit_source") != "upstream_provider_shared_pool"
@@ -1944,7 +2040,7 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             row["status"] != "unknown"
             or row["error_code"] != "unexpected_http_429"
             or row["cost_pico"] is not None
-            or row["route_tag"] != ROUTES[row["actor_id"]].tag
+            or row["route_tag"] != tariff.historical(con, row)[0].tag
         ):
             raise PaidError(
                 "Only a recorded HTTP 429 without attributable usage qualifies"
@@ -2175,10 +2271,12 @@ def _retry_event(row):
 
 
 def _decision_rows(con, scope, ordinal):
-    physical = [physical_ordinal(ordinal, i) for i in range(1, MAX_RATE_ATTEMPTS + 1)]
+    physical = [
+        physical_ordinal(ordinal, i) for i in range(1, MAX_PHYSICAL_ATTEMPTS + 1)
+    ]
     rows = con.execute(
         """SELECT * FROM paid_requests WHERE (episode_id,turn,harness_id,condition,actor_id,phase)=(?,?,?,?,?,?)
-        AND ordinal IN (?,?,?,?) ORDER BY id""",
+        AND ordinal IN (?,?,?,?,?) ORDER BY id""",
         (*scope, *physical),
     ).fetchall()
     try:
@@ -2197,7 +2295,9 @@ def _decision_rows(con, scope, ordinal):
             and not _strong_negative(con, old)
         ):
             raise PaidError("Missing verified rate refusal after price recovery")
-        if old["status"] == price_refusal.STATUS:
+        if old["route_tag"] != new["route_tag"]:
+            change.verify_link(con, rows[: attempt_number(old["ordinal"])], new)
+        elif old["status"] == price_refusal.STATUS:
             tariff.verify_price_link(con, old, new)
         elif (
             old["actor_id"] == price_refusal.ACTOR
@@ -2254,7 +2354,7 @@ def _strong_negative(con, row):
     wire = details.get("wire", {})
     if not (
         wire.get("limit_source") == "upstream_provider_shared_pool"
-        and wire.get("provider_name") == ROUTES[row["actor_id"]].provider
+        and wire.get("provider_name") == tariff.historical(con, row)[0].provider
         and wire.get("http_status") == wire.get("error_code") == 429
         and wire.get("generation_id") == row["generation_id"]
         and wire.get("response_type") == "json_error"
@@ -2285,6 +2385,12 @@ def _strong_negative(con, row):
 
 
 def _retryable(con, row, chain=None):
+    if (
+        row
+        and row["phase"] == "qualification"
+        and row["episode_id"].rsplit("/", 1)[-1].startswith(trial.PREFIX)
+    ):
+        return False
     if not row or not (
         row["status"] == "quarantined_429"
         and row["error_code"] == "unexpected_http_429"
@@ -2302,7 +2408,15 @@ def _retryable(con, row, chain=None):
             con, tuple(row[k] for k in SCOPE_FIELDS), logical_ordinal(row["ordinal"])
         )
     )
-    if row["id"] != chain[-1]["id"] or len(chain) >= MAX_RATE_ATTEMPTS:
+    if row["id"] != chain[-1]["id"]:
+        return False
+    if (
+        row["actor_id"] == change.ACTOR
+        and row["route_tag"] == change.ORIGINAL
+        and change.epoch(con)
+    ):
+        return change.crossing(con, chain)
+    if len(chain) >= MAX_RATE_ATTEMPTS:
         return False
     if len(chain) == 1:
         return True
@@ -2318,10 +2432,19 @@ def _deadline(con, row=None):
         "SELECT value FROM paid_metadata WHERE key='429_not_before'"
     ).fetchone()
     earliest = float(global_pause[0]) if global_pause else 0.0
+    return _individual_deadline(con, row, earliest)
+
+
+def _individual_deadline(con, row, earliest):
     if row is None or attempt_number(row["ordinal"]) < 2:
         return earliest
     attempt = attempt_number(row["ordinal"])
-    if attempt >= MAX_RATE_ATTEMPTS:
+    if attempt >= MAX_RATE_ATTEMPTS and not (
+        attempt == MAX_RATE_ATTEMPTS
+        and row["actor_id"] == change.ACTOR
+        and row["route_tag"] == change.ORIGINAL
+        and change.epoch(con)
+    ):
         return earliest
     record = con.execute(
         "SELECT created_utc, details_json FROM paid_audits WHERE request_id=? AND event IN ('unknown','rejected') ORDER BY id LIMIT 1",
