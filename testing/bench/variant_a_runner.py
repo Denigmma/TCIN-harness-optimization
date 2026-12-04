@@ -260,7 +260,7 @@ def _reconciled_decision(study, receipt, row):
         return (
             db.execute(
                 """SELECT 1 FROM paid_requests AS r JOIN paid_audits AS a ON a.request_id=r.id
-            WHERE r.id=? AND r.status='settled' AND r.response_json IS NOT NULL
+            WHERE r.id=? AND r.status IN ('settled','quarantined_incomplete') AND r.response_json IS NOT NULL
             AND r.generation_id IS NOT NULL AND r.cost_pico IS NOT NULL
             AND a.event='reconciled_received'
             AND json_extract(a.details_json,'$.payload_sha256')=r.payload_sha256

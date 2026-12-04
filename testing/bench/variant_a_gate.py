@@ -168,6 +168,16 @@ def scoped_requests(db, scope, *, bodies=False):
         )
     ]
     effective = billing.effective_rows(physical)
+    # The actor received a terminal reply. Only its charge remains unresolved.
+    # Project the delivered decision for local replay without changing the ledger.
+    for item in effective.values():
+        if item["status"] == billing.INCOMPLETE:
+            original = db.execute(
+                "SELECT * FROM paid_requests WHERE id=?", (item["id"],)
+            ).fetchone()
+            if not billing.incomplete_proof(db, original):
+                raise ValueError("Missing terminal response evidence")
+            item["status"] = "settled"
     if sorted(effective) != list(range(1, len(effective) + 1)):
         raise ValueError("Noncontiguous logical billing ordinals")
     for ordinal in {
@@ -256,7 +266,7 @@ def _closed_blocker(db, request_id, gate_id):
     events = db.execute(
         """SELECT event,id FROM paid_audits WHERE request_id=?
            AND event IN ('reserve','settled','rejected','quarantined_429',
-                         'quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id""",
+                         'quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') ORDER BY id""",
         (request_id,),
     ).fetchall()
     if not (
@@ -268,6 +278,7 @@ def _closed_blocker(db, request_id, gate_id):
     status = events[1]["event"]
     verify = {
         "quarantined_undelivered_504": billing.isolated_undelivered_504,
+        billing.INCOMPLETE: billing.incomplete_proof,
         "quarantined_price_refusal": billing.isolated_price_refusal,
         "quarantined_undelivered_responses": billing.isolated_undelivered_responses,
     }.get(status)
@@ -336,6 +347,7 @@ def no_send_proof(study, scope, receipt, rows):
                     "rejected",
                     "quarantined_429",
                     "quarantined_undelivered_504",
+                    billing.INCOMPLETE,
                     "quarantined_price_refusal",
                     "quarantined_undelivered_responses",
                 }

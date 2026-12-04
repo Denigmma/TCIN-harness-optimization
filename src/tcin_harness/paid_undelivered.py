@@ -338,7 +338,7 @@ def _observe(db_path, key, *, policy=None):
         if baseline["binding"] != pt._binding(key):
             raise pt.PaidError("Wrong bound study key")
         rows = con.execute("""SELECT * FROM paid_requests WHERE status NOT IN
-            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
+            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') ORDER BY id LIMIT 2""").fetchall()
         if not rows:
             return {"status": "no_blocking_request"}
         classify = policy.incident if policy else incident
@@ -432,7 +432,7 @@ def _observe(db_path, key, *, policy=None):
         con.execute("UPDATE paid_requests SET reserved_pico=? WHERE id=?", (full, rid))
         known, held = con.execute(
             """SELECT coalesce(sum(cost_pico),0),coalesce(sum(CASE WHEN status IN
-            ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
+            ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') THEN reserved_pico ELSE 0 END),0) FROM paid_requests WHERE id<>?""",
             (rid,),
         ).fetchone()
         limit = known + min(funds)

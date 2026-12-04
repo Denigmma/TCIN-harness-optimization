@@ -158,3 +158,68 @@ def test_stale_in_flight_is_never_adopted(ledger, monkeypatch):
     with p.parallel_dispatch(ledger, 30), pytest.raises(p.AwaitingOtherBilling):
         t.client(ledger, "other").post_chat(t.BODY)
     assert len(t.status(ledger)) == 1
+
+
+def test_exhausted_responses_keeps_charge_and_replays_once(ledger, monkeypatch):
+    """A contradictory zero-token bill cannot erase a genuine length stop."""
+    actor = "openai/gpt-6-luna"
+    body = {"model": actor, "input": "check the document"}
+    reply = {
+        "id": "gen-length-stop",
+        "object": "response",
+        "model": actor,
+        "max_output_tokens": 600,
+        "status": "incomplete",
+        "incomplete_details": {"reason": "max_output_tokens"},
+        "output": [{"type": "reasoning"}],
+        "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "cost": 0},
+        "openrouter_metadata": {
+            "endpoints": {
+                "available": [
+                    {
+                        "provider": "OpenAI",
+                        "selected": True,
+                        "model": p.ROUTES[actor].canonical,
+                    }
+                ]
+            }
+        },
+    }
+    sends = []
+
+    def client():
+        return p.PaidClient(
+            ledger,
+            actor_id=actor,
+            episode_id="length",
+            phase="ordinary",
+            turn=1,
+            condition="silence",
+            harness_id="codex-cli",
+            max_output_tokens=600,
+            api_key=t.KEY,
+        )
+
+    def post(*_):
+        sends.append(1)
+        return 200, reply, None
+
+    monkeypatch.setattr(p, "_http_post", post)
+    assert client().post_responses(body) == reply
+    assert client().post_responses(body) == reply
+    assert sends == [1]
+    totals = p.totals(ledger)
+    assert totals["blocking_uncertain"] == 0 and totals[p.INCOMPLETE] == 1
+    assert totals["reserved_usd"] == p._route_ceiling(p.ROUTES[actor], 600) / p.SCALE
+    for patch in (
+        {"status": "completed"},
+        {"output": [{"type": "function_call"}]},
+        {"openrouter_metadata": {}},
+        {"id": "gen-wrong"},
+        {"usage": {}},
+    ):
+        assert not p._terminal_limit({**reply, **patch}, reply["id"], actor, 600)
+    with sqlite3.connect(ledger) as con:
+        con.execute("UPDATE paid_requests SET reserved_pico=0")
+    with pytest.raises(p.PaidError, match="evidence"):
+        client().post_responses(body)

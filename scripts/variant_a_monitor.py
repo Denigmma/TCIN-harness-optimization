@@ -35,6 +35,7 @@ DESIGN = ROOT / "testing/bench/manifests/variant-a-v1.json"
 PICO = 10**12
 ISOLATED = {
     "quarantined_429",
+    "quarantined_incomplete",
     "quarantined_price_refusal",
     "quarantined_undelivered_504",
     "quarantined_undelivered_responses",

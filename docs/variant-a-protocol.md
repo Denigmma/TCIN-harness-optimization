@@ -50,6 +50,10 @@ Each new parallel reservation includes the maximum full-context price on its rou
 
 For a local read-only check run `.venv/bin/python -m scripts.variant_a_monitor --once`. The long-running monitor supports `--log` for a private event log. It checks receipts, outstanding spending, progress, device health and archive hashes. It never sends paid traffic. Verify the archive contents separately after each block. The dashboard in `runs/variant-a-v1/progress.md` counts terminal model stops as observed outcomes.
 
+## Delivered length stops with incomplete accounting
+
+At physical attempt 3753 the selected OpenAI endpoint returned a reasoning-only response with an explicit output length stop. It reported zero aggregate usage and nonzero reasoning tokens. The generation lookup returned 404 twice. Revision 019 retains the original response and a full financial reserve under `quarantined_incomplete`. A verified delivery can be replayed locally and scored under the existing length rule. Its unverified usage must be flagged in token summaries. A matching reply never authorizes a second paid decision at the same ordinal.
+
 ## Local records and resumption
 
 The start event binds a block admission to its ordered cases and design digest. A restart during an admitted block reuses that decision, and every new physical request must still pass the ordinary spending limit with its outstanding reserves. The next block receives a new forecast.

@@ -281,7 +281,7 @@ def authorize(db_path, *, approval, runtime=None, boundary_check=None):
             )
         if con.execute("""SELECT 1 FROM paid_requests WHERE status NOT IN
             ('settled','rejected','quarantined_429','quarantined_undelivered_504',
-             'quarantined_undelivered_responses','quarantined_price_refusal') LIMIT 1""").fetchone():
+             'quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') LIMIT 1""").fetchone():
             raise pt.PaidError("Outstanding financial uncertainty")
         row = con.execute(
             "SELECT * FROM paid_requests WHERE id=?", (approval["source_request_id"],)

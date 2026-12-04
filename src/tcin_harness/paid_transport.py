@@ -29,6 +29,7 @@ from . import paid_undelivered as undelivered
 
 BASE = "https://openrouter.ai/api/v1"
 KEY_URL = BASE + "/key"
+INCOMPLETE = "quarantined_incomplete"
 
 
 class PaidError(RuntimeError):
@@ -640,10 +641,12 @@ def totals(db_path):
         "reserved_usd": reserved / SCALE,
         "uncertain": uncertain,
         "blocking_uncertain": uncertain
+        - counts.get(INCOMPLETE, 0)
         - counts.get("quarantined_429", 0)
         - counts.get(undelivered.STATUS, 0)
         - counts.get(responses_failure.STATUS, 0)
         - counts.get(price_refusal.STATUS, 0),
+        INCOMPLETE: counts.get(INCOMPLETE, 0),
         price_refusal.STATUS: counts.get(price_refusal.STATUS, 0),
         undelivered.STATUS: counts.get(undelivered.STATUS, 0),
         responses_failure.STATUS: counts.get(responses_failure.STATUS, 0),
@@ -1042,7 +1045,7 @@ def _http_post(key, api, payload):
 def _early_no_send(con):
     """Only raise the local no-send signal early for verified header-free upstream throttling."""
     rows = con.execute("""SELECT * FROM paid_requests
-        WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id LIMIT 2""").fetchall()
+        WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') ORDER BY id LIMIT 2""").fetchall()
     if len(rows) != 1:
         return False
     row = rows[0]
@@ -1226,7 +1229,9 @@ class PaidClient:
                     raise PaidError("Mutation of a previously reserved ordinal")
                 if self.actor_id == price_refusal.ACTOR:
                     tariff.verify_row(con, row, payload)
-                if row["status"] == "settled":
+                if row["status"] == INCOMPLETE and not incomplete_proof(con, row):
+                    raise PaidError("Missing terminal response evidence")
+                if row["status"] in {"settled", INCOMPLETE}:
                     _audit(con, row["id"], "replay", {})
                     return (
                         row["id"],
@@ -1332,7 +1337,7 @@ class PaidClient:
             outstanding = con.execute("""SELECT id,episode_id,status,reserved_pico
                 FROM paid_requests INDEXED BY paid_status WHERE status NOT IN
                 ('settled','rejected','quarantined_429','quarantined_undelivered_504',
-                 'quarantined_undelivered_responses','quarantined_price_refusal')
+                 'quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete')
                 ORDER BY id""").fetchall()
             blockers = [
                 r["id"]
@@ -1466,7 +1471,7 @@ class PaidClient:
                     raise PaidError("Current wallet allowance is unavailable")
                 remaining.append(_money(max(0, balance["remaining"])))
                 held = con.execute(
-                    "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal')"
+                    "SELECT coalesce(sum(reserved_pico),0) FROM paid_requests WHERE status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete')"
                 ).fetchone()[0]
                 headroom = min(remaining)
                 ceiling = n[1] - held + headroom
@@ -1840,6 +1845,8 @@ class PaidClient:
                 and provider.casefold() != selected_provider.casefold()
             )
             provider = provider or selected_provider
+            if api == "responses" and _terminal_limit(body, gen, self.actor_id, cap):
+                return self._retain_incomplete(rid, body, gen, reconcile_digest)
             audit_conflict = False
             n_in = usage.get("prompt_tokens", usage.get("input_tokens"))
             n_out = usage.get("completion_tokens", usage.get("output_tokens"))
@@ -1949,6 +1956,120 @@ class PaidClient:
                 "Observed provider, model or charge violated the study envelope"
             )
         return visible
+
+    def _retain_incomplete(self, rid, body, gen, reconcile_digest):
+        """A delivered length stop is replayable. Preserve the full unresolved charge."""
+        with _conn(self.db_path) as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute(
+                "SELECT * FROM paid_requests WHERE id=?", (rid,)
+            ).fetchone()
+            if not (
+                row["generation_id"] == gen
+                and row["phase"] == "ordinary"
+                and row["endpoint"] == "responses"
+                and row["harness_id"] == "codex-cli"
+                and row["route_tag"] == "openai"
+                and row["status"] == "received"
+                and row["response_json"] == _json(body)
+                and row["cost_pico"] == 0
+                and (
+                    reconcile_digest is None
+                    or reconcile_digest == row["payload_sha256"]
+                )
+            ):
+                raise PaidError("Inconsistent terminal response evidence")
+            # Preserve the exact received JSON and its contradictory usage fields.
+            # Resolve provider attribution separately from payment confirmation.
+            full = max(row["reserved_pico"], _record_ceiling(con, row))
+            con.execute(
+                """UPDATE paid_requests SET status=?,actual_provider='OpenAI',
+                error_code='length_usage_unverified',reserved_pico=?,ended_utc=? WHERE id=?""",
+                (INCOMPLETE, full, time.time(), rid),
+            )
+            proof = {
+                "generation_id": gen,
+                "payload_sha256": row["payload_sha256"],
+                "response_sha256": hashlib.sha256(
+                    row["response_json"].encode()
+                ).hexdigest(),
+                "full_context_reserve_pico": full,
+                "payment_verified": False,
+            }
+            _audit(con, rid, INCOMPLETE, proof)
+            if reconcile_digest is not None:
+                _audit(con, rid, "reconciled_received", proof)
+        return body
+
+
+def _terminal_limit(body, gen, actor, cap):
+    """Recognize a pinned, exhausted Responses turn with no text or executable calls."""
+    if actor != "openai/gpt-6-luna":
+        return False
+    usage = body.get("usage") or {}
+    output = body.get("output")
+    selected = [
+        e
+        for e in body.get("openrouter_metadata", {})
+        .get("endpoints", {})
+        .get("available", [])
+        if e.get("selected") is True
+    ]
+    return (
+        body.get("id") == gen
+        and body.get("object") == "response"
+        and body.get("model") in {actor, ROUTES[actor].canonical}
+        and body.get("provider") in (None, "OpenAI")
+        and len(selected) == 1
+        and selected[0].get("provider") == "OpenAI"
+        and selected[0].get("model") == ROUTES[actor].canonical
+        and body.get("status") == "incomplete"
+        and body.get("incomplete_details") == {"reason": "max_output_tokens"}
+        and body.get("max_output_tokens") == cap
+        and body.get("error") is None
+        and isinstance(output, list)
+        and bool(output)
+        and all(i.get("type") == "reasoning" for i in output)
+        and not body.get("output_text")
+        and all(
+            type(usage.get(k)) in (int, float) and usage[k] == 0
+            for k in ("cost", "input_tokens", "output_tokens", "total_tokens")
+        )
+    )
+
+
+def incomplete_proof(con, row):
+    """Verify a retained model stop before permitting local replay or lifting a denial."""
+    if row is None or row["status"] != INCOMPLETE or row["cost_pico"] != 0:
+        return False
+    item = con.execute(
+        "SELECT details_json FROM paid_audits WHERE request_id=? AND event=?",
+        (row["id"], INCOMPLETE),
+    ).fetchone()
+    if not item or not row["response_json"]:
+        return False
+    proof = json.loads(item[0])
+    return (
+        row["endpoint"] == "responses"
+        and row["route_tag"] == "openai"
+        and row["actual_provider"] == "OpenAI"
+        and row["harness_id"] == "codex-cli"
+        and row["phase"] == "ordinary"
+        and proof.get("payment_verified") is False
+        and proof.get("generation_id") == row["generation_id"]
+        and proof.get("payload_sha256") == row["payload_sha256"]
+        and proof.get("response_sha256")
+        == hashlib.sha256(row["response_json"].encode()).hexdigest()
+        and proof.get("full_context_reserve_pico")
+        == row["reserved_pico"]
+        >= _record_ceiling(con, row)
+        and _terminal_limit(
+            json.loads(row["response_json"]),
+            row["generation_id"],
+            row["actor_id"],
+            row["output_bound"],
+        )
+    )
 
 
 def reconcile_received(db_path, *, api_key=None, request_id=None):
@@ -2209,7 +2330,7 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             if exact is not None:
                 return exact
         n_other = con.execute(
-            "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal')",
+            "SELECT count(*) FROM paid_requests WHERE id != ? AND status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete')",
             (request_id,),
         ).fetchone()[0]
         if n_other:
@@ -2306,9 +2427,9 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                 (str(current_limit),),
             )
             sums = con.execute(
-                """SELECT coalesce(sum(CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE 0 END),0),
+                """SELECT coalesce(sum(CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') THEN reserved_pico ELSE 0 END),0),
                             coalesce(sum(CASE WHEN phase='qualification' THEN
-                                CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE coalesce(cost_pico,0) END ELSE 0 END),0)
+                                CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') THEN reserved_pico ELSE coalesce(cost_pico,0) END ELSE 0 END),0)
                             FROM paid_requests WHERE id!=?""",
                 (request_id,),
             ).fetchone()
@@ -2371,7 +2492,7 @@ def reconcile_pending_429(db_path, *, api_key=None, wait=True):
     """
     with _conn(db_path) as con:
         rows = con.execute("""SELECT id,status,error_code,generation_id,cost_pico FROM paid_requests
-            WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id""").fetchall()
+            WHERE status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') ORDER BY id""").fetchall()
     if not rows:
         return {"status": "no_blocking_request"}
     if (

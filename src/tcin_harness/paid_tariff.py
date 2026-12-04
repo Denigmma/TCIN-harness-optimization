@@ -219,7 +219,7 @@ def authorize(db_path, *, request_id=SOURCE, approval=None, api_key=None):
         ):
             raise pt.PaidError("Price recovery is not yet available for this source")
         if con.execute("""SELECT 1 FROM paid_requests WHERE status NOT IN
-            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') LIMIT 1""").fetchone():
+            ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal','quarantined_incomplete') LIMIT 1""").fetchone():
             raise pt.PaidError(
                 "Resolve outstanding charges before registering a new tariff"
             )
