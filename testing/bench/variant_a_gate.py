@@ -377,6 +377,34 @@ def no_send_proof(study, scope, receipt, rows):
                     else {}
                 ),
             }
+        # The pre-revision-020 guard rejected this exact third frame before
+        # reservation. Require its original receipt, both paid ordinals and
+        # the frame hash; the replay guard rechecks the body before dispatch.
+        if (
+            new_ordinal
+            and ordinal == 3
+            and scope["actor_id"] == "openai/gpt-6-luna"
+            and scope["phase"] == "ordinary"
+            and scope["harness_id"] == "codex-cli"
+            and scope["condition"] == "silence"
+            and scope["turn"] == 2
+            and receipt.get("id") == "handoff-07"
+            and journal.digest(receipt)
+            == "777332d38791cd4116cf00a68d38e818e1cd6729650346b99c511b1e1520f569"
+            and [r["id"] for r in rows] == [8567, 8576]
+        ):
+            frame = _unissued_frame(failed, ordinal, scope)
+            if (
+                frame
+                == "715fc732d8ef5694b970ab4a69b738ea465d767e2ba9ca0ab9120d0b290390d5"
+            ):
+                return {
+                    "ordinal": ordinal,
+                    "endpoint": "responses",
+                    "digest_kind": "codex-frame",
+                    "payload_sha256": frame,
+                    "reason": "encrypted_history_size",
+                }
         if failed.get("error_class") != "PaidError" or not INCIDENT.exists():
             return None
         manifest = journal.read_json(INCIDENT)

@@ -785,12 +785,28 @@ def _prepared(body, actor, route, api, cap):
         "require_parameters": True,
     }
     blob = _json(req).encode()
-    prompt, ceiling = _wire_bounds(blob, route, limit)
+    # Stateless Responses can accumulate opaque reasoning from prior turns.
+    # Count its bytes for cost, but allow a bounded transport overhead without
+    # dropping prior context or expanding the visible input allowance.
+    opaque = 0
+    if (
+        api == "responses"
+        and actor == "openai/gpt-6-luna"
+        and isinstance(req.get("input"), list)
+    ):
+        opaque = sum(
+            len(item["encrypted_content"].encode())
+            for item in req["input"]
+            if isinstance(item, dict)
+            and item.get("type") == "reasoning"
+            and isinstance(item.get("encrypted_content"), str)
+        )
+    prompt, ceiling = _wire_bounds(blob, route, limit, opaque=opaque)
     return blob, prompt, limit, ceiling
 
 
-def _wire_bounds(blob, route, limit):
-    if len(blob) > MAX_BODY:
+def _wire_bounds(blob, route, limit, *, opaque=0):
+    if len(blob) > MAX_BODY + min(opaque, 900_000):
         raise PaidError("Paid payload exceeds the approved byte envelope")
     # UTF-8 bytes overbound ordinary text token counts. Leave room for chat templates
     # and schema translation; the pinned endpoint's context window is a harder ceiling.

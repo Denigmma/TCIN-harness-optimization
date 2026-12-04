@@ -223,3 +223,25 @@ def test_exhausted_responses_keeps_charge_and_replays_once(ledger, monkeypatch):
         con.execute("UPDATE paid_requests SET reserved_pico=0")
     with pytest.raises(p.PaidError, match="evidence"):
         client().post_responses(body)
+
+
+def test_opaque_continuation_stays_intact_and_fully_priced():
+    """Only opaque Luna reasoning may extend the byte envelope."""
+    actor = "openai/gpt-6-luna"
+    route = p.ROUTES[actor]
+    item = {"type": "reasoning", "encrypted_content": "a" * 120000}
+    raw, prompt, limit, bound = p._prepared(
+        {"input": [item]}, actor, route, "responses", 600
+    )
+    assert json.loads(raw)["input"] == [item]
+    assert prompt == min(route.context_limit, len(raw) * 2 + 8192)
+    assert bound == p._wire_bounds(raw, route, limit, opaque=120000)[1]
+    for other in (
+        [{**item, "type": "message"}],
+        [item, {"text": "b" * 100000}],
+        [{**item, "encrypted_content": "x" * 1000001}],
+    ):
+        with pytest.raises(p.PaidError, match="envelope"):
+            p._prepared({"input": other}, actor, route, "responses", 600)
+    with pytest.raises(p.PaidError, match="envelope"):
+        p._prepared({"input": [item]}, t.ACTOR, p.ROUTES[t.ACTOR], "responses", 600)
