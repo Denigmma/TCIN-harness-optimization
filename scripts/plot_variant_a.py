@@ -90,17 +90,66 @@ def _validate(report):
     return contrasts, cells
 
 
+def _timings(report):
+    """Keep per-state service times separate from episode scheduling intervals."""
+    scheduling = report.get("prefix_observed", {}).get("scheduling")
+    if not scheduling:
+        return []
+    rows = [
+        "",
+        "## Время расчёта и ожидания в завершённых блоках",
+        "",
+        "| Наблюдение | Число измерений | p50, с | p95, с |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+
+    def add(label, stats):
+        if stats and stats["n"]:
+            rows.append(
+                f"| {label} | {stats['n']} | {stats['p50']:.3f} | {stats['p95']:.3f} |"
+            )
+
+    for platform, group in sorted(
+        scheduling.get("state_origins_by_platform", {}).items()
+    ):
+        for field, label in (
+            ("enqueue_to_claim_seconds", "До начала обработки"),
+            ("predictor_seconds", "Расчёт TCIN"),
+            ("enqueue_to_visible_seconds", "От постановки до доступности результата"),
+        ):
+            add(f"{platform.upper()} · {label}", group.get(field))
+    for field, label in (
+        ("wave_active_episode_seconds", "Работа исполнителя за эпизод"),
+        ("closed_park_episode_seconds", "Суммарная пауза до возобновления эпизода"),
+        ("wave_active_plus_park_episode_seconds", "Работа и паузы за эпизод"),
+    ):
+        add(label, scheduling.get(field))
+    rows.extend(
+        [
+            "",
+            (
+                "Для устройства единицей наблюдения служит уникальное состояние. "
+                "Для диспетчера учитываются эпизоды с соответствующими измерениями. "
+                "В паузы входит ожидание возобновления работы. Некоторые состояния перешли "
+                "из очереди Kaggle на Mac. Время ожидания зависит от расписания и переноса. "
+                "Интервалы пересекаются, поэтому складывать строки нельзя."
+            ),
+        ]
+    )
+    return rows
+
+
 def _table(report, contrasts, cells):
     n = report["paired_cases_per_contrast"]
     parts = [
-        "# Успешность, стоимость и время ответа",
+        "# Успешность, стоимость и время выполнения",
         "",
         (
             f"Общий префикс включает {report['complete_prefix_blocks']} блоков. В каждой ячейке сопоставлены {n} эпизодов. "
             "Столбцы содержат тройки значений в порядке без TCIN / Harrier 0.6B / Qwen3 8B."
         ),
         "",
-        "| Актор | Среда | Успех, % | Подтверждённый расход, USD/эпизод | Время хода p50, с |",
+        "| Актор | Среда | Успех, % | Подтверждённый расход, USD/эпизод | Сохранённый запуск хода p50, с |",
         "| --- | --- | ---: | ---: | ---: |",
     ]
     notes = []
@@ -154,7 +203,9 @@ def _table(report, contrasts, cells):
             (
                 "Успех означает выполнение обоих заданий диалога по зафиксированному оценщику. "
                 "Расход взят из платёжного журнала для эпизодов этого префикса и включает все физические попытки, относящиеся к ним. "
-                "Время измерено от начала до окончания отдельного хода. В скобках указано число ходов с измерением. Обозначение н/д означает отсутствие измерения."
+                "Медиана времени берётся по полю `elapsed_seconds` сохранённых запусков хода. "
+                "При возобновлении эпизода это поле может пропускать предыдущие попытки и паузы. "
+                "В скобках указано число ходов с измерением. Обозначение н/д означает отсутствие измерения."
             ),
         ]
     )
@@ -167,6 +218,7 @@ def _table(report, contrasts, cells):
                 *["- " + v for v in notes],
             ]
         )
+    parts.extend(_timings(report))
     return "\n".join(parts) + "\n"
 
 
