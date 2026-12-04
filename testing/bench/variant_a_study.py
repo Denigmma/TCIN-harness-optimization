@@ -15,7 +15,12 @@ from contextlib import nullcontext
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from tcin_harness.paid_transport import ROUTES, initialize_ledger, totals
+from tcin_harness.paid_transport import (
+    ROUTES,
+    initialize_ledger,
+    parallel_dispatch,
+    totals,
+)
 from testing.bench import journal
 from testing.bench.run_v2 import DATA, ROOT, corpus, protocol_fingerprint
 from testing.bench.variant_a_design import CONFIG, FROZEN, STUDY, ordered_jobs, plan
@@ -145,6 +150,8 @@ def preflight(study, design):
         "tests/test_variant_a_price_parking.py",
         "tests/test_variant_a_operator_drain.py",
         "tests/test_paid_transport_overlap.py",
+        "tests/test_parallel_transport.py",
+        "tests/test_parallel_waves.py",
         "tests/test_harness_codex.py",
         "tests/test_bench_resume.py",
         "tests/test_variant_a_study.py",
@@ -212,7 +219,7 @@ def check_preflight(study, design):
 def fingerprint(design):
     """Bind the harness, policy, grader and scheduling sources to the paid run."""
     sources = protocol_fingerprint()
-    # The local controller only dispatches inference to Kaggle, regardless of local GPU flags.
+    # The registered worker attests its own device separately from the dispatcher.
     sources.pop("inference_device", None)
     # The same preflight authorizes ordinary execution. Include the actual file
     # worker and verifier even for the synthetic qualification gate.
@@ -1449,6 +1456,13 @@ def main():
     )
     p.add_argument("--workers", type=int, choices=range(1, 33), default=12)
     p.add_argument(
+        "--max-in-flight",
+        type=int,
+        choices=range(1, 31),
+        default=1,
+        help="Physical request window for the local ordinary dispatcher.",
+    )
+    p.add_argument(
         "--pid",
         type=int,
         help="Exact PID from the active ordinary GPU-wave dispatcher.",
@@ -1458,6 +1472,15 @@ def main():
         "--design-sha256", help="Exact design digest from dispatcher/active.json."
     )
     args = p.parse_args()
+    if args.max_in_flight > 1 and not (
+        args.stage == "run"
+        and args.local_metal
+        and args.gpu_waves
+        and args.max_in_flight <= args.workers
+    ):
+        p.error(
+            "Parallel transport requires local ordinary waves and enough episode workers"
+        )
     if (args.stage == "qualify-provider") != bool(args.trial_approval):
         p.error("qualify-provider requires its own --trial-approval document")
     if args.stop_after_block is not None and args.stage != "run":
@@ -1573,16 +1596,23 @@ def main():
                 snapshot(study, f"qual-{time.time_ns()}")
             print(f"All 15 technical qualifications completed: {passed}")
         else:
-            with (
+            dispatch = (
+                parallel_dispatch(db, args.max_in_flight)
+                if args.max_in_flight > 1
+                else nullcontext()
+            )
+            manager = (
                 DispatcherControl(study, design)
                 if args.gpu_waves
                 else nullcontext(None)
-            ) as control:
+            )
+            with dispatch, manager as control:
                 announce(
                     study,
                     "ordinary_dispatcher",
                     waiting_for_cuda=args.wait_for_gpu and not args.local_metal,
                     local_metal=args.local_metal,
+                    max_in_flight=args.max_in_flight,
                     **({"identity": control.identity} if control else {}),
                 )
                 try:

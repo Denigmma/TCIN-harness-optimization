@@ -12,7 +12,7 @@ The primary contrast is Harrier against silence with Qwen3-14B on the native har
 
 The Mac orchestrates the requests and persists the receipts. Actor generations go to their pinned OpenRouter routes. The two registered TCIN checkpoints ran first on Kaggle CUDA and then locally on Apple Metal. The experiment bounds each user turn to twelve paid decisions and 24 tool actions. Each actor decision has a 1,536-token output cap, including any tokens used by its reasoning mode. A separate two-turn stock task checks the fifteen combinations of actor and harness with a fixed engineering hint. These records are excluded from task outcomes.
 
-The cumulative qualification allowance is $1. The ordinary allowance, including qualification, is $36. The absolute ceiling is $40. Provider selection and price ceilings are set in each paid request. The controller serializes external requests, persists financial exposure before each dispatch and audits acknowledged usage. An interrupted request stays reserved until its outcome can be identified. Before a new block, allowance is compared with 1.25 times the sum over cells of the greater of their mean previous block cost and latest block cost. A partial block remains available for transport and cost accounting. [Routes and limits](../configs/variant-a.json)
+The cumulative qualification allowance is $1. The ordinary allowance, including qualification, is $36. The absolute ceiling is $40. Provider selection and price ceilings are set in each paid request. The controller reserves exposure before dispatch and audits acknowledged usage. An interrupted request stays reserved until its outcome can be identified. Before a new block, allowance is compared with 1.25 times the sum over cells of the greater of their mean previous block cost and latest block cost. A partial block remains available for transport and cost accounting. [Routes and limits](../configs/variant-a.json)
 
 ## Amendments during the first block
 
@@ -41,6 +41,14 @@ At activation the ledger freezes a physical cutoff, the archived prefix digest a
 Block one ended at physical request 2615. Baidu returned 11 rate-limit refusals in 584 ordinary attempts. Under the observed block-wide refusal rate, the projected sum of charges and reserves at completion was $37.28 on Baidu and $24.30 on CoreWeave. These are planning estimates. The calculation keeps past exposure and allows for future refusals. [Forecast implementation](../scripts/variant_a_route_budget.py)
 
 CoreWeave served the same dated DeepSeek V4.1 Flash release in FP8. Its quoted prices at the switch were $0.13 per million input tokens, $0.002 per million cached input tokens and $0.59 per million output tokens. Qualification used requests 2616 through 2627 and passed all six turns at a total cost of $0.000650358. The first ordinary receipts confirmed CoreWeave on Chat Completions at 2628 and Responses at 2655. The original Baidu records and outstanding reserves remain in the ledger. The registered switch applies to all three conditions from block two.
+
+## Concurrent dispatch within block two
+
+Revision 018 followed a graceful stop at request 3559. Three ordinary episodes used up to three simultaneous requests through 3581. From 3582 the ordinary dispatcher allows up to 30 concurrent requests. It keeps a single ordered trajectory per episode and prioritizes ready continuations. A free slot can serve another episode while a slow request is outstanding. Queue time, actor latency and the frequency of provider throttling may depend on this change.
+
+Each new parallel reservation includes the maximum full-context price on its route. The SQLite transaction checks the total of confirmed spending, unresolved exposure and other live reservations before committing. Only exact request IDs owned by the current process qualify as live. The original per-payload charge bound still applies at settlement. Responses can settle out of order. Maintenance and isolated account checks wait for other sends to drain. A restarted dispatcher cannot silently adopt an orphaned reservation. The original sequential mode remains the default.
+
+For a local read-only check run `.venv/bin/python -m scripts.variant_a_monitor --once`. The long-running monitor supports `--log` for a private event log. It checks receipts, outstanding spending, progress, device health and archive hashes. It never sends paid traffic. Verify the archive contents separately after each block. The dashboard in `runs/variant-a-v1/progress.md` counts terminal model stops as observed outcomes.
 
 ## Local records and resumption
 

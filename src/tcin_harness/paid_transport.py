@@ -1,4 +1,4 @@
-"""Serialized, crash-durable OpenRouter transport for the approved paid comparison."""
+"""Budgeted, crash-durable OpenRouter transport for the approved paid comparison."""
 
 import argparse
 import contextlib
@@ -346,14 +346,98 @@ def _json(obj):
 
 
 @contextlib.contextmanager
-def _exclusive(db):
-    """A cross-process lock covers fetch, POST, acknowledgement and settlement."""
+def _exclusive(db, *, shared=False):
+    """Exclude maintenance during dispatch. Parallel senders share only the file lock."""
     p = Path(db)
     p.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     fd = os.open(str(p) + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
     with os.fdopen(fd, "r+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        fcntl.flock(lock, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         yield
+
+
+class _WaitForSettlement(Exception):
+    """Transient capacity pressure from other, still live, fully reserved requests."""
+
+
+class _Window:
+    """Only the owning process may recognize its exact set of outstanding sends."""
+
+    def __init__(self, path, limit):
+        self.path = Path(path).resolve()
+        self.pid = os.getpid()
+        self.limit = limit
+        self.cv = threading.Condition()
+        self.active = {}
+        self.waiters = []
+
+    @contextlib.contextmanager
+    def slot(self, client, args):
+        # A FIFO ticket resolves ties between continuations. The scheduler gives
+        # resumed episodes priority over new ones before they enter this queue.
+        ticket = object()
+        episode = client.scope[0]
+        while True:
+            deadline = None
+            with self.cv:
+                self.waiters.append(ticket)
+                try:
+                    while True:
+                        if (
+                            self.waiters[0] is not ticket
+                            or len(self.active) >= self.limit
+                            or episode in self.active.values()
+                        ):
+                            self.cv.wait()
+                            continue
+                        try:
+                            pending = client._begin(*args, window=self)
+                        except _WaitForSettlement:
+                            self.cv.wait()
+                            continue
+                        except ProviderCooldown as exc:
+                            deadline = exc.not_before_utc
+                            break
+                        rid, replay = pending[:2]
+                        if replay is None:
+                            self.active[rid] = episode
+                        break
+                finally:
+                    self.waiters.remove(ticket)
+                    self.cv.notify_all()
+            if deadline is None:
+                break
+            time.sleep(min(30, max(0, deadline - time.time())))
+        try:
+            yield pending
+        finally:
+            if replay is None:
+                with self.cv:
+                    del self.active[rid]
+                    self.cv.notify_all()
+
+
+_WINDOWS = {}
+_WINDOW_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def parallel_dispatch(db, limit):
+    """Opt in for one dispatcher lifetime. No persisted row confers live ownership."""
+    if type(limit) is not int or not 1 <= limit <= 30:
+        raise ValueError("Invalid physical concurrency limit")
+    window = _Window(db, limit)
+    with _WINDOW_LOCK:
+        if window.path in _WINDOWS:
+            raise PaidError("Duplicate dispatcher window")
+        _WINDOWS[window.path] = window
+    try:
+        yield window
+    finally:
+        with _WINDOW_LOCK:
+            del _WINDOWS[window.path]
+        if window.active or window.waiters:
+            raise PaidError("Dispatcher closed before all requests drained")
 
 
 @contextlib.contextmanager
@@ -382,6 +466,8 @@ CREATE TABLE IF NOT EXISTS paid_requests(
  error_code TEXT, created_utc REAL NOT NULL, ended_utc REAL,
  UNIQUE(episode_id, turn, harness_id, condition, actor_id, phase, ordinal));
 CREATE INDEX IF NOT EXISTS paid_status ON paid_requests(status);
+CREATE INDEX IF NOT EXISTS paid_exposure ON paid_requests(status,phase,reserved_pico,cost_pico);
+CREATE INDEX IF NOT EXISTS paid_reply_order ON paid_requests(phase,status,actor_id,error_code,ended_utc);
 CREATE UNIQUE INDEX IF NOT EXISTS paid_generation ON paid_requests(generation_id) WHERE generation_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS paid_audits(id INTEGER PRIMARY KEY, request_id INTEGER REFERENCES paid_requests(id),
  event TEXT NOT NULL, details_json TEXT NOT NULL, created_utc REAL NOT NULL);
@@ -1087,7 +1173,16 @@ class PaidClient:
 
     @contextlib.contextmanager
     def _dispatch_slot(self, api, payload, prompt, cap, reserve, ordinal):
-        """Keep the send serialized, releasing its lock during a local rate-limit wait."""
+        """Serialize by default. Only an explicit ordinary dispatcher may overlap sends."""
+        window = _WINDOWS.get(self.db_path.resolve())
+        if window and window.pid == os.getpid() and self.phase == "ordinary":
+            args = (api, payload, prompt, cap, reserve, ordinal)
+            with (
+                _exclusive(self.db_path, shared=True),
+                window.slot(self, args) as pending,
+            ):
+                yield pending
+            return
         while True:
             with _exclusive(self.db_path):
                 try:
@@ -1099,7 +1194,7 @@ class PaidClient:
                     return
             time.sleep(min(30, max(0, deadline - time.time())))
 
-    def _begin(self, api, payload, n_input, n_output, reserve, ordinal):
+    def _begin(self, api, payload, n_input, n_output, reserve, ordinal, *, window=None):
         with _conn(self.db_path) as con:
             con.execute("BEGIN IMMEDIATE")
             baseline = con.execute(
@@ -1224,17 +1319,32 @@ class PaidClient:
             )
             if time.time() < deadline and not _early_no_send(con):
                 raise ProviderCooldown(deadline)
-            n = con.execute("""SELECT sum(CASE WHEN status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN 1 ELSE 0 END),
-                         coalesce(sum(CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE coalesce(cost_pico,0) END),0),
-                         coalesce(sum(CASE WHEN phase='qualification' THEN
-                            (CASE WHEN status IN ('quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') THEN reserved_pico ELSE coalesce(cost_pico,0) END) ELSE 0 END),0)
-                         FROM paid_requests""").fetchone()
-            if n[0]:
-                blockers = [
-                    r[0]
-                    for r in con.execute("""SELECT id FROM paid_requests WHERE
-                    status NOT IN ('settled','rejected','quarantined_429','quarantined_undelivered_504','quarantined_undelivered_responses','quarantined_price_refusal') ORDER BY id""")
-                ]
+            # Keep charge accounting and admission in one BEGIN IMMEDIATE.
+            # All outstanding sends consume their full envelope. In particular,
+            # a partially acknowledged response never frees a second slot.
+            n = con.execute("""SELECT count(*),
+                coalesce(sum(exposure),0),
+                coalesce(sum(CASE WHEN phase='qualification' THEN exposure ELSE 0 END),0)
+                FROM (SELECT phase, CASE WHEN status IN ('settled','rejected')
+                    THEN coalesce(cost_pico,0)
+                    ELSE max(reserved_pico,coalesce(cost_pico,0)) END AS exposure
+                    FROM paid_requests)""").fetchone()
+            outstanding = con.execute("""SELECT id,episode_id,status,reserved_pico
+                FROM paid_requests INDEXED BY paid_status WHERE status NOT IN
+                ('settled','rejected','quarantined_429','quarantined_undelivered_504',
+                 'quarantined_undelivered_responses','quarantined_price_refusal')
+                ORDER BY id""").fetchall()
+            blockers = [
+                r["id"]
+                for r in outstanding
+                if not (
+                    window is not None
+                    and window.active.get(r["id"]) == r["episode_id"]
+                    and r["status"] in {"in_flight", "received"}
+                    and r["reserved_pico"] > 0
+                )
+            ]
+            if blockers:
                 no_send_details = dict(
                     zip(
                         (
@@ -1293,15 +1403,28 @@ class PaidClient:
                 ):
                     raise PaidError("A non-price retry must keep identical wire bytes")
             full_reserve = max(reserve, _route_ceiling(route, n_output))
-            required = full_reserve if row or basis else reserve
+            escrow = full_reserve if basis or window is not None else reserve
+            required = full_reserve if row else escrow
             if (
                 n[1] + full_reserve > HARD
                 or n[1] + required > min(limits)
                 or self.phase == "qualification"
                 and n[2] + required > QUAL
             ):
+                if window is not None and window.active:
+                    raise _WaitForSettlement
                 raise PaidError("Insufficient unreserved study allowance")
             account_evidence = {}
+            if window is not None:
+                account_evidence["parallel"] = {
+                    "limit": window.limit,
+                    "other_open": len(outstanding),
+                    "exposure_before_pico": n[1],
+                    "request_bound_pico": reserve,
+                }
+                if row and window.active:
+                    # Recovery reads an account snapshot. Let existing sends settle first.
+                    raise _WaitForSettlement
             if candidate:
                 # Qualification retains the same study and key ceilings. Require a
                 # fresh wallet check before the first paid decision of either turn.
@@ -1398,7 +1521,7 @@ class PaidClient:
                     len(wire_payload),
                     n_input,
                     n_output,
-                    full_reserve if basis else reserve,
+                    escrow,
                     time.time(),
                 ),
             ).lastrowid
@@ -1414,7 +1537,7 @@ class PaidClient:
                 {
                     "input_bound": n_input,
                     "output_bound": n_output,
-                    "reserved_pico": full_reserve if basis else reserve,
+                    "reserved_pico": escrow,
                     **account_evidence,
                 },
             )
@@ -1849,6 +1972,15 @@ def reconcile_received(db_path, *, api_key=None, request_id=None):
                 (request_id, request_id),
             ).fetchall()
         for row in rows:
+            with _conn(db_path) as con:
+                audit = con.execute(
+                    "SELECT details_json FROM paid_audits WHERE event='reserve' AND request_id=?",
+                    (row["id"],),
+                ).fetchone()
+            details = json.loads(audit[0]) if audit else {}
+            bound = details.get("parallel", {}).get(
+                "request_bound_pico", row["reserved_pico"]
+            )
             client = PaidClient(
                 db_path,
                 actor_id=row["actor_id"],
@@ -1866,7 +1998,7 @@ def reconcile_received(db_path, *, api_key=None, request_id=None):
                 row["generation_id"],
                 row["input_bound"],
                 row["output_bound"],
-                row["reserved_pico"],
+                min(row["reserved_pico"], bound),
                 reconcile_digest=row["payload_sha256"],
             )
     return totals(db_path)

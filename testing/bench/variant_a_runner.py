@@ -92,7 +92,9 @@ def _requests(study, phase, model, harness, condition, ident, turn, *, bodies=Fa
     )
     from testing.bench.variant_a_gate import scoped_requests
 
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect(
+        path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30
+    ) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
@@ -252,7 +254,9 @@ def _reconciled_decision(study, receipt, row):
     ):
         return False
     path = Path(study) / "billing.sqlite3"
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect(
+        path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30
+    ) as db:
         return (
             db.execute(
                 """SELECT 1 FROM paid_requests AS r JOIN paid_audits AS a ON a.request_id=r.id

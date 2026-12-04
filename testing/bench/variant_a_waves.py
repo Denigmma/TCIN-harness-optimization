@@ -402,9 +402,9 @@ class WaveEpisode:
         self.remote.queue.submit([item])
         proof = self.verified(ident)
         if proof is None and local:
-            # Metal shares this host. A short wait normally avoids replaying a
-            # whole Codex turn. A longer queue uses the durable checkpoint below.
-            deadline = time.monotonic() + 15
+            # Give a nearby completion a brief chance to avoid replay. Long
+            # inference waits belong in the parked queue, outside actor slots.
+            deadline = time.monotonic() + 5
             while proof is None and time.monotonic() < deadline:
                 time.sleep(0.05)
                 proof = self.verified(ident)
@@ -609,7 +609,9 @@ def _restore_retry_queue(study, jobs, billing_delay, prices):
         return {}
     from testing.bench.variant_a_runner import arm_dir, episode_key
 
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect(
+        path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30
+    ) as db:
         candidates = {
             r[0]
             for r in db.execute(
@@ -642,27 +644,43 @@ def route_backoff(study):
     streak. The existing financial gate remains authoritative for every send.
     """
     path = study / "billing.sqlite3"
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect(
+        path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30
+    ) as db:
+        # Request IDs order reservations. Concurrent responses can arrive in
+        # reverse order, and reconciliation can settle a row much later still.
+        # Use the first durable response audit, with rowid resolving equal clocks.
         rows = db.execute("""
-            WITH successful AS (
-              SELECT actor_id, max(id) AS last_id FROM paid_requests
-              WHERE phase='ordinary' AND status='settled' GROUP BY actor_id
-            ), streak AS (
-              SELECT r.actor_id, max(r.id) AS source, count(*) AS n
-              FROM paid_requests r LEFT JOIN successful s ON s.actor_id=r.actor_id
-              WHERE r.phase='ordinary' AND r.id>coalesce(s.last_id,0)
-                AND ((r.status='quarantined_429' AND r.error_code='unexpected_http_429')
-                  OR (r.status='rejected' AND r.error_code='http_429'))
-              GROUP BY r.actor_id HAVING count(*)>=2
+            WITH first_result AS (
+              SELECT a.request_id, min(a.rowid) AS audit_id
+              FROM paid_audits a JOIN paid_requests r ON r.id=a.request_id
+              WHERE r.phase='ordinary' AND (
+                  (r.status='settled' AND a.event IN ('received','settled'))
+                  OR (r.status IN ('quarantined_429','rejected')
+                      AND a.event IN ('unknown','rejected')))
+              GROUP BY a.request_id
             )
-            SELECT streak.actor_id,source,n,coalesce(
-                (SELECT min(created_utc) FROM paid_audits
-                 WHERE request_id=source AND event IN ('unknown','rejected')),r.ended_utc)
-            FROM streak JOIN paid_requests r ON r.id=source
-        """).fetchall()
+            SELECT r.actor_id, r.id, r.status, coalesce(a.created_utc,r.ended_utc) AS observed
+            FROM paid_requests r
+            LEFT JOIN first_result f ON f.request_id=r.id
+            LEFT JOIN paid_audits a ON a.rowid=f.audit_id
+            WHERE r.phase='ordinary' AND (
+                r.status='settled'
+                OR (r.status='quarantined_429' AND r.error_code='unexpected_http_429')
+                OR (r.status='rejected' AND r.error_code='http_429'))
+            ORDER BY observed, coalesce(f.audit_id,0), r.id
+        """)
+        streaks = {}
+        for actor, source, status, observed in rows:
+            if status == "settled":
+                streaks.pop(actor, None)
+                continue
+            count = streaks[actor][2] + 1 if actor in streaks else 1
+            streaks[actor] = (source, observed, count)
     return {
         actor: (source, at + (180, 360, 720, 900)[min(count, 5) - 2], count)
-        for actor, source, count, at in rows
+        for actor, (source, at, count) in streaks.items()
+        if count >= 2
     }
 
 
@@ -703,15 +721,14 @@ def schedule(
         clear_frontier,
         publish_frontier,
     )
+    from testing.bench.variant_a_runner import arm_dir
 
     queue_dir = study / "advisor"
     queue = AdvisorQueue(queue_dir)
-    order = {job: i for i, job in enumerate(jobs)}
+    order = {job: i for i, job in enumerate(dict.fromkeys(jobs))}
     prices = PriceParking(study, block, price_gate, announce)
     rate_limited = _restore_retry_queue(study, order, billing_delay, prices)
-    remaining = deque(
-        job for job in order if job not in rate_limited and job not in prices.jobs
-    )
+    remaining = deque()
     mature = []
     parked = {}
     deferred = {}
@@ -722,6 +739,26 @@ def schedule(
     done = 0
     frontier = False
 
+    # A restart can contain hundreds of untouched cases ahead of a funded
+    # continuation. Restore its position before filling the first worker pool.
+    # Routes recovering from a 429 retain their single registered probe order.
+    paused_routes = route_backoff(study) if route_breaks else {}
+    for job, position in order.items():
+        if job in rate_limited or job in prices.jobs:
+            continue
+        path = arm_dir(study, *job[:3]) / "receipts" / (job[-1] + ".json")
+        receipt = journal.read_json(path) if path.is_file() else {}
+        status = receipt.get("status")
+        if job[0] in paused_routes:
+            remaining.append(job)
+        elif status == "awaiting_gpu" and monitor_gpu:
+            if not prices.defer(job, receipt):
+                parked[job] = receipt["wave_checkpoint"]["request_id"]
+        elif status in {"awaiting_gpu", "in_flight", "infrastructure_error"}:
+            heapq.heappush(mature, (position, job))
+        else:
+            remaining.append(job)
+
     def release_due():
         now = time.time()
         for job, (source, deadline) in list(rate_limited.items()):
@@ -729,6 +766,15 @@ def schedule(
                 released_sources[job] = source
                 heapq.heappush(mature, (order[job], job))
                 del rate_limited[job]
+        if parked:
+            statuses = queue.read(list(set(parked.values())))
+            for job, key in list(parked.items()):
+                found = statuses.get(key)
+                if found is None or found[1]:
+                    raise ValueError("Missing or failed registered GPU state")
+                if found[0]:
+                    heapq.heappush(mature, (order[job], job))
+                    del parked[job]
 
     def tick():
         if monitor_gpu:
@@ -738,6 +784,18 @@ def schedule(
                 wait_for_supervisor,
                 **({"stopping": control.requested} if control else {}),
             )
+
+    def next_poll():
+        """Wake for the first eligible retry even while unrelated workers are busy."""
+        if holds or draining or len(active) >= workers:
+            return poll
+        delay = poll
+        if parked and (queue_dir / "local/activation.json").is_file():
+            delay = min(delay, 0.25)
+        if rate_limited:
+            due = min(deadline for _, deadline in rate_limited.values())
+            delay = min(delay, max(0.0, due - time.time()))
+        return delay
 
     tick()
     clear_frontier(queue_dir)
@@ -765,17 +823,6 @@ def schedule(
                     ):
                         tick()
                     release_due()
-                    if parked:
-                        statuses = queue.read(list({key for key in parked.values()}))
-                        for job, key in list(parked.items()):
-                            found = statuses.get(key)
-                            if found is None or found[1]:
-                                raise ValueError(
-                                    "Missing or failed registered GPU state"
-                                )
-                            if found[0]:
-                                remaining.append(job)
-                                del parked[job]
                     routes = route_backoff(study) if route_breaks else {}
                     for job, (priority, _) in list(deferred.items()):
                         if job[0] in routes and (
@@ -829,7 +876,7 @@ def schedule(
                             draining = True
                             break
                         active[handle] = job
-                        if priority:
+                        if priority and job in released_sources:
                             announce(
                                 study,
                                 "billing_retry_admitted",
@@ -877,9 +924,11 @@ def schedule(
                     )
                     # A price authorization change requires a registered restart.
                     # When only the route is parked, there is no actor or GPU work.
-                    time.sleep(60 if waiting else poll)
+                    time.sleep(60 if waiting and not control else next_poll())
                     continue
-                ready, _ = wait(active, timeout=poll, return_when=FIRST_COMPLETED)
+                ready, _ = wait(
+                    active, timeout=next_poll(), return_when=FIRST_COMPLETED
+                )
                 for handle in ready:
                     job = active.pop(handle)
                     try:
@@ -899,6 +948,7 @@ def schedule(
                         ):
                             continue
                         if status == "awaiting_gpu":
+                            released_sources.pop(job, None)
                             parked[job] = record["wave_checkpoint"]["request_id"]
                             continue
                         if (
