@@ -274,6 +274,11 @@ def test_late_generation_and_nonzero_fees_block_replacement(isolated, monkeypatc
     with pytest.raises(p.PaidError):
         approve(db, p.price_approval_document())
     q["pricing_per_token"]["request"] = "0"
+    for invalid in (-0.01, 1.01, "NaN", None, True):
+        q["pricing_per_token"]["discount"] = invalid
+        with pytest.raises(p.PaidError):
+            approve(db, p.price_approval_document())
+    q["pricing_per_token"]["discount"] = 0.832
     approve(db, p.price_approval_document())
     monkeypatch.setattr(
         finance, "_exact_pair", lambda *_: {"generation_http": 404, "content_http": 200}

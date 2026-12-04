@@ -216,6 +216,19 @@ def test_reprice_exact_opening_and_unissued_peer_without_changing_the_scientific
         deadline = billing.retry_not_before_utc(db, 957)
         assert deadline > clock[0]
         clock[0] = deadline + 1
+        # Reproduce a failed price check before reservation, then a valid discount.
+        quote = price.public_endpoint()
+        monkeypatch.setattr(price, "public_endpoint", lambda: quote)
+        quote["pricing_per_token"]["request"] = "0.01"
+        held = run(PRIMARY, price_retry=True)
+        assert held["problem"] == "PaidError" and len(sent) == 2
+        assert runner.pending_rate_limit(path, PRIMARY, held) is None
+        assert runner.pending_rate_limit(path, PRIMARY, held, allow_price=True)[0] == 957
+        last = runner._requests(path, "ordinary", *PRIMARY, 1)[-1]
+        repeated = copy.deepcopy(held)
+        repeated["recovery"].append(held["recovery"][-1])
+        assert not runner.allow_quote_recheck(repeated, last)
+        quote["pricing_per_token"].update(request="0", discount=0.832)
     for job in (PRIMARY, PEER):
         result = run(job, price_retry=True)
         assert result["status"] == "completed"

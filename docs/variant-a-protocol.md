@@ -22,6 +22,8 @@ The amendment records the refused request, route, authorization digest and budge
 
 At billing record 2153 the controller also moved GPU work to private Kaggle input and output files. The restored archive contains 418 episode receipts, 757 turn records and 333 known outcomes. Later sessions have separate manifests. For latency comparisons, distinguish model computation, time waiting for a batch and end-to-end wall time. [GPU execution](variant-a-gpu-waves.md)
 
+The catalogue later returned a fractional `discount` alongside the effective token prices. Revision 015 validates that fraction in the interval [0, 1] and uses the quoted rates directly. All fee ceilings still apply. One opening in Codex had stopped during the price check after a verified upstream refusal. A single further admission is allowed when the same refusal is still the latest durable send, the opening and its archives match, and all billing checks pass again. The original price refusal, failed admission, subsequent physical attempt and earlier reserves remain traceable.
+
 ## Local records and resumption
 
 The start event binds a block admission to its ordered cases and design digest. A restart during an admitted block reuses that decision, and every new physical request must still pass the ordinary spending limit with its outstanding reserves. The next block receives a new forecast.

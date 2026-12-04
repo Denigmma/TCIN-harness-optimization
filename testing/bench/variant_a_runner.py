@@ -15,6 +15,7 @@ from tcin_harness.actors import Completion
 from tcin_harness.context import DEFAULT_MODE
 from testing.bench import journal
 from testing.bench.run_v2 import execute, metrics
+from testing.bench.variant_a_price_resume import allow_quote_recheck
 
 
 class ChatActor:
@@ -407,9 +408,9 @@ def pending_rate_limit(
         failed["error_class"] == "PaidError"
         and history
         and history[-1].get("last_request_id") == source
+        and not (allow_price and allow_quote_recheck(receipt, rows[-1]))
     ):
-        # The latest attempted recovery failed without an additional dispatch.
-        # Its existing financial source cannot authorize another planner cycle.
+        # Repeated pre-send failures must not create an unbounded planner loop.
         return None
     if failed["error_class"] == "AwaitingOtherBilling":
         from testing.bench.variant_a_gate import SCOPE_FIELDS, no_send_proof
@@ -577,6 +578,7 @@ def _prepare_recovery(
             not receipt["turns"]
             or receipt.get("recovery")
             and receipt["recovery"][-1].get("last_request_id") == last["id"]
+            and not (retry_price_refusal and allow_quote_recheck(receipt, last))
             or receipt["turns"][-1].get("metrics", {}).get("model_calls")
             != len(rows) - 1
         ):

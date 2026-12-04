@@ -511,41 +511,115 @@
           }
         }
       }
+    },
+    {
+      "version": 9,
+      "controller_phase": "complete",
+      "kaggle_status": "complete",
+      "submitted_at_utc": 1796274720.7665138,
+      "first_running_at_utc": 1796275600.769548,
+      "terminal_at_utc": 1796275916.886403,
+      "terminal_receipt_sha256": "8eceeb27691864cadd6cdc050f962c28f01dbb031e761e5e0d67931341426647",
+      "prewarm_receipt_sha256": "df3b8e6e13db477a5284d9ef6473f30ccac7c1978930caa10503190ea5f9b3b6",
+      "worker_wall_seconds": 260.014821009,
+      "quota": {
+        "session_attributable_quota_seconds": null,
+        "status": "account_interval_only",
+        "sample_before_utc": 1796274718.8461828,
+        "sample_after_utc": 1796275935.360126,
+        "remaining_after_seconds": 45379.434,
+        "observed_decrease_seconds": 307.8099999999977,
+        "reset_utc": "2026-12-05T00:00:00"
+      },
+      "verified_prewarm_at_utc": 1796275916.8828092,
+      "prewarm_probe_states": 2,
+      "prewarm_forwards_by_tier": {
+        "harrier-0.6b": 2,
+        "qwen3-8b": 2
+      },
+      "transport": "kaggle-private-files-v1",
+      "first_observed_running_to_terminal_receipt_seconds": 316.11685514450073,
+      "admission": {
+        "status": "exact_initial_set_verified",
+        "kind": "tail",
+        "initial_unique_states": 32,
+        "new_arrivals_scored": 0
+      },
+      "sealed_file_packet": {
+        "exact_input_set_verified": true,
+        "ordinary_states_at_packaging": 32,
+        "all_predictions_published_after_local_verification": true,
+        "format": "kaggle-private-files-v1"
+      },
+      "status": "complete_verified",
+      "verified_native_forwards": 36,
+      "verified_probe_forwards": 4,
+      "ordinary_unique_model_states": 32,
+      "ordinary_by_tier": {
+        "harrier-0.6b": {
+          "unique_states": 17,
+          "hints_emitted": 11,
+          "predictor_seconds": {
+            "n": 17,
+            "sum": 4.213142098999981,
+            "median": 0.24017441699999154,
+            "p95_nearest_rank": 0.5315826519999973,
+            "max": 0.5315826519999973
+          },
+          "devices": {
+            "Tesla T4": 17
+          }
+        },
+        "qwen3-8b": {
+          "unique_states": 15,
+          "hints_emitted": 11,
+          "predictor_seconds": {
+            "n": 15,
+            "sum": 41.34525134099994,
+            "median": 2.5198966130000144,
+            "p95_nearest_rank": 5.4143934429999945,
+            "max": 5.4143934429999945
+          },
+          "devices": {
+            "Tesla T4": 15
+          }
+        }
+      }
     }
   ],
   "terminal_totals": {
-    "verified_versions": 7,
-    "ordinary_unique_model_states": 878,
-    "verified_probe_forwards": 28,
-    "verified_native_forwards": 906,
-    "worker_wall_seconds_sum": 6832.189420923,
+    "verified_versions": 8,
+    "ordinary_unique_model_states": 910,
+    "verified_probe_forwards": 32,
+    "verified_native_forwards": 942,
+    "worker_wall_seconds_sum": 7092.2042419320005,
     "ordinary_by_tier": {
       "harrier-0.6b": {
-        "unique_states": 429,
-        "hints_emitted": 233,
+        "unique_states": 446,
+        "hints_emitted": 244,
         "predictor_seconds": {
-          "n": 429,
-          "sum": 102.22108632499936,
-          "median": 0.2502595209999754,
-          "p95_nearest_rank": 0.2959252420000098,
-          "max": 0.5278943609999942
+          "n": 446,
+          "sum": 106.43422842399934,
+          "median": 0.24973222050005006,
+          "p95_nearest_rank": 0.29666461799979515,
+          "max": 0.5315826519999973
         },
         "devices": {
-          "Tesla T4": 429
+          "Tesla T4": 446
         }
       },
       "qwen3-8b": {
-        "unique_states": 449,
-        "hints_emitted": 323,
+        "unique_states": 464,
+        "hints_emitted": 334,
         "predictor_seconds": {
-          "n": 449,
-          "sum": 1145.7641784100024,
-          "median": 2.513955623999891,
-          "p95_nearest_rank": 3.0055137710000963,
+          "n": 464,
+          "sum": 1187.1094297510024,
+          "median": 2.5142018244999917,
+          "p95_nearest_rank": 3.006049725000139,
           "max": 6.035718363000001
         },
         "devices": {
-          "Tesla T4": 449
+          "Tesla T4": 464
         }
       }
     }

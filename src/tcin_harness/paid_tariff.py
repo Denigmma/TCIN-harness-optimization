@@ -71,7 +71,13 @@ def _check_quote(quote, route, *, fresh):
         if not isinstance(rates, dict) or not {"prompt", "completion"} <= rates.keys():
             raise ValueError
         for field, value in rates.items():
-            per_million = Decimal(str(value)) * 1_000_000
+            amount = Decimal(str(value))
+            if field == "discount":
+                # The published token prices already include this fractional discount.
+                if not amount.is_finite() or not 0 <= amount <= 1:
+                    raise ValueError
+                continue
+            per_million = amount * 1_000_000
             bound = (
                 Decimal(route.input_rate)
                 if field in {"prompt", "input_cache_read", "input_cache_write"}

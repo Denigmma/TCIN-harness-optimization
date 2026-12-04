@@ -12,6 +12,33 @@ from testing.bench.variant_a_responses import _archive
 ACTOR = "deepseek/deepseek-v4.1-flash"
 
 
+def allow_quote_recheck(receipt, last):
+    """Allow one fresh admission after a pre-send hold on the repriced opening.
+
+    The ledger records every physical send before network I/O. If its latest
+    row is still the same verified refusal, a failed admission spent no attempt.
+    The normal opening, tariff, generation and balance checks still run.
+    """
+    history = receipt.get("recovery", [])
+    if len(history) < 2 or len(receipt.get("turns", [])) != 1:
+        return False
+    prior = history[-1]
+    return (
+        last["status"] == "quarantined_429"
+        and last["route_tag"] == billing.price_refusal.TAG
+        and prior.get("retry_policy") == "retry_rejected_429"
+        and prior.get("last_request_id") == last["id"]
+        and prior.get("last_ordinal") == prior.get("turn") == 1
+        and prior.get("payload_sha256") == last["payload_sha256"]
+        and all(e.get("last_request_id") != last["id"] for e in history[:-1])
+        and any(
+            e.get("retry_policy") == "retry_price_refusal"
+            and e.get("last_request_id") == billing.tariff.SOURCE
+            for e in history[:-1]
+        )
+    )
+
+
 def route_denial(study, scope, receipt, rows):
     """Prove an unissued route hold from the billing log and retain its original SHA."""
     path = study / "billing.sqlite3"
