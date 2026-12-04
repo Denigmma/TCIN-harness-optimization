@@ -98,7 +98,7 @@ python scripts/fetch_backbones.py
 
 ## Variant A
 
-The paired field experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
+Collection is complete. All 3,600 primary episodes and 653 separate one-time repeats are archived. The [collection record](docs/variant-a-collection.md) documents technical coverage, spending and the private file index. The paired experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
 
 TCIN runs locally on Apple Metal. Earlier CUDA results retain their original checkpoint and device records. The first block used Baidu for DeepSeek. CoreWeave passed all three harness checks before the switch at the start of block two. The analysis separates results by inference device and provider. [Local inference comparison](local_inference/measurement.md) · [Earlier GPU execution and recovery](docs/variant-a-gpu-waves.md)
 
