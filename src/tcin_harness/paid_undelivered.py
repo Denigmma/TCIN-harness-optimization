@@ -37,10 +37,44 @@ def _registered_cases():
     return frozenset(case for block in json.loads(raw)["blocks"] for case in block)
 
 
+def extension_case(con, row):
+    """Recognize a frozen local case only inside its exact registered billing scope."""
+    if not row or "/extend-" not in row["episode_id"] or row["id"] <= 22930:
+        return False
+    if not con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='extension_scope_guard'"
+    ).fetchone():
+        return False
+    prefix = f"variant-a-v1/ordinary/{row['actor_id']}/{row['harness_id']}/{row['condition']}/extend-"
+    episode = row["episode_id"]
+    if (
+        not episode.startswith(prefix)
+        or episode[len(prefix) :] not in _registered_cases()
+    ):
+        return False
+    return bool(
+        con.execute(
+            "SELECT 1 FROM extension_scopes WHERE episode=? AND actor=? AND harness=? AND arm=? AND phase='ordinary' AND route=?",
+            (
+                episode,
+                row["actor_id"],
+                row["harness_id"],
+                row["condition"],
+                row["route_tag"],
+            ),
+        ).fetchone()
+    )
+
+
 def incident(con, row):
     """Match either the explicitly registered historical receipt or the new wire evidence."""
     from . import paid_transport as pt
 
+    extended = (
+        extension_case(con, row)
+        if row and row["error_code"] == "unexpected_http_200"
+        else False
+    )
     if not row or (
         row["status"] not in {"unknown", STATUS}
         or row["error_code"] != "unexpected_http_200"
@@ -50,10 +84,16 @@ def incident(con, row):
         or row["output_tokens"] is not None
         or row["phase"] != "ordinary"
         or row["endpoint"] != "chat/completions"
-        or row["harness_id"] not in {"native", "langgraph"}
+        or (
+            row["harness_id"] not in {"native", "langgraph"}
+            and not (extended and row["harness_id"] == "claude-agent-sdk")
+        )
         or row["actor_id"] not in pt.ROUTES
         or row["route_tag"] != pt.tariff.historical(con, row)[0].tag
-        or row["condition"] not in {"silence", "harrier-0.6b", "qwen3-8b"}
+        or (
+            row["condition"] not in {"silence", "harrier-0.6b", "qwen3-8b"}
+            and not (extended and row["condition"] == "qwen3-4b")
+        )
         or not pt._wire_id(row["generation_id"], r"gen-[A-Za-z0-9._:-]{1,140}")
     ):
         return None
@@ -62,9 +102,9 @@ def incident(con, row):
         r"[a-z][a-z-]+-\d\d", row["episode_id"][len(prefix) :]
     ):
         return None
-    if row["episode_id"][len(prefix) :] not in _registered_cases() or row[
-        "turn"
-    ] not in (1, 2):
+    if (
+        not extended and row["episode_id"][len(prefix) :] not in _registered_cases()
+    ) or row["turn"] not in (1, 2):
         return None
     entries = con.execute(
         "SELECT details_json,created_utc FROM paid_audits WHERE request_id=? AND event='unknown'",
@@ -441,7 +481,8 @@ def _observe(db_path, key, *, policy=None):
             ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
             (str(limit),),
         )
-        if known + held + full > min(pt.HARD, pt.ORDINARY, limit):
+        past, _ = pt.study_offsets(con)
+        if known + held + full > min(pt.HARD + past, pt.ORDINARY + past, limit):
             return {"status": "insufficient_headroom", "request_id": rid}
         con.execute("UPDATE paid_requests SET status=? WHERE id=?", (kind, rid))
         pt._audit(

@@ -11,6 +11,7 @@ from contextlib import closing, contextmanager
 from itertools import groupby
 
 from scripts import variant_a_glm_transition as glm
+from scripts.variant_a_replay_clock import resume_clock
 from testing.bench import journal
 from testing.bench import variant_a_extension as x
 from testing.bench import variant_a_runner as runner
@@ -201,11 +202,22 @@ def recovery_event(study, scope, turn):
         for ordinal, row in effective.items():
             if row["status"] == "settled":
                 continue
-            require(
-                ordinal == len(effective) and paid._retryable(db, row),
-                "Ambiguous charge requires individual review",
-            )
-            event.update(retry_policy="retry_rejected_429", last_request_id=row["id"])
+            require(ordinal == len(effective), "Nonterminal interruption")
+            if paid._retryable(db, row):
+                policy = "retry_rejected_429"
+            elif row[
+                "status"
+            ] == paid.undelivered.STATUS and paid.undelivered.can_retry(db, row):
+                policy = "retry_undelivered_504"
+            elif row[
+                "status"
+            ] == paid.responses_failure.STATUS and paid.responses_failure.can_retry(
+                db, row
+            ):
+                policy = "retry_undelivered_responses"
+            else:
+                raise ValueError("Ambiguous charge requires individual review")
+            event.update(retry_policy=policy, last_request_id=row["id"])
         return event
 
 
@@ -266,6 +278,7 @@ def one(study, job, cases, gold, advice, *, recover=False):
                 "extend-" + k,
                 "ordinary",
                 recovery=recovery,
+                wave=resume_clock(study, job) if prior and h == "codex-cli" else None,
                 retry_turn=retry_turn,
                 completed=completed,
                 prompts=cases[k]["messages"],
@@ -496,6 +509,8 @@ def checkpoint(study, label):
     for path in [
         *(study / "qualification").glob("*/*/qualification-stock-9[1-9].json"),
         *(study / "extension" / "advice").glob("*/*.json"),
+        *(study / "arms").glob("*/*/*/attempts/extend-*/*.json"),
+        *(study / "arms").glob("*/*/*/receipts/*.interrupted"),
         *(study / "extension").glob("*.json"),
     ]:
         key = x.history.sha(path)
@@ -626,6 +641,7 @@ def live(args):
             "scripts/variant_a_extend.py",
             "scripts/check_variant_a_extension_routes.py",
             "scripts/variant_a_glm_transition.py",
+            "scripts/variant_a_replay_clock.py",
             "configs/variant_a_glm_route.json",
         ):
             runtime[src] = x.history.sha(x.ROOT / src)

@@ -142,6 +142,18 @@ def _fresh(con, row, wire, route):
         return False
     err = body.get("error") or {}
     metadata = err.get("metadata") or {}
+    # OpenRouter can time out before attributing the model. Such a receipt
+    # never establishes zero cost. Require a registered scope and the exact
+    # empty timeout envelope, then keep the entire reserve through reconciliation.
+    unattributed_timeout = (
+        body.get("model") == "unknown"
+        and body.get("error_type") == "timeout"
+        and err == {"code": "server_error", "message": "The operation was aborted"}
+        and body.get("metadata") == {}
+        and body.get("store") is False
+        and body.get("provider") is None
+        and finance.extension_case(con, row)
+    )
     # Only an explicit provider-side failure without any result or billing information qualifies.
     if not (
         isinstance(metadata, dict)
@@ -151,7 +163,10 @@ def _fresh(con, row, wire, route):
         and not body.get("incomplete_details")
         and body.get("object") == "response"
         and body.get("output") == []
-        and body.get("model") in (row["actor_id"], route.canonical)
+        and (
+            body.get("model") in (row["actor_id"], route.canonical)
+            or unattributed_timeout
+        )
         and body.get("provider") in (None, route.provider)
         and metadata.get("provider_name") in (None, route.provider)
         and isinstance(err.get("message"), str)
@@ -192,6 +207,8 @@ def _fresh(con, row, wire, route):
         "frequency_penalty",
         "prompt_cache_retention",
     }
+    if unattributed_timeout:
+        allowed.add("error_type")
     return all(k in allowed or v is None or v == {} for k, v in body.items())
 
 
@@ -205,6 +222,7 @@ def incident(con, row):
         or row["error_code"] != "unexpected_http_200"
     ):
         return None
+    extended = finance.extension_case(con, row)
     route = pt.tariff.historical(con, row)[0] if row["actor_id"] in pt.ROUTES else None
     if not (
         route
@@ -212,7 +230,11 @@ def incident(con, row):
         and row["phase"] == "ordinary"
         and row["endpoint"] == "responses"
         and row["harness_id"] == "codex-cli"
-        and row["condition"] in ("silence", "harrier-0.6b", "qwen3-8b")
+        and (
+            row["condition"] in ("silence", "harrier-0.6b", "qwen3-8b")
+            or extended
+            and row["condition"] == "qwen3-4b"
+        )
         and row["turn"] in (1, 2)
         and pt._wire_id(row["generation_id"], r"gen-[A-Za-z0-9._:-]{1,140}")
         and all(
@@ -228,9 +250,9 @@ def incident(con, row):
     ):
         return None
     prefix = f"variant-a-v1/ordinary/{row['actor_id']}/codex-cli/{row['condition']}/"
-    if (
-        not row["episode_id"].startswith(prefix)
-        or row["episode_id"][len(prefix) :] not in finance._registered_cases()
+    if not row["episode_id"].startswith(prefix) or (
+        not extended
+        and row["episode_id"][len(prefix) :] not in finance._registered_cases()
     ):
         return None
     audits = con.execute(

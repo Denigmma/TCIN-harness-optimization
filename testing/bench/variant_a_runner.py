@@ -177,7 +177,10 @@ def _warm_codex(
             if verify_states:
                 from tcin_harness.remote_advisor import request
 
-                if request(condition, record)["id"] != hint["remote_advisor"]["id"]:
+                identify = request
+                if condition == "qwen3-4b":
+                    from local_inference.extension import job as identify
+                if identify(condition, record)["id"] != hint["remote_advisor"]["id"]:
                     raise ValueError(
                         "Completed-turn advisor context changed during replay"
                     )
@@ -752,9 +755,12 @@ def options_factory(
             if retry_options.get("retry_undelivered_responses"):
                 from testing.bench.variant_a_responses import ResponsesBoundary
 
-                active = ResponsesBoundary(
-                    active, engine, wave, recovery[-1], completed
-                )
+                if hasattr(wave, "extension_boundary"):
+                    wave.extension_boundary(engine, recovery[-1], completed)
+                else:
+                    active = ResponsesBoundary(
+                        active, engine, wave, recovery[-1], completed
+                    )
             if wave:
                 active = wave.bind(active, turn, clock)
             if engine is not None:
