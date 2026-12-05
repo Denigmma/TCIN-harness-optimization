@@ -23,7 +23,7 @@ def _payload(index):
 
 
 @pytest.fixture
-def group(tmp_path, monkeypatch):
+def group(tmp_path, monkeypatch, request):
     """Synthesize private wire failures inside real admission and transport tables."""
     study = tmp_path / "study"
     (study / "extension").mkdir(parents=True)
@@ -42,7 +42,7 @@ def group(tmp_path, monkeypatch):
         sends.append((api, raw))
         if api == "responses":
             return 200, resp.success(), None
-        return t.reply(f"gen-retry-{len(sends)}")
+        return t.reply(f"gen-retry-{len(sends)}", model=actor, provider=route.provider)
 
     monkeypatch.setattr(repair, "time", clock)
     monkeypatch.setattr(p, "time", clock)
@@ -61,11 +61,20 @@ def group(tmp_path, monkeypatch):
         p, "read_credit_status", lambda _: {"available": True, "remaining": 70}
     )
     monkeypatch.setattr(u, "_exact_pair", lookup)
-    route = p.ROUTES[t.ACTOR]
+    actor = getattr(request, "param", t.ACTOR)
+    upstream = actor != t.ACTOR
+    if upstream:
+        monkeypatch.setitem(t.BODY, "model", actor)
+        monkeypatch.setitem(
+            p.ROUTES,
+            actor,
+            p.Route("mistral/zdr", "Mistral", actor, ".2", ".2", ".2", ".2", 260000),
+        )
+    route = p.ROUTES[actor]
     scopes = [
         (
-            f"variant-a-v1/ordinary/{t.ACTOR}/{h}/qwen3-4b/extend-service-amend-05",
-            t.ACTOR,
+            f"variant-a-v1/ordinary/{actor}/{h}/qwen3-4b/extend-service-amend-05",
+            actor,
             h,
             "qwen3-4b",
             "ordinary",
@@ -73,6 +82,8 @@ def group(tmp_path, monkeypatch):
         )
         for h in ("native", "codex-cli", "claude-agent-sdk")
     ]
+    if upstream:
+        scopes = scopes[:1]
     monkeypatch.setattr(x, "scopes", lambda _: scopes)
     with p._conn(ledger) as db:
         db.executescript(p._SCHEMA)
@@ -100,7 +111,7 @@ def group(tmp_path, monkeypatch):
                 22930,
                 "original",
                 "native",
-                t.ACTOR,
+                actor,
                 "chat/completions",
                 route.tag,
                 "digest",
@@ -114,24 +125,26 @@ def group(tmp_path, monkeypatch):
         db.execute("UPDATE paid_requests SET cost_pico=0")
         cut = x.history.prefix(db)
         design = {"amendment": {"financial_prefix": cut}}
-        for i, (rid, scope) in enumerate(zip(IDS, scopes, strict=True)):
+        for i, (rid, scope) in enumerate(zip(IDS[: len(scopes)], scopes, strict=True)):
             gen = f"gen-original-{rid}"
             api = "responses" if i == 1 else "chat/completions"
-            payload, bound, *_ = p._prepared(_payload(i), t.ACTOR, route, api, 600)
+            payload, bound, *_ = p._prepared(_payload(i), actor, route, api, 600)
+            status = 520 if upstream and i == 0 else 200
+            reason = f"unexpected_http_{status}"
             db.execute(
                 sql,
                 (
                     rid,
                     scope[0],
                     scope[2],
-                    t.ACTOR,
+                    actor,
                     api,
                     route.tag,
                     hashlib.sha256(payload).hexdigest(),
                     len(payload),
                     bound,
                     "unknown",
-                    "unexpected_http_200",
+                    reason,
                     gen,
                 ),
             )
@@ -140,14 +153,18 @@ def group(tmp_path, monkeypatch):
                 if i == 1
                 else {"id": gen, "error": {"code": 504, "message": "timeout"}}
             )
+            if status == 520:
+                body["error"] = {
+                    "code": 520,
+                    "message": "Provider returned error",
+                    "metadata": {"provider_name": route.provider},
+                }
             raw = json.dumps(body).encode()
             headers = {"content-type": "application/json"}
-            wire = p._wire_evidence(headers, raw, body, 200)
+            wire = p._wire_evidence(headers, raw, body, status)
             if i == 1:
                 r.persist(db, rid, r.capture(t.KEY, headers, raw, body, wire))
-            p._audit(
-                db, rid, "unknown", {"reason": "unexpected_http_200", "wire": wire}
-            )
+            p._audit(db, rid, "unknown", {"reason": reason, "wire": wire})
         db.execute(x.history.GUARD)
         x.set_guard(db, design)
     monkeypatch.setattr(x, "design", lambda: design)
@@ -317,3 +334,50 @@ def test_interrupted_read_requires_review(group, monkeypatch):
     with pytest.raises(ValueError, match="Earlier generation evidence"):
         repair.reconcile(group.study, api_key=t.KEY)
     assert not group.sends
+
+
+@pytest.mark.parametrize("group", ["mistralai/ministral-14b-2512"], indirect=True)
+def test_typed_mistral_520_preserves_hold_and_checks_again(group):
+    assert (
+        repair.inspect(group.study)["requests"][0]["incident"] == "unexpected_http_520"
+    )
+    repair.reconcile(group.study, ids=IDS[:1], api_key=t.KEY)
+    assert send(group, 0) == send(group, 0)
+    assert len(group.sends) == 1
+    assert [g for g, _ in group.gets].count("gen-original-22931") == 3
+    with p._conn(group.ledger) as db:
+        old = db.execute("SELECT * FROM paid_requests WHERE id=22931").fetchone()
+        assert old["cost_pico"] is None
+        assert old["reserved_pico"] == p._record_ceiling(db, old)
+        assert u.isolated(db, old)
+        assert u.incident(db, old)["incident"] == "mistral_upstream_http_520"
+        assert not u.can_retry(db, old)
+
+
+@pytest.mark.parametrize("group", ["mistralai/ministral-14b-2512"], indirect=True)
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("has_output", None),
+        ("usable_actor_output", True),
+        ("usage_present", True),
+        ("conflicting_generation_ids", True),
+        ("explicit_wait_header_present", True),
+        ("provider_name", "other"),
+    ],
+)
+def test_unverified_mistral_error_never_enters_recovery(group, name, value):
+    with p._conn(group.ledger) as db:
+        detail = json.loads(
+            db.execute(
+                "SELECT details_json FROM paid_audits WHERE request_id=22931"
+            ).fetchone()[0]
+        )
+        detail["wire"][name] = value
+        db.execute(
+            "UPDATE paid_audits SET details_json=? WHERE request_id=22931",
+            (json.dumps(detail),),
+        )
+    with pytest.raises(ValueError, match="Unverified"):
+        repair.reconcile(group.study, ids=IDS[:1], api_key=t.KEY)
+    assert not group.gets and not group.sends

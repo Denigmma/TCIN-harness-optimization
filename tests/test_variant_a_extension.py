@@ -322,3 +322,35 @@ def test_shared_route_backfill_does_not_flood_one_actor():
     assert run.next_available(queued, busy, 16) == ("other", "native")
     assert run.next_available(queued, busy, 16) is None
     assert run.next_available(queued, busy[:-1], 16)[0] == "qwen/qwen3-14b"
+
+
+def test_waiting_cli_does_not_block_other_work(monkeypatch):
+    """Open a waiting CLI only when its provider deadline has passed."""
+    delayed = ("a", "codex-cli")
+    ready = ("b", "native")
+    queue = [delayed, ready]
+    monkeypatch.setattr(run.time, "time", lambda: 10)
+    assert run.next_available(queue, [], 2, {delayed: 11}) == ready
+    assert run.next_available(queue, [], 2, {delayed: 11}) is None
+    assert run.next_available(queue, [], 2, {delayed: 10}) == delayed
+
+
+def test_near_spacing_uses_elapsed_time(monkeypatch):
+    """Only the remaining interval should delay the next physical send."""
+    paid = x.paid
+    clock = [100.0]
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(paid, "_NEAR_NEXT", 0.0)
+    monkeypatch.setattr(paid.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(paid.time, "sleep", sleep)
+    paid._pace_near()
+    clock[0] += 10
+    paid._pace_near()
+    clock[0] += 36
+    paid._pace_near()
+    assert sleeps == [25.0]

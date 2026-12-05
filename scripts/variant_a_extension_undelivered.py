@@ -64,7 +64,7 @@ def _cohort(db, design, ids):
         events = rates._events(db, rid, "unknown")
         wire = events[0][1]["wire"]
         require(
-            wire.get("has_output") is False
+            (wire.get("has_output") is False or info.get("historical_46170") is True)
             and (
                 not wire.get("explicit_wait_header_present")
                 or "retry_after_seconds" in wire
@@ -115,6 +115,7 @@ def inspect(study=x.STUDY, *, ids=None):
                 {
                     "id": r["id"],
                     "kind": _policy(r).STATUS,
+                    "incident": r["error_code"],
                     "reserve_pico": max(
                         r["reserved_pico"], paid._record_ceiling(db, r)
                     ),
@@ -201,11 +202,18 @@ def _seal(db, rows, digest, funds):
 
 def reconcile(study=x.STUDY, *, ids=None, api_key=None):
     """Run two independent exact lookup rounds. Leave actual revalidation to POST admission."""
-    path, design = _register(study)
-    key = paid._key(api_key)
     with (
         x.journal.run_lock(study / "dispatcher"),
         x.journal.run_lock(x.history.child_of(study) / "dispatcher"),
+    ):
+        return reconcile_drained(study, ids=ids, api_key=api_key)
+
+
+def reconcile_drained(study, *, ids, api_key=None):
+    """Caller owns both dispatcher locks and has drained all workers."""
+    path, design = _register(study)
+    key = paid._key(api_key)
+    with (
         paid._exclusive(path),
         paid._conn(path) as db,
     ):

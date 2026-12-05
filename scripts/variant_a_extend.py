@@ -325,15 +325,17 @@ def pending(study, d):
         yield ("old" if job[0] in d["original_actors"] else "new", block), job
 
 
-def next_available(queue, active, cli_workers):
+def next_available(queue, active, cli_workers, deadlines=None):
     """Keep the registered order among jobs that have capacity to start."""
     cli = {x.CLAUDE, "codex-cli"}
     busy = sum(j[1] in cli for j in active)
     # Avoid a burst when backfilling only the recovered shared Qwen endpoint.
     limited = "qwen/qwen3-14b"
     saturated = sum(j[0] == limited for j in active) >= 6
-    glm_busy = sum(j[0] == glm.ACTOR for j in active) >= 8
+    glm_busy = sum(j[0] == glm.ACTOR for j in active) >= 4
     for i, job in enumerate(queue):
+        if deadlines and deadlines.get(job, 0) > time.time():
+            continue
         if glm_busy and job[0] == glm.ACTOR:
             continue
         if saturated and job[0] == limited:
@@ -343,9 +345,43 @@ def next_available(queue, active, cli_workers):
     return None
 
 
+def cooldowns(study, jobs):
+    """Delay opening a CLI until its interrupted decision can actually be retried."""
+    by_scope = {x.billing_id(j): j for j in jobs if (study / store._path(j)).exists()}
+    deadlines = {}
+    if not by_scope:
+        return deadlines
+    with x.history.db(study / x.history.LEDGER) as db:
+        for scope, job in by_scope.items():
+            row = db.execute(
+                "SELECT * FROM paid_requests WHERE episode_id=? ORDER BY id DESC LIMIT 1",
+                (scope,),
+            ).fetchone()
+            if not row or row["status"] in {"settled", paid.INCOMPLETE}:
+                continue
+            if row["status"] in {
+                paid.undelivered.STATUS,
+                paid.responses_failure.STATUS,
+            }:
+                policy = (
+                    paid.responses_failure
+                    if row["status"] == paid.responses_failure.STATUS
+                    else None
+                )
+                gate = paid.undelivered.deadline(db, row, policy=policy)
+            else:
+                gate = paid._deadline(db, row)
+            if gate > time.time():
+                deadlines[job] = gate
+    return deadlines
+
+
 def batch(study, jobs, run, workers, *, cli_workers=4):
     """Continuously refill bounded slots. Drain all submitted work on the first anomaly."""
     queue = list(jobs)
+    deadlines = (
+        {} if (study / "extension" / "STOP").exists() else cooldowns(study, queue)
+    )
     errors = []
     completed = 0
     with (
@@ -359,13 +395,25 @@ def batch(study, jobs, run, workers, *, cli_workers=4):
                 and len(active) < workers
                 and not (study / "extension" / "STOP").exists()
             ):
-                job = next_available(queue, active.values(), cli_workers)
+                job = next_available(queue, active.values(), cli_workers, deadlines)
                 if job is None:
                     break
                 active[pool.submit(run, job)] = job
             if not active:
+                if queue and not errors and not (study / "extension" / "STOP").exists():
+                    gate = min(deadlines[j] for j in queue)
+                    announce(
+                        study,
+                        "extension_cooldown",
+                        earliest_utc=gate,
+                        queued=len(queue),
+                    )
+                    time.sleep(min(30, max(0, gate - time.time())))
+                    continue
                 break
-            for future in wait(active, return_when=FIRST_COMPLETED).done:
+            for future in wait(
+                active, timeout=15 if deadlines else None, return_when=FIRST_COMPLETED
+            ).done:
                 job = active.pop(future)
                 try:
                     indexed = future.result()
@@ -435,6 +483,50 @@ def isolated_rate_limit(study, d, jobs):
     return rid if row["episode_id"] in affected else None
 
 
+def review_timeouts(study, d, jobs):
+    """Handle only previously observed, output-free GLM failure classes in this block."""
+    from scripts import variant_a_extension_undelivered as missing
+
+    ledger = study / x.history.LEDGER
+    if (
+        not ledger.exists()
+        or paid.ROUTES.get(glm.ACTOR) is None
+        or paid.ROUTES[glm.ACTOR].tag != glm.TARGET
+    ):
+        return False
+    ids = x.verify_ledger(ledger, d)["unresolved"]
+    if not 1 <= len(ids) <= 4:
+        return False
+    interrupted = set()
+    for job in jobs:
+        path = study / store._path(job)
+        if not path.exists():
+            continue
+        receipt = journal.read_json(path)
+        if receipt["status"] in x.FINAL:
+            continue
+        if receipt["status"] != "infrastructure_error" or receipt.get(
+            "problem"
+        ) not in {"PaidError", "AwaitingOtherBilling", "ProviderCooldown"}:
+            return False
+        interrupted.add(x.billing_id(job))
+    with x.history.db(ledger) as db:
+        for rid in ids:
+            r = db.execute("SELECT * FROM paid_requests WHERE id=?", (rid,)).fetchone()
+            if (
+                r["actor_id"] != glm.ACTOR
+                or r["route_tag"] != glm.TARGET
+                or r["episode_id"] not in interrupted
+                or r["error_code"] != "unexpected_http_200"
+            ):
+                return False
+    announce(study, "extension_timeout_review", request_ids=ids)
+    result = missing.reconcile_drained(study, ids=ids)
+    require(result["status"] == "quarantined", "Timeout review incomplete")
+    announce(study, "extension_timeout_verified", request_ids=ids)
+    return True
+
+
 def run_block(study, d, label, jobs, run, args):
     """Drain and checkpoint before any financial repair. Never resample a terminal outcome."""
     from scripts.variant_a_extension_budget import next_block
@@ -458,7 +550,12 @@ def run_block(study, d, label, jobs, run, args):
                 raise
             rid = isolated_rate_limit(study, d, jobs)
             if rid is None:
-                raise
+                if not review_timeouts(study, d, jobs):
+                    raise
+                outstanding = {job for _, job in pending(study, d)}
+                jobs = [job for job in jobs if job in outstanding]
+                require(jobs, "Missing interrupted episode")
+                continue
             announce(study, "extension_rate_review", request_id=rid)
             result = paid.reconcile_pending_429(ledger)
             require(
@@ -642,6 +739,8 @@ def live(args):
             "scripts/check_variant_a_extension_routes.py",
             "scripts/variant_a_glm_transition.py",
             "scripts/variant_a_replay_clock.py",
+            "scripts/variant_a_extension_undelivered.py",
+            "scripts/variant_a_extension_rate_limits.py",
             "configs/variant_a_glm_route.json",
         ):
             runtime[src] = x.history.sha(x.ROOT / src)

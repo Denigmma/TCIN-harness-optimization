@@ -222,7 +222,9 @@ def effective_rows(rows):
                 )
                 or previous["status"] == undelivered.STATUS
                 and (
-                    attempt != 2 or previous.get("error_code") != "unexpected_http_200"
+                    attempt != 2
+                    or previous.get("error_code")
+                    not in {"unexpected_http_200", "unexpected_http_520"}
                 )
                 or previous["status"] == "rejected"
                 and previous.get("cost_pico") not in (0, None)
@@ -942,7 +944,8 @@ def _wire_evidence(headers, raw, body, status):
             )
         )
     )
-    if timeout or price_error:
+    upstream = status == 520 and isinstance(error, dict) and error.get("code") == 520
+    if timeout or price_error or upstream:
         ids = {
             x
             for x in (
@@ -976,7 +979,9 @@ def _wire_evidence(headers, raw, body, status):
                 )
         info.update(
             **(
-                {"timeout_receipt_version": 1}
+                {"upstream_520_receipt_version": 1}
+                if upstream
+                else {"timeout_receipt_version": 1}
                 if timeout
                 else {"price_refusal_receipt_version": 1}
             ),
@@ -1001,6 +1006,7 @@ def _wire_evidence(headers, raw, body, status):
     if (
         status == 429
         or timeout
+        or upstream
         or price_error
         or (status == 200 and isinstance(error, dict))
     ):
@@ -1055,6 +1061,20 @@ def _wire_evidence(headers, raw, body, status):
             except (ValueError, TypeError, OverflowError):
                 continue
     return info
+
+
+_NEAR_LOCK = threading.Lock()
+_NEAR_NEXT = 0.0
+
+
+def _pace_near():
+    """Space actual Near sends across harnesses in the single recovery dispatcher."""
+    global _NEAR_NEXT
+    with _NEAR_LOCK:
+        delay = _NEAR_NEXT - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _NEAR_NEXT = time.monotonic() + 35.0
 
 
 def _http_post(key, api, payload):
@@ -1648,14 +1668,17 @@ class PaidClient:
             typed_timeout = (audit_details or {}).get("wire", {}).get(
                 "timeout_receipt_version"
             ) == 1
+            typed_upstream = (audit_details or {}).get("wire", {}).get(
+                "upstream_520_receipt_version"
+            ) == 1
             typed_responses = (audit_details or {}).get("wire", {}).get(
                 "responses_receipt_version"
             ) == 1
             if private_error is not None:
                 responses_failure.persist(con, rid, private_error)
-            if (rate_limited or typed_timeout or typed_responses) and values.get(
-                "generation_id"
-            ):
+            if (
+                rate_limited or typed_timeout or typed_responses or typed_upstream
+            ) and values.get("generation_id"):
                 other = con.execute(
                     "SELECT id FROM paid_requests WHERE generation_id=? AND id<>?",
                     (values["generation_id"], rid),
@@ -1669,6 +1692,8 @@ class PaidClient:
                         if rate_limited
                         else "conflicting_responses_generation"
                         if typed_responses
+                        else "conflicting_upstream_generation"
+                        if typed_upstream
                         else "conflicting_timeout_generation"
                     )
                     audit_details = {
@@ -1692,6 +1717,7 @@ class PaidClient:
                 _audit(con, rid, "reconciled_received", reconciliation)
             if (
                 typed_timeout
+                or typed_upstream
                 or typed_responses
                 or (audit_details or {})
                 .get("wire", {})
@@ -1770,6 +1796,11 @@ class PaidClient:
                 self._ordinal = ordinal
                 return replay
             try:
+                if (
+                    self.actor_id == "z-ai/glm-5.3-flash"
+                    and self.route.provider == "Near AI"
+                ):
+                    _pace_near()
                 status, body, received = _http_post(self._key, api, wire_payload)
                 wire = dict(received) if isinstance(received, dict) else {}
                 private_error = wire.pop("_private_error", None)

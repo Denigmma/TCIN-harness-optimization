@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+# Keep the original ledger codes for replay compatibility. The evidence records
+# the actual HTTP status separately for Mistral upstream failures.
 STATUS = "quarantined_undelivered_504"
 SNAPSHOT = "undelivered_504_snapshot"
 RETRY = "retry_undelivered_504"
@@ -66,18 +68,92 @@ def extension_case(con, row):
     )
 
 
+def _mistral_520(con, row, wire):
+    """Recognize a signed-off historical error or a fully typed new error.
+
+    A 520 is never delivered by PaidClient. The original receipt predates
+    output and cooldown flags for this HTTP status. Bind that exception to
+    the exact witnessed record. Missing flags are unknown, never false.
+    """
+    if (
+        row["actor_id"] != "mistralai/ministral-14b-2512"
+        or row["route_tag"] != "mistral/zdr"
+        or row["input_tokens"] is not None
+        or wire.get("provider_name") != "Mistral"
+        or wire.get("sanitized_message")
+        != "The upstream provider rejected the request."
+        or con.execute(
+            "SELECT count(*) FROM paid_requests WHERE generation_id=?",
+            (row["generation_id"],),
+        ).fetchone()[0]
+        != 1
+    ):
+        return None
+    historical = (
+        row["id"] == 46170
+        and row["episode_id"]
+        == "variant-a-v1/ordinary/mistralai/ministral-14b-2512/langgraph/qwen3-4b/extend-calendar-book-03"
+        and row["turn"] == 1
+        and row["ordinal"] == 3
+        and row["payload_sha256"]
+        == "937f7f5b28edfa2c4cfb1973a651c2ebe04cebdb12c65b71a3ac6fccf4bc98d8"
+        and _hash(row["generation_id"])
+        == "4635c68d7868f35b0befd32c1ccd912ddd8139943fbad4942e3f0fab692afd22"
+        and wire["body_sha256"]
+        == "d0f84c7f82ba11a01495aeb61f95b26a91f6d07a640200270e24d6d91422710e"
+        and wire.get("bytes") == 479
+        and set(wire)
+        == {
+            "http_status",
+            "error_code",
+            "response_type",
+            "content_type",
+            "provider_name",
+            "sanitized_message",
+            "generation_id",
+            "body_sha256",
+            "bytes",
+        }
+    )
+    if not historical and not (
+        wire.get("upstream_520_receipt_version") == 1
+        and wire.get("has_output") is False
+        and wire.get("usable_actor_output") is False
+        and wire.get("usage_present") is False
+        and wire.get("conflicting_generation_ids") is False
+        and wire.get("reported_model") in {None, row["actor_id"]}
+        and wire.get("reported_provider") in {None, "Mistral"}
+        and "reported_error_type" not in wire
+        and (
+            wire.get("explicit_wait_header_present") is False
+            or "retry_after_seconds" in wire
+            or "rate_limit_reset_utc" in wire
+        )
+    ):
+        return None
+    return {
+        "incident": "mistral_upstream_http_520",
+        "historical_46170": historical,
+        "wire_output_observed": None if historical else False,
+        "wire_cooldown_recorded": not historical,
+        "returned_to_harness": False,
+    }
+
+
 def incident(con, row):
     """Match either the explicitly registered historical receipt or the new wire evidence."""
     from . import paid_transport as pt
 
-    extended = (
-        extension_case(con, row)
-        if row and row["error_code"] == "unexpected_http_200"
-        else False
-    )
-    if not row or (
+    if not row or row["error_code"] not in {
+        "unexpected_http_200",
+        "unexpected_http_520",
+    }:
+        return None
+    upstream = row["error_code"] == "unexpected_http_520"
+    extended = extension_case(con, row)
+    if (
         row["status"] not in {"unknown", STATUS}
-        or row["error_code"] != "unexpected_http_200"
+        or (upstream and not extended)
         or row["response_json"] is not None
         or row["cost_pico"] is not None
         or row["usage_json"] is not None
@@ -116,10 +192,10 @@ def incident(con, row):
     detail = json.loads(raw)
     wire = detail.get("wire", {})
     if not (
-        detail.get("reason") == "unexpected_http_200"
+        detail.get("reason") == row["error_code"]
         and not detail.get("malformed_cost")
-        and wire.get("http_status") == 200
-        and wire.get("error_code") == 504
+        and wire.get("http_status") == (520 if upstream else 200)
+        and wire.get("error_code") == (520 if upstream else 504)
         and wire.get("response_type") == "json_error"
         and wire.get("generation_id") == row["generation_id"]
         and wire.get("content_type") in {"application/json", "application/problem+json"}
@@ -127,6 +203,9 @@ def incident(con, row):
         in {None, pt.tariff.historical(con, row)[0].provider}
         and re.fullmatch(r"[0-9a-f]{64}", str(wire.get("body_sha256", "")))
     ):
+        return None
+    evidence = _mistral_520(con, row, wire) if upstream else {}
+    if evidence is None:
         return None
     legacy = (
         row["id"] == 954
@@ -154,7 +233,7 @@ def incident(con, row):
         or wire.get("reported_error_type") not in {None, "timeout"}
     ):
         return None
-    if not (legacy or fresh):
+    if not (legacy or fresh or upstream):
         return None
     return {
         "body_sha256": wire["body_sha256"],
@@ -166,6 +245,7 @@ def incident(con, row):
             at + wire.get("retry_after_seconds", 0), wire.get("rate_limit_reset_utc", 0)
         ),
         "historical_954": legacy,
+        **evidence,
     }
 
 
