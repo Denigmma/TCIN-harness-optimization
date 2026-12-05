@@ -54,3 +54,22 @@ def test_haiku_reservation_includes_long_context_cache_writes():
     model, data = _source(actor)
     with pytest.raises(ValueError, match="max_input"):
         verify_route(dict(actor, max_input_usd_per_million=0.5), model, data)
+
+
+def test_unavailable_route_is_deferred_and_price_checks_still_apply():
+    actor = ACTORS[0]
+    model, data = _source(actor)
+    data["endpoints"][0]["status"] = -2
+    assert verify_route(actor, model, data, defer_unavailable=True)["status"] == -2
+    data["endpoints"][0]["pricing"] = {"prompt": "1", "completion": "2"}
+    with pytest.raises(ValueError):
+        verify_route(actor, model, data, defer_unavailable=True)
+
+
+def test_recovered_actor_fills_first_gap():
+    from scripts.variant_a_extend import available_block
+
+    jobs = [(1, ("a",)), (1, ("b",)), (2, ("a",)), (2, ("b",))]
+    assert available_block(jobs, {"a"}) == (1, [("b",)])
+    assert available_block([jobs[0], *jobs[2:]], set()) == (1, [("a",)])
+    assert available_block(jobs, {"a", "b"}) == (None, [])

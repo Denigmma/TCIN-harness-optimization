@@ -134,12 +134,14 @@ def test_recovery_rejects_unknown_and_requires_verified_429(tmp_path, monkeypatc
     with closing(sqlite3.connect(tmp_path / x.history.LEDGER)) as db, db:
         db.execute("CREATE TABLE paid_requests(id,episode_id,turn,ordinal,status)")
         db.execute("INSERT INTO paid_requests VALUES(1,'scope',1,1,'unknown')")
-    monkeypatch.setattr(run.paid, "retryable_429", lambda *_: False)
+    monkeypatch.setattr(run.paid, "_retryable", lambda *_: False)
     with pytest.raises(ValueError, match="Ambiguous"):
         run.recovery_event(tmp_path, "scope", 1)
     with closing(sqlite3.connect(tmp_path / x.history.LEDGER)) as db, db:
         db.execute("UPDATE paid_requests SET status='quarantined_429'")
-    monkeypatch.setattr(run.paid, "retryable_429", lambda _, rid: rid == 1)
+    monkeypatch.setattr(
+        run.paid, "_retryable", lambda db, row: db.in_transaction and row["id"] == 1
+    )
     assert (
         run.recovery_event(tmp_path, "scope", 1)["retry_policy"] == "retry_rejected_429"
     )
@@ -265,3 +267,58 @@ def test_cli_capacity_does_not_block_ready_native_jobs():
     assert run.next_available(jobs, [], 1) == ("a", "codex-cli")
     assert run.next_available(jobs, [], 1) == ("b", x.CLAUDE)
     assert not jobs
+
+
+@pytest.mark.parametrize("eligible", [False, True])
+def test_checkpoint_before_bounded_recovery(tmp_path, monkeypatch, eligible):
+    """Never replay completed jobs or send during a financial review."""
+    from types import SimpleNamespace
+
+    from scripts import variant_a_extension_budget as budget
+
+    events = []
+    jobs = [("a", "native", "silence", "one"), ("a", "native", "silence", "two")]
+
+    def fail_once(study, todo, *args, **kwargs):
+        events.append(tuple(j[-1] for j in todo))
+        if len(todo) == 2:
+            raise RuntimeError("drained")
+
+    def review(ledger):
+        events.append("review")
+        return {"request_id": 123}
+
+    monkeypatch.setattr(run, "batch", fail_once)
+    monkeypatch.setattr(run, "capacity", lambda *a: None)
+    monkeypatch.setattr(run, "announce", lambda *a, **k: None)
+    monkeypatch.setattr(run, "checkpoint", lambda *a: events.append("checkpoint"))
+    monkeypatch.setattr(
+        run, "isolated_rate_limit", lambda *a: 123 if eligible else None
+    )
+    monkeypatch.setattr(run.paid, "reconcile_pending_429", review)
+    monkeypatch.setattr(run.paid, "retryable_429", lambda *a: True)
+    monkeypatch.setattr(x, "verify_ledger", lambda *a: {"unresolved": []})
+    monkeypatch.setattr(run, "pending", lambda *a: [(1, jobs[1])])
+    monkeypatch.setattr(budget, "next_block", lambda *a: {"admit": True})
+    args = SimpleNamespace(workers=2, cli_workers=1, recover=True)
+    if eligible:
+        run.run_block(tmp_path, {}, "one", jobs, None, args)
+        assert events == [
+            ("one", "two"),
+            "checkpoint",
+            "review",
+            ("two",),
+            "checkpoint",
+        ]
+    else:
+        with pytest.raises(RuntimeError, match="drained"):
+            run.run_block(tmp_path, {}, "one", jobs, None, args)
+        assert events == [("one", "two"), "checkpoint"]
+
+
+def test_shared_route_backfill_does_not_flood_one_actor():
+    queued = [("qwen/qwen3-14b", "native"), ("other", "native")]
+    busy = [queued[0]] * 6
+    assert run.next_available(queued, busy, 16) == ("other", "native")
+    assert run.next_available(queued, busy, 16) is None
+    assert run.next_available(queued, busy[:-1], 16)[0] == "qwen/qwen3-14b"

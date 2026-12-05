@@ -203,7 +203,7 @@ def recovery_event(study, scope, turn):
             if row["status"] == "settled":
                 continue
             require(
-                ordinal == len(effective) and paid.retryable_429(ledger, row["id"]),
+                ordinal == len(effective) and paid._retryable(db, row),
                 "Ambiguous charge requires individual review",
             )
             event.update(retry_policy="retry_rejected_429", last_request_id=row["id"])
@@ -317,7 +317,12 @@ def next_available(queue, active, cli_workers):
     """Keep the registered order among jobs that have capacity to start."""
     cli = {x.CLAUDE, "codex-cli"}
     busy = sum(j[1] in cli for j in active)
+    # Avoid a burst when backfilling only the recovered shared Qwen endpoint.
+    limited = "qwen/qwen3-14b"
+    saturated = sum(j[0] == limited for j in active) >= 6
     for i, job in enumerate(queue):
+        if saturated and job[0] == limited:
+            continue
         if job[1] not in cli or busy < cli_workers:
             return queue.pop(i)
     return None
@@ -361,6 +366,106 @@ def batch(study, jobs, run, workers, *, cli_workers=4):
             "Admissions stopped. All active workers drained."
         ) from errors[0]
     return completed
+
+
+def isolated_rate_limit(study, d, jobs):
+    """Admit automatic reconciliation only for one identified, output-free upstream refusal."""
+    ledger = study / x.history.LEDGER
+    unresolved = x.verify_ledger(ledger, d)["unresolved"]
+    if len(unresolved) != 1:
+        return None
+    rid = unresolved[0]
+    with x.history.db(ledger) as db:
+        if db.execute("SELECT 1 FROM extension_scopes WHERE opened=1").fetchone():
+            return None
+        row = db.execute("SELECT * FROM paid_requests WHERE id=?", (rid,)).fetchone()
+        if (
+            row["status"] != "unknown"
+            or row["phase"] != "ordinary"
+            or row["error_code"] != "unexpected_http_429"
+            or not row["generation_id"]
+            or any(
+                row[k] is not None
+                for k in ("cost_pico", "response_json", "usage_json", "output_tokens")
+            )
+        ):
+            return None
+        audit = db.execute(
+            "SELECT details_json FROM paid_audits WHERE request_id=? AND event='unknown' ORDER BY id DESC LIMIT 1",
+            (rid,),
+        ).fetchone()
+        if not audit:
+            return None
+        wire = json.loads(audit[0]).get("wire", {})
+        if not (
+            wire.get("http_status") == wire.get("error_code") == 429
+            and wire.get("has_output") is False
+            and wire.get("generation_id") == row["generation_id"]
+            and wire.get("limit_source") == "upstream_provider_shared_pool"
+        ):
+            return None
+    affected = set()
+    for job in jobs:
+        path = study / store._path(job)
+        if not path.exists():
+            continue
+        receipt = journal.read_json(path)
+        if receipt["status"] in x.FINAL:
+            continue
+        if receipt["status"] != "infrastructure_error" or receipt.get(
+            "problem"
+        ) not in {"PaidError", "AwaitingOtherBilling", "ProviderCooldown"}:
+            return None
+        affected.add(x.billing_id(job))
+    return rid if row["episode_id"] in affected else None
+
+
+def run_block(study, d, label, jobs, run, args):
+    """Drain and checkpoint before any financial repair. Never resample a terminal outcome."""
+    from scripts.variant_a_extension_budget import next_block
+
+    ledger = study / x.history.LEDGER
+    for cycle in range(5):
+        capacity(ledger)
+        jobs.sort(key=lambda j: not (study / store._path(j)).exists())
+        forecast = next_block(study, d, jobs)
+        announce(study, "extension_block_budget", label=label, cycle=cycle, **forecast)
+        require(forecast["admit"], "Insufficient margin to start the next block")
+        try:
+            batch(study, jobs, run, args.workers, cli_workers=args.cli_workers)
+        except RuntimeError:
+            checkpoint(study, label)
+            if (
+                not args.recover
+                or cycle == 4
+                or (study / "extension" / "STOP").exists()
+            ):
+                raise
+            rid = isolated_rate_limit(study, d, jobs)
+            if rid is None:
+                raise
+            announce(study, "extension_rate_review", request_id=rid)
+            result = paid.reconcile_pending_429(ledger)
+            require(
+                result.get("request_id") == rid and paid.retryable_429(ledger, rid),
+                "Rate refusal requires individual review",
+            )
+            require(not x.verify_ledger(ledger, d)["unresolved"], "Other payment hold")
+            outstanding = {job for _, job in pending(study, d)}
+            jobs = [job for job in jobs if job in outstanding]
+            require(jobs, "Missing interrupted episode")
+            announce(
+                study, "extension_rate_recovery", request_id=rid, remaining=len(jobs)
+            )
+            continue
+        except BaseException:
+            checkpoint(study, label)
+            raise
+        checkpoint(study, label)
+        require(
+            not x.verify_ledger(ledger, d)["unresolved"], "Review unsettled payments"
+        )
+        return
 
 
 def checkpoint(study, label):
@@ -455,11 +560,28 @@ def capacity(ledger):
         )
 
 
+def route_holds(study, fetch):
+    """Only admit a recently available endpoint with unchanged identity and prices."""
+    quotes = fetch(defer_unavailable=True)
+    folder = study / "extension"
+    journal.save(folder / f"quotes-{time.time_ns()}.json", quotes)
+    journal.save(folder / "quotes.json", quotes)
+    held = {r["id"] for r in quotes["actors"] if r["status"] != 0}
+    announce(study, "extension_route_holds", actors=sorted(held))
+    return held
+
+
+def available_block(remaining, held):
+    """Backfill the earliest incomplete block when its route returns."""
+    key = next((block for block, job in remaining if job[0] not in held), None)
+    jobs = [job for block, job in remaining if block == key and job[0] not in held]
+    return key, jobs
+
+
 def live(args):
     """Require the reviewed plan digest, fresh public quotes, private balances and local weights."""
     from local_inference.extension import INVENTORY, MetalPredictors
     from scripts.check_variant_a_extension_routes import check_live
-    from scripts.variant_a_extension_budget import next_block
 
     d = x.design()
     folder = STUDY / "extension"
@@ -482,7 +604,7 @@ def live(args):
         old = x.verify_original(STUDY, d)
         x.install_panel(STUDY, d, old)
         x.register(d, x.history.child_of(STUDY) / x.history.LEDGER)
-        journal.save(folder / "quotes.json", check_live())
+        held = route_holds(STUDY, check_live)
         runtime = protocol_fingerprint(d["config"])
         runtime.pop("inference_device", None)
         runtime.update(design=journal.digest(d), weights=INVENTORY)
@@ -491,6 +613,7 @@ def live(args):
             "testing/bench/variant_a_runner.py",
             "testing/bench/variant_a_extension.py",
             "scripts/variant_a_extend.py",
+            "scripts/check_variant_a_extension_routes.py",
         ):
             runtime[src] = x.history.sha(x.ROOT / src)
         stamp = folder / "runtime.json"
@@ -506,8 +629,11 @@ def live(args):
         capacity(ledger)
         try:
             failed = []
+            unverified = held.copy()
             for a, h in x.probes(d):
                 require(not (folder / "STOP").exists(), "Operator stop")
+                if a in held:
+                    continue
                 if not qualify(STUDY, d, a, h, recover=args.recover):
                     failed.append((a, h))
                     require(
@@ -543,24 +669,25 @@ def live(args):
         def run(job):
             return one(STUDY, job, cases, gold, advice, recover=args.recover)
 
-        for (wave, block), group in groupby(remaining, key=lambda item: item[0]):
-            if (folder / "STOP").exists():
+        while remaining and not (folder / "STOP").exists():
+            key, jobs = available_block(remaining, held)
+            if key is None:
                 break
-            capacity(ledger)
+            wave, block = key
+            for actor in unverified & {job[0] for job in jobs}:
+                for a, h in x.probes(d):
+                    if a == actor:
+                        require(
+                            qualify(STUDY, d, a, h, recover=args.recover),
+                            "Restored route requires review",
+                        )
+                unverified.remove(actor)
             label = f"{wave}-{block:02}"
-            jobs = [j for _, j in group]
-            jobs.sort(key=lambda j: not (STUDY / store._path(j)).exists())
-            forecast = next_block(STUDY, d, jobs)
-            announce(STUDY, "extension_block_budget", label=label, **forecast)
-            require(forecast["admit"], "Insufficient margin to start the next block")
-            try:
-                batch(STUDY, jobs, run, args.workers, cli_workers=args.cli_workers)
-            finally:
-                checkpoint(STUDY, label)
-            require(
-                not x.verify_ledger(ledger, d)["unresolved"],
-                "Review unsettled payments",
-            )
+            run_block(STUDY, d, label, jobs, run, args)
+            finished = set(jobs)
+            remaining = [(k, j) for k, j in remaining if j not in finished]
+            if remaining and not (folder / "STOP").exists():
+                held = route_holds(STUDY, check_live)
         remaining = list(pending(STUDY, d))
         announce(
             STUDY,

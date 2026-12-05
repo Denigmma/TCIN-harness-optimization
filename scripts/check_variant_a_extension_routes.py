@@ -62,7 +62,7 @@ def _rates(pricing):
     }
 
 
-def verify_route(actor, model, data):
+def verify_route(actor, model, data, *, defer_unavailable=False):
     """Require exact identity, selected capabilities, available capacity and quote."""
     key = actor["id"]
     matching = [e for e in data["endpoints"] if e["tag"] == actor["route"]]
@@ -81,7 +81,7 @@ def verify_route(actor, model, data):
         raise ValueError(f"Endpoint identity or context changed for {key}")
     if not (
         type(entry["status"]) is int
-        and entry["status"] == 0
+        and (entry["status"] == 0 or defer_unavailable and entry["status"] < 0)
         and {"max_tokens", "tools", "tool_choice"} <= set(entry["supported_parameters"])
         and entry["supports_tool_choice"].get("auto") is True
         and (entry.get("max_completion_tokens") or 0) >= 1536
@@ -96,6 +96,7 @@ def verify_route(actor, model, data):
     return {
         "id": key,
         "route": actor["route"],
+        "status": entry["status"],
         "uptime_last_30m": entry.get("uptime_last_30m"),
         "uptime_last_1d": entry.get("uptime_last_1d"),
     }
@@ -108,7 +109,7 @@ def _fetch(client, url):
     return response.json()["data"], hashlib.sha256(response.content).hexdigest()
 
 
-def check_live():
+def check_live(*, defer_unavailable=False):
     """Recheck public quotes without authorizing spending or changing any pin."""
     raw = CONFIG.read_bytes()
     actors = json.loads(raw)["actors"]
@@ -124,7 +125,9 @@ def check_live():
             if actor["source_url"] != url or key not in by_id:
                 raise ValueError(f"Unexpected model or endpoint URL for {key}")
             data, digest = _fetch(client, url)
-            row = verify_route(actor, by_id[key], data)
+            row = verify_route(
+                actor, by_id[key], data, defer_unavailable=defer_unavailable
+            )
             observations.append(dict(row, sha256=digest))
     return {
         "checked_utc": datetime.now(UTC).isoformat(timespec="seconds"),
