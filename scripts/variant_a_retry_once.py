@@ -112,6 +112,10 @@ def prefix(con, cut=None, *, include_mutable=False):
         )
     }
     tables.difference_update({"retry_owner", "retry_scopes"})
+    if cut is not None:
+        # The extension checks its new admission table separately. A historical
+        # prefix digest covers only the original finance records up to that cut.
+        tables.discard("extension_scopes")
     require(
         {"paid_requests", "paid_audits", "paid_metadata"} <= tables <= TABLES.keys(),
         "Unexpected ledger schema",

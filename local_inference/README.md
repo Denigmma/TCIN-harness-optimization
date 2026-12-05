@@ -44,3 +44,7 @@ Once a pending reference is downloaded and verified by the original worker, repe
 The loader preserves the released tokenizer, token limits, pooling, adapter routing, schema cache, calibrated heads and feedback template. The Qwen option reproduces the NF4 and nested scale quantization on CPU, then uses dense FP16 projections on Metal. This requires roughly 15.3 GB of sampled Metal driver memory. The heads use FP32. This implementation follows the [bitsandbytes 0.49.2 kernels](https://github.com/bitsandbytes-foundation/bitsandbytes/blob/0.49.2/csrc/kernels.cu) and [scale codebook](https://github.com/bitsandbytes-foundation/bitsandbytes/blob/0.49.2/bitsandbytes/functional.py). Rounding and matrix operations can change decisions. The default dense BF16 run without `--nf4` is a diagnostic comparison.
 
 Each state is scored separately. Timing includes synchronization around prediction, with model loading and the two probes per tier recorded separately. Driver memory is sampled after predictions. It can share physical memory with the process. Do not add the two figures. A match on intervention, strategy and tool can still change the actor prompt if a printed score changes. Report the execution environment alongside any future ordinary result.
+
+## Three-tier continuation
+
+The [4B preparation and verification notes](../docs/variant-a-4b.md) describe the separate local loader for Harrier 0.6B, Qwen3 4B and Qwen3 8B. The commands above reproduce the original two-tier collection.

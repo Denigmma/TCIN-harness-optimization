@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .actors import FixtureActor
+from .claude_chat import ClaudeChatWire
 from .claude_wire import ClaudeWire, compact
 from .runtime import TurnBudgetExceeded
 
@@ -63,6 +65,8 @@ def handler(wire, nonce):
     lock = threading.Lock()
 
     class Endpoint(BaseHTTPRequestHandler):
+        timeout = 30
+
         def log_message(self, *_):
             pass
 
@@ -134,9 +138,13 @@ def claude_sdk(session):
         raise RuntimeError("Install the project's claude extra first") from error
     if sdk_version != "0.2.189":
         raise RuntimeError("Install the project's pinned claude optional dependency")
-    wire = ClaudeWire(session)
+    prompt = sdk_prompt(session.history)
+    bridge = session.actor is not None and not isinstance(session.actor, FixtureActor)
+    wire = ClaudeChatWire(session, prompt) if bridge else ClaudeWire(session)
     nonce = secrets.token_urlsafe(32)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler(wire, nonce)) as server:
+        # A delayed provider response must settle before the episode can return.
+        server.daemon_threads = False
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -161,10 +169,10 @@ def claude_sdk(session):
                     "nonce": nonce,
                     "max_turns": wire.limit,
                     "model": wire.model,
-                    "offline": wire.offline,
+                    "disable_cli_thinking": wire.offline or bridge,
                     "schemas": session.schemas,
                     "system": session.history[0]["content"],
-                    "prompt": sdk_prompt(session.history),
+                    "prompt": prompt,
                 }
                 with subprocess.Popen(
                     [sys.executable, str(Path(__file__).with_name("claude_worker.py"))],
@@ -177,10 +185,11 @@ def claude_sdk(session):
                 ) as proc:
                     try:
                         stdout, _ = proc.communicate(
-                            input=compact(payload), timeout=600
+                            input=compact(payload), timeout=3600 if bridge else 600
                         )
-                    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                    except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
                         # Stop only this isolated worker group, including its bundled CLI.
+                        wire.error = exc
                         os.killpg(proc.pid, signal.SIGKILL)
                         proc.communicate()
                         raise
@@ -201,7 +210,8 @@ def claude_sdk(session):
                     raise RuntimeError(
                         "Claude Code did not return a successful final response"
                     )
-                session.metrics["sdk_reported_cost_usd"] = result["sdk_estimate"]
+                if not bridge:
+                    session.metrics["sdk_reported_cost_usd"] = result["sdk_estimate"]
                 session.metrics["sdk_reported_turns"] = result["turns"]
         finally:
             session.trace.append(
@@ -210,6 +220,7 @@ def claude_sdk(session):
                     "routes": dict(wire.routes),
                     "requests": wire.reqs,
                     "offline": wire.offline,
+                    "transport": "budgeted-chat" if bridge else "messages",
                     "sdk": "0.2.189",
                 }
             )

@@ -1,0 +1,168 @@
+"""Protect the sealed panel, financial admissions and offline-only preparation."""
+
+import json
+import sqlite3
+from collections import Counter
+from contextlib import closing
+
+import pytest
+
+from scripts import variant_a_extend as run
+from scripts.variant_a_extension_budget import estimate
+from testing.bench import variant_a_extension as x
+
+
+@pytest.fixture
+def design(monkeypatch):
+    """Use only checked-in case identifiers in the public tests."""
+    base = x.journal.read_json(x.FROZEN)
+    cases = {k: {} for block in base["blocks"] for k in block}
+    monkeypatch.setattr(
+        x, "corpus", lambda _: ({"sha256": base["cases_sha256"]}, cases, {})
+    )
+    return x.design()
+
+
+def test_disjoint_expansion_and_balanced_cases(design):
+    jobs = list(x.jobs(design))
+    assert Counter(g for _, g, _ in jobs) == {
+        "original": 3600,
+        "old_4b": 1200,
+        "old_claude": 1600,
+        "new_legacy": 2880,
+        "new_4b": 960,
+        "new_claude": 1280,
+    }
+    assert len({j for _, _, j in jobs}) == 11520
+    assert set(Counter(j[:3] for _, _, j in jobs).values()) == {80}
+    assert set(Counter(j[-1] for _, _, j in jobs).values()) == {144}
+    assert len(x.probes(design)) == 21
+    assert len(set(x.scopes(design))) == 7941
+    assert not {x.billing_id(j, True) for _, g, j in jobs if g == "original"} & {
+        r[0] for r in x.scopes(design)
+    }
+    assert design["config"]["harnesses"][-1]["requires_budgeted_chat"]
+
+
+@pytest.mark.parametrize(
+    "api,field", [("responses", "input"), ("chat/completions", "messages")]
+)
+def test_only_scout_pins_flex(design, api, field):
+    for actor in design["config"]["actors"]:
+        model = actor["id"]
+        body = {
+            field: [{"role": "user", "content": "test"}],
+            "service_tier": "priority",
+        }
+        raw, *_ = x.paid._prepared(body, model, x.route(actor), api, 1536)
+        payload = json.loads(raw)
+        assert payload.get("service_tier") == actor["service_tier"]
+        assert payload["provider"]["only"] == [actor["route"]]
+        assert payload["provider"]["allow_fallbacks"] is False
+
+
+def test_closed_scope_wrong_actor_wrong_protocol_and_reopen(tmp_path, design):
+    path = tmp_path / x.history.LEDGER
+    scope, actor, harness, arm, phase, tag = next(x.scopes(design))
+    good = (scope, actor, harness, arm, phase, tag, 1, "chat/completions")
+
+    def insert(row):
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("INSERT INTO paid_requests VALUES(?,?,?,?,?,?,?,?)", row)
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE paid_requests(episode_id,actor_id,harness_id,condition,phase,route_tag,turn,endpoint)"
+        )
+        db.execute(x.history.GUARD)
+        x.set_guard(db, design)
+    with pytest.raises(sqlite3.IntegrityError):
+        insert(good)
+    with run.admit(tmp_path, scope):
+        insert(good)
+        for i, bad in enumerate(
+            ["legacy", "other", "other", "other", "ordinary", "wrong", 3, "responses"]
+        ):
+            with pytest.raises(sqlite3.IntegrityError):
+                insert((*good[:i], bad, *good[i + 1 :]))
+        with pytest.raises(ValueError, match="duplicate"), run.admit(tmp_path, scope):
+            pytest.fail("Duplicate admission")
+    with pytest.raises(sqlite3.IntegrityError):
+        insert(good)
+
+
+def test_merge_keeps_old_rows_and_missing_values(tmp_path, design):
+    job = next(j for _, g, j in x.jobs(design) if g == "original")
+    with x.store._database(tmp_path) as db:
+        db.execute(
+            """INSERT INTO episodes(episode_id,actor,harness,condition,case_id,family,status,
+          scored_success,receipt_sha256,receipt_path,receipt_bytes,turn_count,recovery_count)
+          VALUES('old',?,?,?,?,'family','completed',1,'sha','file',12,2,0)""",
+            job,
+        )
+    for _ in range(2):
+        x.install_panel(tmp_path, design, {})
+    with x.store._database(tmp_path) as db:
+        assert tuple(
+            db.execute(
+                "SELECT count(*),count(scored_success),sum(scored_success) FROM combined_panel"
+            ).fetchone()
+        ) == (11520, 1, 1)
+        for sql in ("DELETE FROM episodes", "UPDATE episodes SET scored_success=0"):
+            with pytest.raises(sqlite3.IntegrityError, match="Sealed"):
+                db.execute(sql)
+
+
+def test_projection_uses_advised_mean_and_full_price():
+    table = {
+        ("a", "native", "silence"): (100, 200, 100),
+        ("a", "native", "harrier-0.6b"): (200, 300, 200),
+        ("a", "native", "qwen3-8b"): (400, 700, 400),
+    }
+    actors = {"b": {"input_usd_per_million": 1, "output_usd_per_million": 2}}
+    result = estimate(table, {}, actors, "b", "native", x.FOUR)
+    assert result == {
+        "episodes": 80,
+        "requests": 300,
+        "input_tokens": 500,
+        "output_tokens": 300,
+        "usd": 0.0011,
+    }
+
+
+def test_recovery_rejects_unknown_and_requires_verified_429(tmp_path, monkeypatch):
+    with closing(sqlite3.connect(tmp_path / x.history.LEDGER)) as db, db:
+        db.execute("CREATE TABLE paid_requests(id,episode_id,turn,ordinal,status)")
+        db.execute("INSERT INTO paid_requests VALUES(1,'scope',1,1,'unknown')")
+    monkeypatch.setattr(run.paid, "retryable_429", lambda *_: False)
+    with pytest.raises(ValueError, match="Ambiguous"):
+        run.recovery_event(tmp_path, "scope", 1)
+    with closing(sqlite3.connect(tmp_path / x.history.LEDGER)) as db, db:
+        db.execute("UPDATE paid_requests SET status='quarantined_429'")
+    monkeypatch.setattr(run.paid, "retryable_429", lambda _, rid: rid == 1)
+    assert (
+        run.recovery_event(tmp_path, "scope", 1)["retry_policy"] == "retry_rejected_429"
+    )
+
+
+def test_bad_terminal_never_enters_projection(tmp_path, monkeypatch):
+    job = ("a", "native", "silence", "test-01")
+    path = tmp_path / x.store._path(job)
+    path.parent.mkdir(parents=True)
+    x.journal.save(path, {"status": "completed"})
+
+    def reject(*args):
+        raise ValueError("unmatched charge")
+
+    monkeypatch.setattr(run, "verify_calls", reject)
+    monkeypatch.setattr(
+        x.store, "index_episode", lambda *_: pytest.fail("Unverified publication")
+    )
+    with pytest.raises(ValueError, match="unmatched charge"):
+        run.one(tmp_path, job, {}, {}, None)
+
+
+def test_stop_prevents_new_admissions(tmp_path):
+    (tmp_path / "extension").mkdir()
+    (tmp_path / "extension" / "STOP").touch()
+    assert run.batch(tmp_path, [1], lambda _: pytest.fail("Unexpected send"), 2) == 0

@@ -75,6 +75,16 @@ class Session:
         self.actor_entry = entry
         self.actor = actor_override
         if (
+            harness_id == "claude-agent-sdk"
+            and actor_id != "offline-scripted"
+            and any(
+                h["id"] == harness_id and h.get("requires_budgeted_chat")
+                for h in registry["harnesses"]
+            )
+            and self.actor is None
+        ):
+            raise ValueError("This Claude study requires a budgeted Chat actor")
+        if (
             self.actor is not None
             and harness_id == "codex-cli"
             and actor_id != "offline-scripted"

@@ -19,23 +19,25 @@ from testing.bench.variant_a_price_resume import allow_quote_recheck
 
 
 class ChatActor:
-    """Use the serialized budgeted client for a native or LangGraph actor decision."""
+    """Share the budgeted Chat Completions path across supported harnesses."""
 
     def __init__(self, client, model):
         self.client = client
         self.model = model
 
+    def body(self, messages, schemas):
+        """Expose the exact pre-routing body for protocol receipts."""
+        return {
+            "model": self.model,
+            "messages": messages,
+            "tools": [{"type": "function", "function": tool} for tool in schemas],
+            "tool_choice": "auto",
+            "max_tokens": self.client.max_output_tokens,
+        }
+
     def decide(self, messages, schemas):
         """Return the normal Workbench completion including the provider's cost."""
-        data = self.client.post_chat(
-            {
-                "model": self.model,
-                "messages": messages,
-                "tools": [{"type": "function", "function": tool} for tool in schemas],
-                "tool_choice": "auto",
-                "max_tokens": self.client.max_output_tokens,
-            }
-        )
+        data = self.client.post_chat(self.body(messages, schemas))
         choice = data["choices"][0]
         message = choice["message"]
         reason = choice["finish_reason"]

@@ -215,8 +215,8 @@ def provider_body(data, cwd):
     }
 
 
-class ClaudeWire:
-    """Own one isolated SDK session's finite API, state, costs and delivery ledger."""
+class ClaudeSession:
+    """Share the bounded MCP dispatch state between the two transports."""
 
     def __init__(self, session):
         from jsonschema import Draft202012Validator
@@ -234,13 +234,6 @@ class ClaudeWire:
         self.reqs = []
         self.routes = Counter()
         self.offline = isinstance(session.actor, FixtureActor)
-        if not self.offline and (
-            os.getenv("TCIN_ENABLE_LIVE") != "1" or not os.getenv("OPENROUTER_API_KEY")
-        ):
-            raise RuntimeError(
-                "Enable live evaluation and configure an OpenRouter key first"
-            )
-        self.model = "claude-sonnet-4-6" if self.offline else session.actor_entry["id"]
 
     def tool(self, data):
         """Resolve the SDK-dispatched MCP call against an observed pending model tool use."""
@@ -258,6 +251,22 @@ class ClaudeWire:
         raise ValueError(
             "MCP dispatch does not match an observed pending function call"
         )
+
+
+class ClaudeWire(ClaudeSession):
+    """Own the standalone Anthropic Messages or offline fixture transport."""
+
+    def __init__(self, session):
+        super().__init__(session)
+        if not self.offline and (
+            not session.actor_entry["id"].startswith("anthropic/")
+            or os.getenv("TCIN_ENABLE_LIVE") != "1"
+            or not os.getenv("OPENROUTER_API_KEY")
+        ):
+            raise RuntimeError(
+                "Enable live Anthropic evaluation and configure an OpenRouter key first"
+            )
+        self.model = "claude-sonnet-4-6" if self.offline else session.actor_entry["id"]
 
     def decide(self, data, size):
         """Forward only explicit current-catalogue decisions with a fixed model and output cap."""

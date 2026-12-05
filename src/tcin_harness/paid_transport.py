@@ -784,6 +784,10 @@ def _prepared(body, actor, route, api, cap):
         },
         "require_parameters": True,
     }
+    # Only the registered Scout endpoint needs a nonstandard service tier.
+    # Derive it from the pinned route, never from model or CLI input.
+    if actor == "meta-llama/llama-4-scout" and route.tag == "deepinfra/fp8/flex":
+        req["service_tier"] = "flex"
     blob = _json(req).encode()
     # Stateless Responses can accumulate opaque reasoning from prior turns.
     # Count its bytes for cost, but allow a bounded transport overhead without
@@ -1411,7 +1415,24 @@ class PaidClient:
                 con, self.actor_id, payload, candidate=candidate
             )
             if basis:
-                if self.phase != "ordinary" and not candidate:
+                if (
+                    self.phase != "ordinary"
+                    and not candidate
+                    and not (
+                        self.scope[0]
+                        == (
+                            "variant-a-v1/qualification/deepseek/deepseek-v4.1-flash/"
+                            "claude-agent-sdk/qualification/qualification-stock-91"
+                        )
+                        and self.scope[1] in (1, 2)
+                        and self.scope[2:4] == ("claude-agent-sdk", "qualification")
+                        and route.tag == "coreweave/fp8"
+                        and api == "chat/completions"
+                        and con.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='extension_scope_guard'"
+                        ).fetchone()
+                    )
+                ):
                     raise PaidError(
                         "The tariff amendment covers only ordinary study decisions"
                     )
@@ -1936,6 +1957,10 @@ class PaidClient:
                     rate_ok = tariff.verify_charge(con, rid, n_in, n_out, charged)
             mismatch = (
                 not rate_ok
+                or (
+                    expected_route.tag == "deepinfra/fp8/flex"
+                    and body.get("service_tier") not in (None, "flex")
+                )
                 or route_conflict
                 or audit_conflict
                 or provider.casefold() != expected_route.provider.casefold()

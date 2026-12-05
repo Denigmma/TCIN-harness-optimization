@@ -1,0 +1,18 @@
+{
+  "amendment": "coverage-2026-12-05",
+  "status_at_registration": "proposed_after_inspecting_the_original_results",
+  "parent": "variant-a-v1",
+  "parent_design_sha256": "006d9ac8d95cd4d727210bb87c400547b93eeb1611413f39610eb774070e4704",
+  "parent_index_sha256": "c8ce618e99a5e494c7f9532fbe9ed03b192cc02008dec777639780eedec63c03",
+  "financial_prefix": {
+    "requests": 22930,
+    "audits": 74183,
+    "sha256": "94039e78d432bc2e9cad79deb9204a9e14c08b061e74e0a875ecf8ae146869ef"
+  },
+  "extra_actors": ["z-ai/glm-5.3-flash", "google/gemma-4-26b-a4b-it", "mistralai/ministral-14b-2512", "meta-llama/llama-4-scout"],
+  "extra_harness": {"id": "claude-agent-sdk", "requires_budgeted_chat": true},
+  "extra_condition": "qwen3-4b",
+  "qualification_attempt": 91,
+  "maximum_concurrent_requests": 30,
+  "new_repeats": 0
+}

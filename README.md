@@ -6,6 +6,12 @@ The research question is whether a learned advisor can identify moments where se
 
 [Architecture and research question](docs/method.md) · [Thesis handoff in Russian](docs/thesis-handoff.md) · [Annotated bibliography](references/bibliography.md) · [Implementation record](reasoning-stages-of-implementation.md)
 
+## Current Workbench collection
+
+The original panel contains 3,600 observations across 45 conditions. A separate set of 653 selected repeats is retained for sensitivity analysis. The proposed extension adds Qwen3 4B, restricted Claude Code and four API actors on the same 80 cases. The combined design contains 11,520 observations. Paid collection for the additional cells awaits approval.
+
+[Extension design, costs and runbook](docs/variant-a-extension.md) · [Original results and grading diagnostics](docs/variant-a-diagnostics.md) · [Claude Code adapter](docs/claude-agent-sdk.md) · [Local 4B checks](docs/variant-a-4b.md) · [Provider pins](docs/variant-a-extension-routes.md)
+
 ## Experimental results
 
 | Question | Measurement |
@@ -18,7 +24,7 @@ The research question is whether a learned advisor can identify moments where se
 
 Across the four full advisors, joint strategy/tool accuracy on 492 held-out states ranged from 65.9% to 86.8%. Qwen3-Embedding 4B had the highest label agreement and a 710 ms median GPU forward. Harrier 0.6B achieved 84.3% agreement at 102 ms and the highest simulator success among the four full single models, 185/192 against 173/192 for silence. The replay contains eight independent requests. A fixed-weight check on the 270M advisor reduced repeated hints from 961 to 715 while retaining all 184 successful outcomes. [Trained checkpoint comparison](docs/training-results.md) · [Gate intervention](docs/gate-ablation.md)
 
-External tool rankings depended on the dataset. On 24 observed API-Bank calls the frozen 270M encoder reached MRR 0.523 against 0.036 for the learned ranker. On 35 ToolACE follow-up calls the same comparison gave 0.484 and 0.589. The learned model's ability to accept arbitrary tool schemas is distinct from its accuracy on those schemas. Live OpenRouter outcomes and volunteer preferences are reserved for the separately enabled study. [API-Bank comparison](docs/dense-baseline.md) · [ToolACE comparison](docs/toolace-transfer.md)
+External tool rankings depended on the dataset. On 24 observed API-Bank calls the frozen 270M encoder reached MRR 0.523 against 0.036 for the learned ranker. On 35 ToolACE follow-up calls the same comparison gave 0.484 and 0.589. The learned model's ability to accept arbitrary tool schemas is distinct from its accuracy on those schemas. The Workbench collection covers API actors. Volunteer preferences require a separate study. [API-Bank comparison](docs/dense-baseline.md) · [ToolACE comparison](docs/toolace-transfer.md)
 
 The controlled 270M ablations do not establish higher task success from every architectural connection. Removing the strategy embedding from the tool and effect heads increased joint accuracy from 66.3% to 84.6% on the internal split. It solved 188/192 proxy continuations versus 184/192 with the matched full model. The request-cluster interval for the paired success difference includes zero. [Ablation results and training provenance](docs/ablation-results.md)
 
@@ -36,9 +42,9 @@ The controlled 270M ablations do not establish higher task success from every ar
 | scripts | Kaggle packaging, dataset restoration and versioned result collection |
 | outputs | Local downloaded model weights, plots, metrics and run manifests; excluded from Git |
 
-## Pretest decision, December 2026
+## Historical pretest plan, December 2026
 
-The proposed primary comparison uses Harrier 0.6B. The size panel includes 270M, 0.6B, 4B and 8B on the same actor and tasks. On API-Bank, original Qwen 8B cosine ranking put 19/24 observed calls in its top three, against 0/24 for its trained TCIN head. On ToolACE the trained head achieved the higher MRR. [Representation audit](docs/qwen-representation-v1.md) Workbench v2 adds 80 two-turn cases in ten families. A common control is reused within each actor, framework, case and seed. The estimated cost of the selected study is $20.05 for 16,800 actor calls under the central traffic assumptions. A live success rate remains to be measured. [Model capacity audit](docs/qwen-capacity-v1.md) · [Benchmark coverage and grader audit](docs/workbench-v2.md) · [Claude Code integration](docs/claude-agent-sdk.md) · [Trained 0.6B runtime check](docs/workbench-acceptance.md) · [Current actor prices, power and study budget](docs/openrouter-budget-v2.md) · [Kaggle host and resumable blocks](docs/workbench-kaggle-host.md)
+The proposed primary comparison uses Harrier 0.6B. The size panel includes 270M, 0.6B, 4B and 8B on the same actor and tasks. On API-Bank, original Qwen 8B cosine ranking put 19/24 observed calls in its top three, against 0/24 for its trained TCIN head. On ToolACE the trained head achieved the higher MRR. [Representation audit](docs/qwen-representation-v1.md) Workbench v2 adds 80 two-turn cases in ten families. A common control is reused within each actor, framework, case and seed. The estimated cost of the selected study is $20.05 for 16,800 actor calls under the central traffic assumptions. The later collection and amendment are linked above. [Model capacity audit](docs/qwen-capacity-v1.md) · [Benchmark coverage and grader audit](docs/workbench-v2.md) · [Claude Code integration](docs/claude-agent-sdk.md) · [Trained 0.6B runtime check](docs/workbench-acceptance.md) · [Current actor prices, power and study budget](docs/openrouter-budget-v2.md) · [Kaggle host and resumable blocks](docs/workbench-kaggle-host.md)
 
 The CUDA preflight passed all 18 offline turns on Tesla T4 with five verified checkpoints. The trained 8B head ranked the same three tools first on all 24 original API-Bank calls. A separately selectable policy uses the original embeddings for catalogues above 14 tools. On 48 new API-Bank calls it improved top-three retrieval from 18 to 42 and correctly named the next tool in 12 delivered suggestions versus four. On a separate ToolACE sample it reproduced the original ranking and feedback on all 72 states. Warm advisor latency increased by 0.98 seconds on the 21-tool catalogue. [CUDA receipts](docs/workbench-kaggle-host.md) · [Error analysis](docs/ranker-diagnosis-v1.md) · [Ranking policy](docs/support-ranker.md) · [Independent results](docs/support-confirmation.md)
 

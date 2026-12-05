@@ -1,0 +1,77 @@
+# Extending the Variant A panel
+
+Prepared on 5 December 2026, after inspecting the first 3,600 outcomes. The extension is awaiting approval. It adds conditions to the same Workbench v2 panel. The [original registration](variant-a-protocol.md), its primary contrast and its closed archive remain the reference for confirmatory analysis. The added contrasts are exploratory. Collection date, provider, cache origin, hardware and concurrency may affect comparisons with historical controls.
+
+[Original diagnostics](variant-a-diagnostics.md) · [4B weights and Metal checks](variant-a-4b.md) · [Claude Code configuration](claude-agent-sdk.md) · [Endpoint evidence](variant-a-extension-routes.md) · [Amendment](../configs/variant-a-extension.json)
+
+## Design
+
+Every actor uses Native, LangGraph, Codex CLI and restricted Claude Code. Each pair uses silence, Harrier 0.6B, Qwen3 4B and Qwen3 8B. All 144 cells use the same 80 two-turn cases, eight original blocks, public tools, initial state and strict grader. The limits remain 12 actor decisions and 24 local tool calls per turn, 1,536 generated tokens per decision including reasoning. An actor stop is an observed failure. A technical hold stays unresolved. No selected repeat replaces an original outcome.
+
+There are 11,520 primary observations in a complete panel. We retain all 3,600 existing observations. The remaining 7,920 are split into 2,800 for the five original actors and 5,120 for the four added actors. Each phase has eight blocks of ten cases spanning all ten families. Within a case the scheduler uses a reproducible hash ordering. Live compatibility checks use only the separate synthetic stock exercise. Their results stay outside task scores.
+
+Retain the original 80 cases. The largest interpretability issues concern label vocabulary, evidence freshness and the undocumented empty ID needed to create an event. More instances of those templates would reproduce the ambiguity. Every combined export includes the same component scores and exploratory sensitivity checks for every arm. The four additional verb forms and action-value omission are sensitivity checks selected after seeing outcomes. Preserve strict success, all stops, both directions of paired changes and uncertainty clustered by family. Report provider-matched sensitivity for the ten earlier DeepSeek cases served by Baidu. Historical controls and the later 4B observations are time-separated. Expanded coverage does not create independent repetitions of the same tasks.
+
+A future panel can isolate these ambiguities using the [proposed matched probes](variant-a-diagnostics.md). Twelve extra cases across all conditions alone would add 1,728 episodes, about 9,405 calls and $4.14 at the present task mix. Matched variants would cost more. This proposal excludes both new cases and another selected repeat.
+
+## Forecast in USD
+
+These rows are disjoint. Counts of requests are rounded independently. The first three harnesses are Native, LangGraph and Codex CLI.
+
+| Increment | Episodes | Requests | Mean input / output tokens per call | USD |
+|---|---:|---:|---:|---:|
+| Original actors, first three harnesses, 4B | 1,200 | 6,563 | 3,249 / 361 | 3.1771 |
+| Original actors, Claude Code, all four conditions | 1,600 | 8,676 | 2,096 / 355 | 3.1068 |
+| Added actors, first three harnesses, silence and two original advisors | 2,880 | 15,675 | 3,198 / 359 | 7.1909 |
+| Added actors, first three harnesses, 4B | 960 | 5,250 | 3,249 / 361 | 2.4403 |
+| Added actors, Claude Code, all four conditions | 1,280 | 6,941 | 2,096 / 355 | 2.3514 |
+| Separate qualification | 21 | 85 | 1,314 / 113 | 0.0154 |
+| Total | 7,920 plus 21 checks | 43,191 | 2,810 / 358 | 18.2819 |
+
+The aggregate projection is 121.35 million input and 15.45 million output tokens. Across overlapping subsets, all 4B episodes cost about $7.01 and all Claude Code episodes about $5.46. Each subset contains 2,880 observations. Their intersection contains 720 observations. The four added actors account for $11.98. The original actors account for $6.28. Both figures exclude qualification.
+
+| Actor | Additional cases | Estimated ordinary requests | USD |
+|---|---:|---:|---:|
+| Qwen3 14B | 560 | 2,511 | 1.10 |
+| Qwen3 32B | 560 | 2,979 | 1.05 |
+| DeepSeek V4.1 Flash | 560 | 3,179 | 1.86 |
+| GPT-6 Luna | 560 | 3,432 | 0.84 |
+| Claude Haiku 5.5 | 560 | 3,141 | 1.44 |
+| GLM 5.3 Flash | 1,280 | 6,967 | 2.88 |
+| Gemma 4 26B A4B | 1,280 | 6,967 | 2.28 |
+| Ministral 14B 2512 | 1,280 | 6,967 | 4.59 |
+| Llama 4 Scout | 1,280 | 6,967 | 2.23 |
+
+The [estimator](../scripts/variant_a_extension_budget.py) uses the first 19,594 ordinary physical attempts across 45 cells. It imputes missing usage at the same cell mean. It retains the corresponding source actor when available and otherwise averages all five. It averages the two original advised arms for 4B. Claude Code starts with the mean of Native and LangGraph traffic, then multiplies input by 160,190 / 138,868 from 106 matched decisions. The [replay](../testing/bench/claude_chat_replay.py) measures serialization with a proxy tokenizer. New actor lengths, stops and tool choices remain unknown. Qualification uses the observed 73 attempts across 18 previous checks. Prices use the pinned short-context rates and assume no cache discount. Billing uses actual receipts.
+
+At equal Claude input volume the ordinary projection falls to $17.80. At twice the reference volume it rises to $20.84. A uniform 25% cost increase including qualification gives $22.85. These are planning scenarios. Longer trajectories, refusals, temporary reservations and route changes can stop collection early. A separate repeat at the first collection's repeat-to-ordinary cost ratio would add about $3.69. It is excluded.
+
+Actual prior key usage was $8.426005774. The ledger recorded $8.426006061064 plus $4.128945824 of unresolved exposure. The remaining operating allowance is $23.445048. The central cumulative cost is $26.71 and cumulative exposure including the old hold is $30.84. Under the 25% scenario cumulative exposure is $35.41 before any new holds. The original $36 operating limit and $40 absolute ceiling still cover the whole study.
+
+## Data continuity
+
+The private primary path stays `runs/variant-a-v1`. The preparation command saves the original outcomes database, checks all 3,600 original and 653 repeat hashes and installs an additive plan and view in the existing `outcomes.sqlite3`. It protects original observations against ordinary update and deletion. The existing `episodes` and `turns` tables receive real observations only. Query `combined_panel` for the full schedule including pending rows. Each new observation uses the same deterministic episode identity and canonical case ID. The financial suffix adds `extend-` only to the case portion of the billing scope to prevent collisions with sealed blocks. Use the explicit billing ID for joins.
+
+The private `combined-panel.csv` is regenerated at checkpoints. It adds request counts, charges, separate holds, actual route tags and diagnostics to the shared view. Original receipt paths are relative to the study directory. Repeat links are relative to its parent, as in the historical paired index. Each primary observation still points to the authoritative JSON. Repeat links are auxiliary. The original sealed ZIP files and the repeat directory remain unchanged. Historical scripts expecting exactly 3,600 records should use the original archive after activation.
+
+The original payment file ends at 19,667. The repeat file contains the identical prefix plus subsequent calls through 22,930. Preparation verifies both logical prefixes and stages a complete copy with all new scopes closed. On the first approved invocation the dispatcher verifies it again, backs up the shorter payment file and atomically installs the complete continuation at the original payment path. It never sums the two ledgers. Only explicitly admitted new scopes can acquire a reservation. The original repeat-only ledger remains sealed. Two consecutive promotions were tested on disposable copies and preserved all historical amounts. The old study and repeat launchers must remain retired.
+
+## Execution and recovery
+
+The default command reads the plan. Preparation and rehearsals cannot buy actor responses. The production switch requires explicit study approval, the matching design digest and a separate environment switch. Use the local project interpreter.
+
+```sh
+.venv/bin/python -m scripts.variant_a_extension_budget --output runs/extension-budget.json
+.venv/bin/python -m scripts.variant_a_extend --prepare
+.venv/bin/python -m scripts.variant_a_extend
+.venv/bin/python -m scripts.variant_a_extension_status
+.venv/bin/python -m scripts.rehearse_extension
+```
+
+The isolated rehearsal uses a copied ledger, a dummy key, synthetic Chat and Responses replies and actual local runtimes. It exercised 21 qualification pairs and 17 two-turn episodes with 26 TCIN callbacks and 152 simulated decisions. It repeated receipt reads and found no additional sends. The deliberately wrong final receipts all scored zero despite normal completion. These observations stay outside the study. A second rehearsal exercised activation and restart on disposable copies of both databases. The first qualification used 84 simulated decisions. Reopening required zero additional qualification sends. Three ordinary episodes then added exactly six simulated decisions and produced a consistent checkpoint.
+
+After approval, first run the dispatcher with `TCIN_ENABLE_LIVE=1`, `--live`, `--approved DIGEST` and `--qualify-only`. Review all 21 new two-turn pairs, actual providers, token charges, Flex compatibility and the hints. Verify short runs using `--limit` before removing it. Preserve their observations. Increase to at most 30 concurrent requests with `--workers 30`. A separate four-slot bound limits simultaneous CLI episodes to protect unified memory. All advisors share one local Metal instance. The extension maintains its own verified prediction cache. It recomputes newly encountered states on Metal, including any state seen only in the original signed CUDA or Metal queue. Historical predictions remain unchanged. Temporary authenticated listeners bind only to 127.0.0.1. The runner creates no tunnel or public service. API credentials remain in the parent. No additional Kaggle session is needed.
+
+Use `python -m scripts.variant_a_extension_status --watch` to inspect the read-only progress and exposure summary. The watcher exits for technical holds and overdue sends. The dispatcher stops admissions on failed validation and drains submitted work. Creating the private file `extension/STOP` under the study directory requests a cooperative drain. Each completed turn has a durable receipt. The dispatcher appends events to the original log and saves consistent database copies, receipts, advice and metadata at block boundaries. Before each block it prices remaining cells using the largest of the source forecast, observed mean and most recent block mean, then applies the 25% margin. Each actual request is separately reserved under transaction.
+
+Investigate any hold before using `--recover`. Verified identical requests replay from the ledger. A documented eligible 429 can receive a bounded transport retry under the original accounting checks. Ambiguous charges, incompatible routes, changed request bodies and unsupported recovery cases require review. The dispatcher never selects a more expensive endpoint automatically. A failed live compatibility check blocks full collection until resolved. No statistical repeat of an unsuccessful agent is scheduled.

@@ -1,0 +1,506 @@
+{
+  "retrieved_utc": "2026-12-05T14:16:23Z",
+  "catalogue_url": "https://openrouter.ai/api/v1/models",
+  "catalogue_sha256": "24c08d0f03d00212d49e4e62109041d65a4b6f71af3bb19bb25f70dac51acff5",
+  "currency": "USD",
+  "units": "per million tokens except raw endpoint pricing",
+  "live_qualified": false,
+  "actors": [
+    {
+      "id": "qwen/qwen3-14b",
+      "canonical_slug": "qwen/qwen3-14b-04-28",
+      "route": "deepinfra/fp8",
+      "provider_name": "DeepInfra",
+      "quantization": "fp8",
+      "service_tier": null,
+      "context_length": 40960,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 16384,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.12,
+      "output_usd_per_million": 0.24,
+      "input_cache_read_usd_per_million": null,
+      "max_input_usd_per_million": 0.12,
+      "max_output_usd_per_million": 0.24,
+      "pricing": {
+        "prompt": "0.00000012",
+        "completion": "0.00000024",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": false,
+        "function": false
+      },
+      "status": 0,
+      "uptime_last_30m": 93.33333333333333,
+      "uptime_last_1d": 93.543428132206,
+      "source_url": "https://openrouter.ai/api/v1/models/qwen/qwen3-14b/endpoints",
+      "sha256": "6420e11942a6af99fec239d24a9a6b94f50396aa4d2835c0376620e07698fc8c"
+    },
+    {
+      "id": "qwen/qwen3-32b",
+      "canonical_slug": "qwen/qwen3-32b-04-28",
+      "route": "deepinfra/fp8",
+      "provider_name": "DeepInfra",
+      "quantization": "fp8",
+      "service_tier": null,
+      "context_length": 40960,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 16384,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.08,
+      "output_usd_per_million": 0.28,
+      "input_cache_read_usd_per_million": null,
+      "max_input_usd_per_million": 0.08,
+      "max_output_usd_per_million": 0.28,
+      "pricing": {
+        "prompt": "0.00000008",
+        "completion": "0.00000028",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": false,
+        "function": false
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/qwen/qwen3-32b/endpoints",
+      "sha256": "55eb775b983853a5fec55accb1143164ee222fc8625f81a3c553ed9ab74171e1"
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "canonical_slug": "deepseek/deepseek-v4.1-flash-20260910",
+      "route": "coreweave/fp8",
+      "provider_name": "CoreWeave",
+      "quantization": "fp8",
+      "service_tier": null,
+      "context_length": 1048576,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 943718,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.13,
+      "output_usd_per_million": 0.59,
+      "input_cache_read_usd_per_million": 0.002,
+      "max_input_usd_per_million": 0.13,
+      "max_output_usd_per_million": 0.59,
+      "pricing": {
+        "prompt": "0.00000013",
+        "completion": "0.00000059",
+        "input_cache_read": "0.000000002",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logprobs",
+        "max_tokens",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints",
+      "sha256": "d186cabbe4664fa14f92b1ab169f4dd9f075329b4a52d663e29178fe55566ea6"
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "canonical_slug": "openai/gpt-6-luna-20260922",
+      "route": "openai",
+      "provider_name": "OpenAI",
+      "quantization": "unknown",
+      "service_tier": null,
+      "context_length": 1050000,
+      "max_prompt_tokens": 922000,
+      "max_completion_tokens": 128000,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_cache_read_usd_per_million": 0.01,
+      "max_input_usd_per_million": 0.25,
+      "max_output_usd_per_million": 0.75,
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000001",
+        "input_cache_write": "0.000000125",
+        "discount": 0,
+        "overrides": [
+          {
+            "min_prompt_tokens": 272000,
+            "prompt": "0.0000002",
+            "completion": "0.00000075",
+            "input_cache_read": "0.00000002",
+            "input_cache_write": "0.00000025"
+          }
+        ]
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "seed",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints",
+      "sha256": "554cef8b98e1e0daf8f1e930611ff0ec75a90318cdfd09eb7576d7d19001fa1b"
+    },
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "canonical_slug": "anthropic/claude-haiku-5.5-20261007",
+      "route": "anthropic",
+      "provider_name": "Anthropic",
+      "quantization": "unknown",
+      "service_tier": null,
+      "context_length": 1000000,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 128000,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.5,
+      "input_cache_read_usd_per_million": 0.01,
+      "max_input_usd_per_million": 1.0,
+      "max_output_usd_per_million": 2.5,
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "web_search": "0.01",
+        "input_cache_read": "0.00000001",
+        "input_cache_write": "0.000000125",
+        "input_cache_write_1h": "0.0000002",
+        "discount": 0,
+        "overrides": [
+          {
+            "min_prompt_tokens": 100000,
+            "prompt": "0.0000005",
+            "completion": "0.0000025",
+            "input_cache_read": "0.00000005",
+            "input_cache_write": "0.000000625",
+            "input_cache_write_1h": "0.000001"
+          }
+        ]
+      },
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "stop",
+        "structured_outputs",
+        "tool_choice",
+        "tools",
+        "verbosity"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": false,
+        "function": false
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints",
+      "sha256": "bc9e9ca064c762aa2d364bb011323cdbe43e6585ef596c40e5cd1a4741472cd9"
+    },
+    {
+      "id": "z-ai/glm-5.3-flash",
+      "canonical_slug": "z-ai/glm-5.3-flash-20260826",
+      "route": "near-ai/fp8",
+      "provider_name": "Near AI",
+      "quantization": "fp8",
+      "service_tier": null,
+      "context_length": 1048576,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 943718,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.08,
+      "output_usd_per_million": 0.5,
+      "input_cache_read_usd_per_million": 0.012,
+      "max_input_usd_per_million": 0.08,
+      "max_output_usd_per_million": 0.5,
+      "pricing": {
+        "prompt": "0.00000008",
+        "completion": "0.0000005",
+        "input_cache_read": "0.000000012",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "logprobs",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
+      "sha256": "7697596ef82eeb64f70d0180f2d43c69bea480969a40b4a0a5b60213b8a588d8"
+    },
+    {
+      "id": "google/gemma-4-26b-a4b-it",
+      "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
+      "route": "deepinfra/fp8",
+      "provider_name": "DeepInfra",
+      "quantization": "fp8",
+      "service_tier": null,
+      "context_length": 262144,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 16384,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.07,
+      "output_usd_per_million": 0.34,
+      "input_cache_read_usd_per_million": null,
+      "max_input_usd_per_million": 0.07,
+      "max_output_usd_per_million": 0.34,
+      "pricing": {
+        "prompt": "0.00000007",
+        "completion": "0.00000034",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logit_bias",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": false,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/google/gemma-4-26b-a4b-it/endpoints",
+      "sha256": "f22230addc66865def591dfd85f16c6e54fc3223f48fb91517260b6992c5ad6e"
+    },
+    {
+      "id": "mistralai/ministral-14b-2512",
+      "canonical_slug": "mistralai/ministral-14b-2512",
+      "route": "mistral/zdr",
+      "provider_name": "Mistral",
+      "quantization": "unknown",
+      "service_tier": null,
+      "context_length": 262144,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 209715,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.2,
+      "output_usd_per_million": 0.2,
+      "input_cache_read_usd_per_million": 0.02,
+      "max_input_usd_per_million": 0.2,
+      "max_output_usd_per_million": 0.2,
+      "pricing": {
+        "prompt": "0.0000002",
+        "completion": "0.0000002",
+        "input_cache_read": "0.00000002",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "max_tokens",
+        "presence_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/mistralai/ministral-14b-2512/endpoints",
+      "sha256": "b10db6840e764fb811a44575f127b61afe0d3420ce1a9498f00100bf49fdc943"
+    },
+    {
+      "id": "meta-llama/llama-4-scout",
+      "canonical_slug": "meta-llama/llama-4-scout-17b-16e-instruct",
+      "route": "deepinfra/fp8/flex",
+      "provider_name": "DeepInfra",
+      "quantization": "fp8",
+      "service_tier": "flex",
+      "context_length": 327680,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": 294912,
+      "input_modalities": [
+        "text"
+      ],
+      "input_usd_per_million": 0.08,
+      "output_usd_per_million": 0.24,
+      "input_cache_read_usd_per_million": null,
+      "max_input_usd_per_million": 0.08,
+      "max_output_usd_per_million": 0.24,
+      "pricing": {
+        "prompt": "0.00000008",
+        "completion": "0.00000024",
+        "discount": 0
+      },
+      "supported_parameters": [
+        "frequency_penalty",
+        "logit_bias",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "repetition_penalty",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_p"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_1d": 100,
+      "source_url": "https://openrouter.ai/api/v1/models/meta-llama/llama-4-scout/endpoints",
+      "sha256": "338ee4d6060f27b1df7abd197eaef82d8bfd6795a1d5a528de650e6f2dc28792"
+    }
+  ]
+}

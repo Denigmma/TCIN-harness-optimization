@@ -60,7 +60,9 @@ async def run(spec):
         system_prompt=spec["system"],
         model=spec["model"],
         max_turns=spec["max_turns"],
-        thinking={"type": "disabled"} if spec["offline"] else {"type": "adaptive"},
+        thinking={"type": "disabled"}
+        if spec["disable_cli_thinking"]
+        else {"type": "adaptive"},
         extra_args={"no-session-persistence": None},
         env={
             "ANTHROPIC_BASE_URL": spec["endpoint"],
