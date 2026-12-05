@@ -109,12 +109,14 @@ def _fetch(client, url):
     return response.json()["data"], hashlib.sha256(response.content).hexdigest()
 
 
-def check_live(*, defer_unavailable=False):
+def check_live(*, defer_unavailable=False, replacement=None):
     """Recheck public quotes without authorizing spending or changing any pin."""
     raw = CONFIG.read_bytes()
     actors = json.loads(raw)["actors"]
     if len(actors) != 9 or len({a["id"] for a in actors}) != len(actors):
         raise ValueError("Expected nine distinct extension actors")
+    if replacement:
+        actors = [replacement if a["id"] == replacement["id"] else a for a in actors]
     observations = []
     with httpx.Client(timeout=20, trust_env=False, follow_redirects=False) as client:
         models, catalogue_digest = _fetch(client, BASE)

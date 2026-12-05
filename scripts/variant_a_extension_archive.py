@@ -488,6 +488,11 @@ def stage(study, folder, *, allow_partial):
         x.FROZEN,
         x.CONFIG,
         x.ROUTES,
+        *(
+            (x.ROOT / "configs/variant_a_glm_route.json",)
+            if (study / "extension/glm-transition.json").exists()
+            else ()
+        ),
         x.DATA / "manifest.json",
         x.DATA / "original/cases.jsonl",
         x.DATA / "annotated/outcomes.jsonl",

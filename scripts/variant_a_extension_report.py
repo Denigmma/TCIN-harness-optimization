@@ -265,9 +265,14 @@ def qualifications(study, design, scopes):
                 require(
                     r["status"] == "completed", "Nonterminal probe counted as passed"
                 )
-                if int(ident.rsplit("-", 1)[1]) >= x.first_probe(
-                    design, actor, harness
-                ):
+                from scripts import variant_a_glm_transition as glm
+
+                first_valid = (
+                    97
+                    if actor == glm.ACTOR and glm.active(study)
+                    else x.first_probe(design, actor, harness)
+                )
+                if int(ident.rsplit("-", 1)[1]) >= first_valid:
                     passed.add((actor, harness))
             attempts.append(
                 {

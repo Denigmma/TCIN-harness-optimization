@@ -52,7 +52,11 @@ def watch(log, interval=60, stale_seconds=600):
             json.dumps({"time": time.time(), "state": state, "alerts": problems}),
             flush=True,
         )
-        if problems:
+        # Keep recording while the dispatcher drains and reconciles an identified refusal.
+        if (
+            "Dispatcher traceback" in problems
+            or time.monotonic() - last_change > stale_seconds
+        ):
             return 2
         if (
             not state["remaining"]

@@ -360,6 +360,29 @@ def historical(con, row):
     from . import paid_transport as pt
 
     actor = row["actor_id"]
+    if actor == "z-ai/glm-5.3-flash" and row["route_tag"] == "siliconflow/fp8":
+        return pt.Route(
+            "siliconflow/fp8",
+            "SiliconFlow",
+            "z-ai/glm-5.3-flash-20260826",
+            "0.1",
+            "0.4",
+            "0.1",
+            "0.4",
+            1048576,
+        ), row["payload_sha256"]
+    if actor == "z-ai/glm-5.3-flash" and row["route_tag"] == "near-ai/fp8":
+        # Preserve the exact original ceiling when inspecting the first scenario.
+        return pt.Route(
+            "near-ai/fp8",
+            "Near AI",
+            "z-ai/glm-5.3-flash-20260826",
+            "0.08",
+            "0.5",
+            "0.08",
+            "0.5",
+            1048576,
+        ), row["payload_sha256"]
     grant = _registration(con) if actor == price.ACTOR else None
     if not grant or row["id"] <= grant["through_request_id"]:
         return pt.ROUTES[actor], row["payload_sha256"]

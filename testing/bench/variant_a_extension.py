@@ -81,13 +81,17 @@ def route(actor):
     )
 
 
-def register(d, ledger):
+def register(d, ledger, *, moved=False):
     """Add routes in the dedicated dispatcher only. Keep historical DeepSeek tariffs."""
     from decimal import Decimal
 
     with history.db(ledger) as db:
         for a in d["config"]["actors"]:
+            from scripts import variant_a_glm_transition as glm
+
             model = a["id"]
+            if moved and model == glm.ACTOR:
+                a = glm.quote()
             r = route(a)
             if model in d["original_actors"]:
                 old = paid.tariff.active_route(db, model)
@@ -412,14 +416,30 @@ def verify_ledger(path, d):
                 ),
             )
         )
+        from scripts import variant_a_glm_transition as glm
+
         required = set(scopes(d))
-        require(
-            required
-            <= admitted
-            <= required
-            | {row for n in range(92, 97) for row in diagnostic_scopes(d, n)},
-            "Changed admissions",
-        )
+        optional = {row for n in range(92, 97) for row in diagnostic_scopes(d, n)}
+        if glm.active(path.parent):
+            required = set(glm.adjusted(required))
+            optional.update(row for n in range(97, 100) for row in glm.probes(d, n))
+            boundary = journal.read_json(path.parent / "extension" / glm.MARKER)[
+                "after_request"
+            ]
+            require(
+                not db.execute(
+                    "SELECT 1 FROM paid_requests WHERE actor_id=? AND route_tag<>CASE WHEN id<=? OR (phase='ordinary' AND episode_id LIKE ?) THEN ? ELSE ? END",
+                    (
+                        glm.ACTOR,
+                        boundary,
+                        "%/extend-" + glm.FIRST,
+                        glm.ORIGINAL,
+                        glm.TARGET,
+                    ),
+                ).fetchone(),
+                "GLM epoch mismatch",
+            )
+        require(required <= admitted <= required | optional, "Changed admissions")
         require(
             not db.execute(
                 """SELECT 1 FROM paid_requests r LEFT JOIN extension_scopes s ON

@@ -185,6 +185,10 @@ def next_block(study, d, jobs):
     with x.history.db(x.history.child_of(study) / x.history.LEDGER) as source:
         table, qual = profiles(source)
     actors = {a["id"]: a for a in d["config"]["actors"]}
+    from scripts import variant_a_glm_transition as glm
+
+    if glm.active(study) and any(j[0] == glm.ACTOR and j[3] != glm.FIRST for j in jobs):
+        actors[glm.ACTOR] = glm.quote()
     with x.history.db(study / x.history.LEDGER) as db:
         billing = charges(db)
         funds = x.history.finance(db)["remaining_pico"] / 1e12

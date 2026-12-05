@@ -244,7 +244,12 @@ def reconcile(study=x.STUDY, *, api_key=None):
         paid._exclusive(ledger),
         paid._conn(ledger) as db,
     ):
-        x.register(design, ledger)
+        from scripts import variant_a_glm_transition as glm
+
+        if glm.active(study):
+            x.register(design, ledger, moved=True)
+        else:
+            x.register(design, ledger)
         x.verify_ledger(ledger, design)
         db.execute("BEGIN IMMEDIATE")
         _, rows, gate = _load(db, design, key)

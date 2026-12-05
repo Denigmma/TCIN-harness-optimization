@@ -10,6 +10,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing, contextmanager
 from itertools import groupby
 
+from scripts import variant_a_glm_transition as glm
 from testing.bench import journal
 from testing.bench import variant_a_extension as x
 from testing.bench import variant_a_runner as runner
@@ -96,13 +97,13 @@ def admit(study, scope):
 
 def qualify(study, d, a, h, *, recover=False):
     """Gate each unseen pair on a real tool result, feedback and a second user turn."""
-    attempt = x.first_probe(d, a, h)
+    moved = a == glm.ACTOR and paid.ROUTES[a].tag == glm.TARGET
+    attempt = 97 if moved else x.first_probe(d, a, h)
+    extra_scopes = glm.probes if moved else x.diagnostic_scopes
     ident = f"qualification-stock-{attempt:02}"
     scope = runner.episode_key("qualification", a, h, "qualification", ident)
-    if attempt == 94:
-        extra = next(
-            row for row in x.diagnostic_scopes(d, attempt) if row[1:3] == (a, h)
-        )
+    if attempt in (94, 97):
+        extra = next(row for row in extra_scopes(d, attempt) if row[1:3] == (a, h))
         with closing(sqlite3.connect(study / x.history.LEDGER)) as db, db:
             db.execute(
                 "INSERT OR IGNORE INTO extension_scopes VALUES(?,?,?,?,?,?,0)", extra
@@ -119,9 +120,7 @@ def qualify(study, d, a, h, *, recover=False):
         }:
             break
         verify_calls(study, scope, r)
-        extra = next(
-            row for row in x.diagnostic_scopes(d, diagnostic) if row[1:3] == (a, h)
-        )
+        extra = next(row for row in extra_scopes(d, diagnostic) if row[1:3] == (a, h))
         scope = extra[0]
         with closing(sqlite3.connect(study / x.history.LEDGER)) as db, db:
             db.execute(
@@ -320,7 +319,10 @@ def next_available(queue, active, cli_workers):
     # Avoid a burst when backfilling only the recovered shared Qwen endpoint.
     limited = "qwen/qwen3-14b"
     saturated = sum(j[0] == limited for j in active) >= 6
+    glm_busy = sum(j[0] == glm.ACTOR for j in active) >= 8
     for i, job in enumerate(queue):
+        if glm_busy and job[0] == glm.ACTOR:
+            continue
         if saturated and job[0] == limited:
             continue
         if job[1] not in cli or busy < cli_workers:
@@ -492,7 +494,7 @@ def checkpoint(study, label):
             require(x.history.sha(target) == key, "Backup receipt mismatch")
             receipts[row["receipt_path"]] = key
     for path in [
-        *(study / "qualification").glob("*/*/qualification-stock-9[1-6].json"),
+        *(study / "qualification").glob("*/*/qualification-stock-9[1-9].json"),
         *(study / "extension" / "advice").glob("*/*.json"),
         *(study / "extension").glob("*.json"),
     ]:
@@ -562,7 +564,12 @@ def capacity(ledger):
 
 def route_holds(study, fetch):
     """Only admit a recently available endpoint with unchanged identity and prices."""
-    quotes = fetch(defer_unavailable=True)
+    quotes = fetch(
+        defer_unavailable=True,
+        replacement=glm.quote()
+        if glm.active(study) and paid.ROUTES[glm.ACTOR].tag == glm.TARGET
+        else None,
+    )
     folder = study / "extension"
     journal.save(folder / f"quotes-{time.time_ns()}.json", quotes)
     journal.save(folder / "quotes.json", quotes)
@@ -603,7 +610,11 @@ def live(args):
     ):
         old = x.verify_original(STUDY, d)
         x.install_panel(STUDY, d, old)
-        x.register(d, x.history.child_of(STUDY) / x.history.LEDGER)
+        x.register(
+            d,
+            x.history.child_of(STUDY) / x.history.LEDGER,
+            moved=glm.active(STUDY) and not args.near_only,
+        )
         held = route_holds(STUDY, check_live)
         runtime = protocol_fingerprint(d["config"])
         runtime.pop("inference_device", None)
@@ -614,6 +625,8 @@ def live(args):
             "testing/bench/variant_a_extension.py",
             "scripts/variant_a_extend.py",
             "scripts/check_variant_a_extension_routes.py",
+            "scripts/variant_a_glm_transition.py",
+            "configs/variant_a_glm_route.json",
         ):
             runtime[src] = x.history.sha(x.ROOT / src)
         stamp = folder / "runtime.json"
@@ -650,6 +663,26 @@ def live(args):
         remaining = [
             (block, job) for block, job in pending(STUDY, d) if job[:2] not in failed
         ]
+        if args.near_only:
+            require(
+                glm.active(STUDY) and args.workers == 1,
+                "Near recovery requires one worker",
+            )
+            remaining = [
+                (b, j) for b, j in remaining if j[0] == glm.ACTOR and j[3] == glm.FIRST
+            ]
+        elif glm.active(STUDY):
+            remaining = [
+                (b, j) for b, j in remaining if j[0] != glm.ACTOR or j[3] != glm.FIRST
+            ]
+        if args.actor or args.case:
+            remaining = [
+                (block, job)
+                for block, job in remaining
+                if (not args.actor or job[0] == args.actor)
+                and (not args.case or job[3] == args.case)
+            ]
+            require(remaining, "No registered pending job matches this restriction")
         if args.limit:
             remaining = remaining[: args.limit]
         if not remaining:
@@ -710,8 +743,17 @@ def main():
         help="Defer unsupported pairs and keep them pending in the full panel",
     )
     parser.add_argument("--recover", action="store_true")
+    parser.add_argument(
+        "--near-only",
+        action="store_true",
+        help="Finish only the original GLM scenario on its original endpoint",
+    )
     parser.add_argument("--workers", type=int, choices=range(1, 31), default=3)
     parser.add_argument("--cli-workers", type=int, choices=range(1, 17), default=4)
+    parser.add_argument(
+        "--actor", help="Restrict dispatch to an existing registered actor"
+    )
+    parser.add_argument("--case", help="Restrict dispatch to an existing case ID")
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:

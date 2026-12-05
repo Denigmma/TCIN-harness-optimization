@@ -1,0 +1,52 @@
+{
+  "retrieved_utc": "2026-12-05T21:07:09.078666+00:00",
+  "actor": {
+    "id": "z-ai/glm-5.3-flash",
+    "canonical_slug": "z-ai/glm-5.3-flash-20260826",
+    "route": "siliconflow/fp8",
+    "provider_name": "SiliconFlow",
+    "quantization": "fp8",
+    "service_tier": null,
+    "context_length": 1048576,
+    "max_prompt_tokens": null,
+    "max_completion_tokens": 262144,
+    "input_modalities": [
+      "text"
+    ],
+    "input_usd_per_million": 0.1,
+    "output_usd_per_million": 0.4,
+    "input_cache_read_usd_per_million": 0.03,
+    "max_input_usd_per_million": 0.1,
+    "max_output_usd_per_million": 0.4,
+    "pricing": {
+      "prompt": "0.0000001",
+      "completion": "0.0000004",
+      "input_cache_read": "0.00000003",
+      "discount": 0
+    },
+    "supported_parameters": [
+      "reasoning",
+      "include_reasoning",
+      "temperature",
+      "top_p",
+      "top_k",
+      "frequency_penalty",
+      "max_tokens",
+      "tools",
+      "tool_choice",
+      "response_format",
+      "reasoning_effort"
+    ],
+    "supports_tool_choice": {
+      "none": false,
+      "auto": true,
+      "required": false,
+      "function": false
+    },
+    "status": 0,
+    "uptime_last_30m": 100,
+    "uptime_last_1d": 100,
+    "source_url": "https://openrouter.ai/api/v1/models/z-ai/glm-5.3-flash/endpoints",
+    "sha256": "7d3178a7bd3176ad6197312599a62bedffbdc4fbbc970ce83b27c605b6371190"
+  }
+}

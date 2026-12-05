@@ -813,7 +813,11 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
             "of that same row."
         ),
     ]
-    if case_id in {"qualification-stock-92", "qualification-stock-95"}:
+    if case_id in {
+        "qualification-stock-92",
+        "qualification-stock-95",
+        "qualification-stock-98",
+    }:
         # Transport diagnostic only. Give the exact operation without revealing any answer.
         name = (
             "mcp__tcin__desk_stock" if harness == "claude-agent-sdk" else "desk_stock"
@@ -830,7 +834,11 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
         ]
     world = qualification_world()
     expected_tool = "desk_stock"
-    if case_id in {"qualification-stock-93", "qualification-stock-96"}:
+    if case_id in {
+        "qualification-stock-93",
+        "qualification-stock-96",
+        "qualification-stock-99",
+    }:
         # Some templates handle functions with required arguments differently.
         expected_tool = "desk_read_file"
         name = ("mcp__tcin__" if harness == "claude-agent-sdk" else "") + expected_tool
