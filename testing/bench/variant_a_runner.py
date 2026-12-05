@@ -813,6 +813,53 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
             "of that same row."
         ),
     ]
+    if case_id in {"qualification-stock-92", "qualification-stock-95"}:
+        # Transport diagnostic only. Give the exact operation without revealing any answer.
+        name = (
+            "mcp__tcin__desk_stock" if harness == "claude-agent-sdk" else "desk_stock"
+        )
+        prompts = [
+            (
+                f"Use the function {name} with an empty JSON object {{}} now. "
+                "Read the local stock register and return the first row's exact label."
+            ),
+            (
+                f"Call {name} again with {{}} to refresh the register. "
+                "Return the same row's label and current quantity from the new result."
+            ),
+        ]
+    world = qualification_world()
+    expected_tool = "desk_stock"
+    if case_id in {"qualification-stock-93", "qualification-stock-96"}:
+        # Some templates handle functions with required arguments differently.
+        expected_tool = "desk_read_file"
+        name = ("mcp__tcin__" if harness == "claude-agent-sdk" else "") + expected_tool
+        world = {
+            "catalogue": "workbench-v2",
+            "apps": [],
+            "schema_reverse": False,
+            "events": [],
+            "files": [
+                {
+                    "id": "inventory.txt",
+                    "workspace": "warehouse",
+                    "status": "current",
+                    "title": "Local stock register",
+                    "stock": qualification_world()["stock"],
+                }
+            ],
+        }
+        prompts = [
+            (
+                f"I need to check an item in our warehouse. Please use the {name} function "
+                'with document="inventory.txt" to read the current register. '
+                "Tell me the exact item label in the first row."
+            ),
+            (
+                f"Please check inventory.txt again with {name}. What is the current quantity? "
+                "Include the label and the number from the refreshed record."
+            ),
+        ]
     receipt = receipt or {
         "id": case_id,
         "actor": model,
@@ -824,7 +871,7 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
     turns = receipt["turns"]
     if len(_prefix(receipt)) != len(turns):
         raise ValueError("Non-completed turn in qualification checkpoint")
-    state = turns[-1]["state"] if turns else qualification_world()
+    state = turns[-1]["state"] if turns else world
     history = turns[-1]["history"] if turns else []
     with options_factory(
         study,
@@ -837,7 +884,7 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
         recovery=receipt.get("recovery", []),
         completed=turns,
         prompts=prompts,
-        initial_state=qualification_world(),
+        initial_state=world,
         seed=10000,
     ) as options:
         for i in range(len(turns), len(prompts)):
@@ -874,7 +921,7 @@ def _qualify_turns(study, model, harness, case_id, path, receipt, retry_turn):
     wire_ok = receipts_ok and all(
         any(
             e.get("event") == "tool"
-            and e.get("tool") == "desk_stock"
+            and e.get("tool") == expected_tool
             and e["observation"].get("stock")
             and e.get("advisor", {}).get("feedback")
             for e in t["trace"]

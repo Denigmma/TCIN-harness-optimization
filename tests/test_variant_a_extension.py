@@ -166,3 +166,102 @@ def test_stop_prevents_new_admissions(tmp_path):
     (tmp_path / "extension").mkdir()
     (tmp_path / "extension" / "STOP").touch()
     assert run.batch(tmp_path, [1], lambda _: pytest.fail("Unexpected send"), 2) == 0
+
+
+def test_separate_budget_requires_extension_guard():
+    """Only the guarded continuation gets the new allowance, across all restarts."""
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.execute(
+            "CREATE TABLE paid_requests(id,phase,status,cost_pico,reserved_pico)"
+        )
+        db.execute("CREATE TABLE paid_metadata(key,value)")
+        db.execute(
+            "INSERT INTO paid_requests VALUES(1,'ordinary','settled',8414727019504,0)"
+        )
+        db.execute(
+            "INSERT INTO paid_requests VALUES(2,'ordinary','quarantined_429',0,4123661984000)"
+        )
+        db.execute(
+            "INSERT INTO paid_requests VALUES(3,'qualification','settled',11279041560,0)"
+        )
+        db.execute(
+            "INSERT INTO paid_requests VALUES(4,'qualification','quarantined_429',0,5283840000)"
+        )
+        assert x.paid.study_offsets(db) == (0, 0)
+        assert x.history.finance(db)["remaining_pico"] == 23445048114936
+        db.execute(
+            "CREATE TRIGGER extension_scope_guard BEFORE INSERT ON paid_requests BEGIN SELECT 1; END"
+        )
+        assert x.history.finance(db)["remaining_pico"] == 36 * 10**12
+        db.execute(
+            "INSERT INTO paid_requests VALUES(22931,'ordinary','settled',35000000000000,0)"
+        )
+        assert x.history.finance(db, 22930)["remaining_pico"] == 10**12
+        db.execute(
+            "INSERT INTO paid_requests VALUES(22932,'ordinary','in_flight',0,1000000000001)"
+        )
+        with pytest.raises(x.history.Stop, match="spending ceiling"):
+            x.history.finance(db, 22930)
+
+
+def test_claude_replays_advertised_namespace_without_mutation():
+    """A second turn must see the same function names as the SDK catalogue."""
+    from tcin_harness.claude import sdk_prompt
+
+    call = {"function": {"name": "desk_stock", "arguments": "{}"}, "id": "a"}
+    history = [
+        {"role": "system", "content": "test"},
+        {"role": "assistant", "content": None, "tool_calls": [call]},
+        {"role": "user", "content": "refresh"},
+    ]
+    prior = json.loads(sdk_prompt(history)[0]["text"].split("\n", 1)[1])
+    assert prior["tool_calls"][0]["function"]["name"] == "mcp__tcin__desk_stock"
+    assert call["function"]["name"] == "desk_stock"
+
+
+def test_amended_probes_require_fresh_receipts(design):
+    """Earlier receipts remain billable but cannot certify a changed adapter."""
+    assert len(list(x.diagnostic_scopes(design, 94))) == 12
+    assert x.first_probe(design, "meta-llama/llama-4-scout", "native") == 94
+    assert x.first_probe(design, "other", x.CLAUDE) == 94
+    assert x.first_probe(design, "other", "native") == 91
+    with pytest.raises(ValueError):
+        list(x.diagnostic_scopes(design, 97))
+
+
+def test_scout_format_is_common_and_keeps_auto(design):
+    actor = next(a for a in design["config"]["actors"] if a["id"].startswith("meta-"))
+    original = [
+        {"role": "system", "content": "same"},
+        {"role": "user", "content": "task"},
+    ]
+    tool = {"type": "function", "name": "desk_stock"}
+    texts = []
+    for api, body in (
+        ("responses", {"instructions": "same", "input": original[1:]}),
+        ("chat/completions", {"messages": original}),
+    ):
+        raw, *_ = x.paid._prepared(
+            dict(body, tools=[tool]), actor["id"], x.route(actor), api, 1536
+        )
+        parsed = json.loads(raw)
+        assert parsed["tool_choice"] == "auto"
+        texts.append(
+            parsed["instructions"]
+            if api == "responses"
+            else parsed["messages"][0]["content"]
+        )
+    assert texts[0] == texts[1] and "[function_name()]" in texts[0]
+    assert original[0]["content"] == "same"
+
+
+def test_cli_capacity_does_not_block_ready_native_jobs():
+    """Return each job once and retain the order within the waiting CLI queue."""
+    jobs = [("a", "codex-cli"), ("b", x.CLAUDE), ("c", "native")]
+    active = [("d", x.CLAUDE)]
+    assert run.next_available(jobs, active, 1) == ("c", "native")
+    assert run.next_available(jobs, active, 1) is None
+    assert run.next_available(jobs, [], 1) == ("a", "codex-cli")
+    assert run.next_available(jobs, [], 1) == ("b", x.CLAUDE)
+    assert not jobs

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from .actors import FixtureActor
 from .claude_chat import ClaudeChatWire
-from .claude_wire import ClaudeWire, compact
+from .claude_wire import PREFIX, ClaudeWire, compact
 from .runtime import TurnBudgetExceeded
 
 
@@ -38,6 +38,15 @@ def sdk_prompt(history):
     """Replay observable prior roles and tool results, preserving earlier attached images."""
     blocks = []
     for msg in history[1:-1]:
+        # The shared history uses canonical names. Replay assistant calls in the
+        # same namespace as the actual SDK catalogue without changing stored state.
+        if msg["role"] == "assistant" and msg.get("tool_calls"):
+            calls = []
+            for call in msg["tool_calls"]:
+                fn = call["function"]
+                name = PREFIX + fn["name"].removeprefix(PREFIX)
+                calls.append({**call, "function": {**fn, "name": name}})
+            msg = {**msg, "tool_calls": calls}
         content = msg.get("content")
         if msg["role"] == "user" and isinstance(content, list):
             blocks.append(

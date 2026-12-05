@@ -171,6 +171,32 @@ def scopes(d):
             yield (billing_id(job), *job[:3], "ordinary", tags[job[0]])
 
 
+def first_probe(d, actor, harness):
+    """Require fresh evidence after changing Claude replay or Scout wire formatting."""
+    if harness == CLAUDE or actor == "meta-llama/llama-4-scout":
+        return 94
+    return d["amendment"]["qualification_attempt"]
+
+
+def diagnostic_scopes(d, attempt=92):
+    """Allow only two distinct transport diagnostics outside ordinary data."""
+    require(attempt in range(92, 97), "Unknown transport diagnostic")
+    tags = {a["id"]: a["route"] for a in d["config"]["actors"]}
+    for a, h in probes(d):
+        if attempt >= 94 and first_probe(d, a, h) != 94:
+            continue
+        yield (
+            runner.episode_key(
+                "qualification", a, h, "qualification", f"qualification-stock-{attempt}"
+            ),
+            a,
+            h,
+            "qualification",
+            "qualification",
+            tags[a],
+        )
+
+
 def verify_original(study, d):
     """Check all original hashes, including the links to selected repeats."""
     index = history.child_of(study) / "paired-files.csv"
@@ -378,16 +404,20 @@ def verify_ledger(path, d):
             == GUARD,
             "Missing admission guard",
         )
-        require(
-            set(
-                map(
-                    tuple,
-                    db.execute(
-                        "SELECT episode,actor,harness,arm,phase,route FROM extension_scopes"
-                    ),
-                )
+        admitted = set(
+            map(
+                tuple,
+                db.execute(
+                    "SELECT episode,actor,harness,arm,phase,route FROM extension_scopes"
+                ),
             )
-            == set(scopes(d)),
+        )
+        required = set(scopes(d))
+        require(
+            required
+            <= admitted
+            <= required
+            | {row for n in range(92, 97) for row in diagnostic_scopes(d, n)},
             "Changed admissions",
         )
         require(
@@ -399,6 +429,18 @@ def verify_ledger(path, d):
                 (cut["requests"],),
             ).fetchone(),
             "Unknown new purchase",
+        )
+        offsets = tuple(
+            db.execute(
+                """SELECT sum(exposure),sum(CASE WHEN phase='qualification' THEN exposure ELSE 0 END)
+            FROM (SELECT phase,CASE WHEN status IN ('settled','rejected') THEN coalesce(cost_pico,0)
+            ELSE max(reserved_pico,coalesce(cost_pico,0)) END AS exposure FROM paid_requests WHERE id<=?)""",
+                (cut["requests"],),
+            ).fetchone()
+        )
+        require(
+            cut["requests"] == 22930 and offsets == paid.study_offsets(db),
+            "Unexpected budget boundary",
         )
         return history.finance(db, cut["requests"])
 

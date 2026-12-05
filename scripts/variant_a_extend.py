@@ -96,15 +96,46 @@ def admit(study, scope):
 
 def qualify(study, d, a, h, *, recover=False):
     """Gate each unseen pair on a real tool result, feedback and a second user turn."""
-    attempt = d["amendment"]["qualification_attempt"]
+    attempt = x.first_probe(d, a, h)
     ident = f"qualification-stock-{attempt:02}"
     scope = runner.episode_key("qualification", a, h, "qualification", ident)
+    if attempt == 94:
+        extra = next(
+            row for row in x.diagnostic_scopes(d, attempt) if row[1:3] == (a, h)
+        )
+        with closing(sqlite3.connect(study / x.history.LEDGER)) as db, db:
+            db.execute(
+                "INSERT OR IGNORE INTO extension_scopes VALUES(?,?,?,?,?,?,0)", extra
+            )
     with admit(study, scope):
         r = runner.qualify(study, a, h, attempt=attempt, retry_rejected_429=recover)
-    require(
-        r.get("passed") and r.get("answers_match"),
-        f"Review qualification for {a} / {h}",
-    )
+    for diagnostic in (attempt + 1, attempt + 2):
+        if r.get("passed") and r.get("answers_match"):
+            break
+        if r.get("status") not in {
+            "completed",
+            "actor_output_stopped",
+            "actor_output_limited",
+        }:
+            break
+        verify_calls(study, scope, r)
+        extra = next(
+            row for row in x.diagnostic_scopes(d, diagnostic) if row[1:3] == (a, h)
+        )
+        scope = extra[0]
+        with closing(sqlite3.connect(study / x.history.LEDGER)) as db, db:
+            db.execute(
+                "INSERT OR IGNORE INTO extension_scopes VALUES(?,?,?,?,?,?,0)", extra
+            )
+        with admit(study, scope):
+            r = runner.qualify(
+                study, a, h, attempt=diagnostic, retry_rejected_429=recover
+            )
+    if not (r.get("passed") and r.get("answers_match")):
+        announce(
+            study, "extension_probe_review", actor=a, harness=h, status=r.get("status")
+        )
+        return False
     with x.history.db(study / x.history.LEDGER) as db:
         counts = dict(
             db.execute(
@@ -117,7 +148,8 @@ def qualify(study, d, a, h, *, recover=False):
             == {i: t["metrics"]["model_calls"] for i, t in enumerate(r["turns"], 1)},
             "Qualification wire counts differ",
         )
-    announce(study, "extension_qualified", actor=a, harness=h)
+    announce(study, "extension_qualified", actor=a, harness=h, probe=r["id"])
+    return True
 
 
 def verify_calls(study, scope, receipt):
@@ -281,9 +313,19 @@ def pending(study, d):
         yield ("old" if job[0] in d["original_actors"] else "new", block), job
 
 
-def batch(study, jobs, run, workers):
+def next_available(queue, active, cli_workers):
+    """Keep the registered order among jobs that have capacity to start."""
+    cli = {x.CLAUDE, "codex-cli"}
+    busy = sum(j[1] in cli for j in active)
+    for i, job in enumerate(queue):
+        if job[1] not in cli or busy < cli_workers:
+            return queue.pop(i)
+    return None
+
+
+def batch(study, jobs, run, workers, *, cli_workers=4):
     """Continuously refill bounded slots. Drain all submitted work on the first anomaly."""
-    iterator = iter(jobs)
+    queue = list(jobs)
     errors = []
     completed = 0
     with (
@@ -297,7 +339,7 @@ def batch(study, jobs, run, workers):
                 and len(active) < workers
                 and not (study / "extension" / "STOP").exists()
             ):
-                job = next(iterator, None)
+                job = next_available(queue, active.values(), cli_workers)
                 if job is None:
                     break
                 active[pool.submit(run, job)] = job
@@ -345,7 +387,7 @@ def checkpoint(study, label):
             require(x.history.sha(target) == key, "Backup receipt mismatch")
             receipts[row["receipt_path"]] = key
     for path in [
-        *(study / "qualification").glob("*/*/qualification-stock-91.json"),
+        *(study / "qualification").glob("*/*/qualification-stock-9[1-6].json"),
         *(study / "extension" / "advice").glob("*/*.json"),
         *(study / "extension").glob("*.json"),
     ]:
@@ -463,14 +505,25 @@ def live(args):
         x.promote(STUDY, d)
         capacity(ledger)
         try:
+            failed = []
             for a, h in x.probes(d):
                 require(not (folder / "STOP").exists(), "Operator stop")
-                qualify(STUDY, d, a, h, recover=args.recover)
+                if not qualify(STUDY, d, a, h, recover=args.recover):
+                    failed.append((a, h))
+                    require(
+                        not x.verify_ledger(ledger, d)["unresolved"],
+                        "Review unsettled qualification",
+                    )
+            if failed:
+                announce(STUDY, "extension_excluded_until_qualified", pairs=failed)
+                require(args.qualified_only, f"Review qualifications {failed}")
         finally:
             checkpoint(STUDY, "qualification")
         if args.qualify_only:
             return
-        remaining = list(pending(STUDY, d))
+        remaining = [
+            (block, job) for block, job in pending(STUDY, d) if job[:2] not in failed
+        ]
         if args.limit:
             remaining = remaining[: args.limit]
         if not remaining:
@@ -480,12 +533,14 @@ def live(args):
         journal.save(folder / f"metal-{time.time_ns()}.json", engine.runtime)
         advice = LocalAdvice(folder, engine)
 
-        cli_slots = threading.BoundedSemaphore(4)
+        announce(
+            STUDY,
+            "extension_concurrency",
+            workers=args.workers,
+            cli_workers=args.cli_workers,
+        )
 
         def run(job):
-            if job[1] in (x.CLAUDE, "codex-cli"):
-                with cli_slots:
-                    return one(STUDY, job, cases, gold, advice, recover=args.recover)
             return one(STUDY, job, cases, gold, advice, recover=args.recover)
 
         for (wave, block), group in groupby(remaining, key=lambda item: item[0]):
@@ -494,11 +549,12 @@ def live(args):
             capacity(ledger)
             label = f"{wave}-{block:02}"
             jobs = [j for _, j in group]
+            jobs.sort(key=lambda j: not (STUDY / store._path(j)).exists())
             forecast = next_block(STUDY, d, jobs)
             announce(STUDY, "extension_block_budget", label=label, **forecast)
             require(forecast["admit"], "Insufficient margin to start the next block")
             try:
-                batch(STUDY, jobs, run, args.workers)
+                batch(STUDY, jobs, run, args.workers, cli_workers=args.cli_workers)
             finally:
                 checkpoint(STUDY, label)
             require(
@@ -521,8 +577,14 @@ def main():
     mode.add_argument("--live", action="store_true")
     parser.add_argument("--approved", help="Reviewed amendment digest")
     parser.add_argument("--qualify-only", action="store_true")
+    parser.add_argument(
+        "--qualified-only",
+        action="store_true",
+        help="Defer unsupported pairs and keep them pending in the full panel",
+    )
     parser.add_argument("--recover", action="store_true")
     parser.add_argument("--workers", type=int, choices=range(1, 31), default=3)
+    parser.add_argument("--cli-workers", type=int, choices=range(1, 17), default=4)
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:

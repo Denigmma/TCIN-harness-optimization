@@ -191,8 +191,9 @@ def finance(con, after=0):
             physical += 1
         if r["status"] not in ISOLATED | {"settled", "rejected"}:
             unresolved.append(r["id"])
+    past, past_qual = paid.study_offsets(con)
     require(
-        qual <= PICO and paid_total + held <= 36 * PICO,
+        qual <= PICO + past_qual and paid_total + held <= 36 * PICO + past,
         "Registered spending ceiling exceeded",
     )
     require(
@@ -204,7 +205,7 @@ def finance(con, after=0):
     return {
         "confirmed_pico": paid_total,
         "held_pico": held,
-        "remaining_pico": 36 * PICO - paid_total - held,
+        "remaining_pico": 36 * PICO + past - paid_total - held,
         "additional_confirmed_pico": extra,
         "additional_held_pico": extra_held,
         "additional_physical": physical,

@@ -325,6 +325,20 @@ ROUTES = {
 }
 
 
+def study_offsets(con):
+    """Exclude the sealed first collection from the separately approved extension caps.
+
+    Wallet and key limits still cover all charges and unresolved historical holds.
+    The dispatcher authenticates the complete prefix before opening any scope.
+    """
+    if not con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='extension_scope_guard'"
+    ).fetchone():
+        return 0, 0
+    # Fixed through physical request 22930. Never advance this boundary on restart.
+    return 12_554_951_885_064, 16_562_881_560
+
+
 def _integer(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
@@ -788,6 +802,24 @@ def _prepared(body, actor, route, api, cap):
     # Derive it from the pinned route, never from model or CLI input.
     if actor == "meta-llama/llama-4-scout" and route.tag == "deepinfra/fp8/flex":
         req["service_tier"] = "flex"
+        # Meta specifies a bracketed function list. Keep tool choice automatic.
+        # Only provider-parsed structured calls can reach the local tools.
+        syntax = (
+            "Function call format: when using tools, return only a bracketed list "
+            "such as [function_name(arg='value')] or [function_name()] for no arguments. "
+            "Use the exact advertised names, without markdown. For a final answer, "
+            "reply normally."
+        )
+        if api == "responses":
+            req["instructions"] = (req.get("instructions") or "") + "\n\n" + syntax
+        else:
+            messages = list(req["messages"])
+            if messages[0].get("role") == "system":
+                first = messages[0]
+                messages[0] = {**first, "content": first["content"] + "\n\n" + syntax}
+            else:
+                messages.insert(0, {"role": "system", "content": syntax})
+            req["messages"] = messages
     blob = _json(req).encode()
     # Stateless Responses can accumulate opaque reasoning from prior turns.
     # Count its bytes for cost, but allow a bounded transport overhead without
@@ -1402,7 +1434,8 @@ class PaidClient:
             # Even early local reporting can never open the POST gate.
             if time.time() < deadline:
                 raise ProviderCooldown(deadline)
-            limits = [ORDINARY, HARD] + [
+            past, past_qual = study_offsets(con)
+            limits = [ORDINARY + past, HARD + past] + [
                 b[k] for k in ("key_remaining", "credit_remaining") if b[k] is not None
             ]
             observed_allowance = con.execute(
@@ -1420,10 +1453,11 @@ class PaidClient:
                     and not candidate
                     and not (
                         self.scope[0]
-                        == (
+                        in {
                             "variant-a-v1/qualification/deepseek/deepseek-v4.1-flash/"
-                            "claude-agent-sdk/qualification/qualification-stock-91"
-                        )
+                            f"claude-agent-sdk/qualification/qualification-stock-{attempt}"
+                            for attempt in (91, 94, 95, 96)
+                        }
                         and self.scope[1] in (1, 2)
                         and self.scope[2:4] == ("claude-agent-sdk", "qualification")
                         and route.tag == "coreweave/fp8"
@@ -1448,10 +1482,10 @@ class PaidClient:
             escrow = full_reserve if basis or window is not None else reserve
             required = full_reserve if row else escrow
             if (
-                n[1] + full_reserve > HARD
+                n[1] + full_reserve > HARD + past
                 or n[1] + required > min(limits)
                 or self.phase == "qualification"
-                and n[2] + required > QUAL
+                and n[2] + required > QUAL + past_qual
             ):
                 if window is not None and window.active:
                     raise _WaitForSettlement
@@ -2474,9 +2508,12 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                             FROM paid_requests WHERE id!=?""",
                 (request_id,),
             ).fetchone()
+            past, past_qual = study_offsets(con)
             capacity_ok = observed + sums[0] + reserve <= min(
-                HARD, ORDINARY, current_limit
-            ) and (row["phase"] != "qualification" or sums[1] + reserve <= QUAL)
+                HARD + past, ORDINARY + past, current_limit
+            ) and (
+                row["phase"] != "qualification" or sums[1] + reserve <= QUAL + past_qual
+            )
             if not capacity_ok:
                 # The unresolved exposure is still held even when available funds cannot cover another send.
                 con.execute(

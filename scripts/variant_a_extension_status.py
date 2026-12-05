@@ -62,7 +62,11 @@ def status(study=x.STUDY, *, now=None, stale_seconds=600):
         "in_flight": active,
         "confirmed_usd": finance["confirmed_pico"] / 1e12,
         "held_including_live_usd": finance["held_pico"] / 1e12,
-        "operating_headroom_usd": finance["remaining_pico"] / 1e12,
+        "extension_spent_usd": finance["additional_confirmed_pico"] / 1e12,
+        "extension_held_usd": finance["additional_held_pico"] / 1e12,
+        "operating_headroom_usd": 36
+        - (finance["additional_confirmed_pico"] + finance["additional_held_pico"])
+        / 1e12,
         "review": problems,
     }
 
