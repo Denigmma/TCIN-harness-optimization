@@ -71,8 +71,9 @@ def test_requires_ledger(registry):
         invoke()
 
 
+@pytest.mark.parametrize("assistant_text", ["Checking.", "\n\n"])
 def test_real_cli_qualification_and_exact_ledger_replay(
-    registry, tmp_path, monkeypatch
+    registry, tmp_path, monkeypatch, assistant_text
 ):
     """Execute two user turns and replay both from a closed synthetic billing prefix."""
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-synthetic-key")
@@ -113,7 +114,7 @@ def test_real_cli_qualification_and_exact_ledger_replay(
         if body["messages"][-1]["role"] == "user":
             assert b"opaque-reasoning" not in raw
             message = {
-                "content": "Checking.",
+                "content": assistant_text,
                 "tool_calls": [call()],
                 "reasoning_details": [{"data": "opaque-reasoning"}],
             }
@@ -121,6 +122,7 @@ def test_real_cli_qualification_and_exact_ledger_replay(
         assert (
             body["messages"][-2]["reasoning_details"][0]["data"] == "opaque-reasoning"
         )
+        assert body["messages"][-2]["content"] == assistant_text
         result = body["messages"][-1]
         assert result["tool_call_id"] == call()["id"]
         assert "returned stock" in json.loads(result["content"])["advisor"]

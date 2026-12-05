@@ -212,7 +212,10 @@ class ClaudeChatWire(ClaudeSession):
         # Chat message during this turn. Never turn them into user-visible text.
         self.dialogue.append(measured.message)
         blocks = []
-        if content := decision.get("content"):
+        # Claude drops whitespace-only text alongside tool_use. Omit that empty
+        # envelope block while keeping the exact provider message in dialogue.
+        content = decision.get("content")
+        if content and (content.strip() or not decision.get("tool_calls")):
             blocks.append({"type": "text", "text": content})
         for index, call in enumerate(decision.get("tool_calls", [])):
             local_id = f"toolu_tcin_{len(self.reqs)}_{index}"

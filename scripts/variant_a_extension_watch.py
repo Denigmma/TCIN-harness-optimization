@@ -12,6 +12,12 @@ def watch(log, interval=60, stale_seconds=600):
     """Observe one dispatcher log. Never send, restart or modify any job."""
     last_change = time.monotonic()
     previous = None
+    # Interrupted rows remain visible until the resumed episode is re-indexed.
+    inherited = {
+        v
+        for v in status()["review"]
+        if isinstance(v, str) and v in {"infrastructure_error", "unknown_outcome"}
+    }
     while True:
         state = status()
         size = log.stat().st_size
@@ -24,7 +30,10 @@ def watch(log, interval=60, stale_seconds=600):
         if marker != previous:
             previous = marker
             last_change = time.monotonic()
-        problems = list(state["review"])
+        inherited.intersection_update(v for v in state["review"] if isinstance(v, str))
+        problems = [
+            v for v in state["review"] if not isinstance(v, str) or v not in inherited
+        ]
         if time.monotonic() - last_change > stale_seconds:
             problems.append("No progress in dispatcher log or either database")
         if state["operating_headroom_usd"] < 0:
