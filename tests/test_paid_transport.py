@@ -1250,3 +1250,22 @@ def test_old_rate_refusal_adjusts_cash_only_with_exact_evidence(monkeypatch):
         == 300000000000
     )
     db.close()
+
+
+def test_serial_key_lag_must_match_a_recent_settled_suffix():
+    """Reserve every delayed debit and reject gaps or old charges."""
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE paid_requests(id,status,cost_pico,ended_utc)")
+    for rid, cost in [(71143, 80000000), (71144, 20000000)]:
+        db.execute(
+            "INSERT INTO paid_requests VALUES(?, 'settled', ?, ?)",
+            (rid, cost, time.time()),
+        )
+    assert pt.recent_unposted(db, 100000000, 100000000) == 0
+    assert pt.recent_unposted(db, 100000000, 80000000) == 20000000
+    assert pt.recent_unposted(db, 100000000, 0) == 100000000
+    assert pt.recent_unposted(db, 100000000, 20000000) is None
+    assert pt.recent_unposted(db, 100000000, 120000000) is None
+    db.execute("UPDATE paid_requests SET ended_utc=0")
+    assert pt.recent_unposted(db, 100000000, 0) is None
+    db.close()

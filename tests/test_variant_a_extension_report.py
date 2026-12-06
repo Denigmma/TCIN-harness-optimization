@@ -205,6 +205,7 @@ def test_csv_rejects_duplicate_missing_and_changed_scores(tmp_path):
         "paid_usd": audit.dollars(20),
         "held_usd": "0",
         "routes": "r",
+        "delivered_routes": "r",
         **dict.fromkeys(audit.METRICS, 0),
     }
 
@@ -275,3 +276,22 @@ def test_closure_needs_all_probes_no_open_scopes_and_verified_export(
     assert not report["closed"] and report["remaining"] == 1
     assert report["expanded_common_blocks"] == 0
     assert report["four_arm_direct_exploratory"]["4b vs 8b"]["delta_pp"] is None
+
+
+def test_attempted_and_delivered_routes_do_not_conflate_rejections():
+    rows = [
+        attempt(1, route_tag="old", status="quarantined_429", cost_pico=None),
+        attempt(2, route_tag="new", ordinal=-1),
+    ]
+    payments = audit.amounts(rows)
+    assert payments["routes"] == {"old": 1, "new": 1}
+    assert payments["delivered_routes"] == {"new": 1}
+    rows = [attempt(2, route_tag="new")]
+    assert audit.reconcile_calls(
+        rows, {"turns": [{"metrics": {"model_calls": 1}}]}
+    ) == ("new", "P")
+    rows.append(attempt(3, turn=2, route_tag="old"))
+    assert (
+        audit.reconcile_calls(rows, {"turns": [{"metrics": {"model_calls": 1}}] * 2})
+        is None
+    )

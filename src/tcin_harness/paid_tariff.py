@@ -8,6 +8,7 @@ from dataclasses import replace
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from pathlib import Path
 
+from . import paid_glm as glm
 from . import paid_price_refusal as price
 from . import paid_route_change as change
 from . import paid_undelivered as finance
@@ -316,10 +317,14 @@ def wire_payload(canonical, route):
     return result
 
 
-def prepare(con, actor_id, canonical, *, candidate=None):
+def prepare(con, actor_id, canonical, *, candidate=None, episode=None):
     """Derive a wire and the immutable rate basis under the global dispatch lock."""
     from . import paid_transport as pt
 
+    if actor_id == glm.ACTOR:
+        if candidate:
+            raise pt.PaidError("No GLM candidate route is registered")
+        return glm.prepare(con, canonical, episode)
     grant = _registration(con) if actor_id == price.ACTOR else None
     if not grant:
         if candidate:
@@ -360,29 +365,8 @@ def historical(con, row):
     from . import paid_transport as pt
 
     actor = row["actor_id"]
-    if actor == "z-ai/glm-5.3-flash" and row["route_tag"] == "siliconflow/fp8":
-        return pt.Route(
-            "siliconflow/fp8",
-            "SiliconFlow",
-            "z-ai/glm-5.3-flash-20260826",
-            "0.1",
-            "0.4",
-            "0.1",
-            "0.4",
-            1048576,
-        ), row["payload_sha256"]
-    if actor == "z-ai/glm-5.3-flash" and row["route_tag"] == "near-ai/fp8":
-        # Preserve the exact original ceiling when inspecting the first scenario.
-        return pt.Route(
-            "near-ai/fp8",
-            "Near AI",
-            "z-ai/glm-5.3-flash-20260826",
-            "0.08",
-            "0.5",
-            "0.08",
-            "0.5",
-            1048576,
-        ), row["payload_sha256"]
+    if actor == glm.ACTOR:
+        return glm.historical(con, row)
     grant = _registration(con) if actor == price.ACTOR else None
     if not grant or row["id"] <= grant["through_request_id"]:
         return pt.ROUTES[actor], row["payload_sha256"]
@@ -428,8 +412,10 @@ def verify_charge(con, request_id, inputs, outputs, charged):
         "SELECT * FROM paid_requests WHERE id=?", (request_id,)
     ).fetchone()
     route, _ = historical(con, row)
-    grant = _registration(con)
-    if not grant or request_id <= grant["through_request_id"]:
+    grant = _registration(con) if row["actor_id"] != glm.ACTOR else None
+    if row["actor_id"] != glm.ACTOR and (
+        not grant or request_id <= grant["through_request_id"]
+    ):
         return True
     allowed = pt._money(
         (
@@ -446,7 +432,11 @@ def verify_row(con, row, canonical):
 
     route, digest = historical(con, row)
     wire = (
-        wire_payload(canonical, route) if row["actor_id"] == price.ACTOR else canonical
+        wire_payload(canonical, route)
+        if row["actor_id"] == price.ACTOR
+        else glm.wire_payload(canonical)
+        if row["actor_id"] == glm.ACTOR and row["id"] > glm.CUT
+        else canonical
     )
     if (
         _hash(canonical) != row["payload_sha256"]

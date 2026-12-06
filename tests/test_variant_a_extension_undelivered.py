@@ -42,7 +42,12 @@ def group(tmp_path, monkeypatch, request):
         sends.append((api, raw))
         if api == "responses":
             return 200, resp.success(), None
-        return t.reply(f"gen-retry-{len(sends)}", model=actor, provider=route.provider)
+        return t.reply(
+            f"gen-retry-{len(sends)}",
+            model=actor,
+            provider=route.provider,
+            cost=0.0000098 if actor == p.glm.ACTOR else 0.00001,
+        )
 
     monkeypatch.setattr(repair, "time", clock)
     monkeypatch.setattr(p, "time", clock)
@@ -68,18 +73,10 @@ def group(tmp_path, monkeypatch, request):
         monkeypatch.setitem(
             p.ROUTES,
             actor,
-            p.Route(
-                *(
-                    ("siliconflow/fp8", "SiliconFlow")
-                    if actor.startswith("z-ai/")
-                    else ("mistral/zdr", "Mistral")
-                ),
-                actor,
-                ".2",
-                ".2",
-                ".2",
-                ".2",
-                260000,
+            p.glm.target()
+            if actor == p.glm.ACTOR
+            else p.Route(
+                "mistral/zdr", "Mistral", actor, ".2", ".2", ".2", ".2", 260000
             ),
         )
     route = p.ROUTES[actor]

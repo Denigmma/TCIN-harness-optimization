@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx
 from dotenv import dotenv_values
 
+from . import paid_glm as glm
 from . import paid_price_refusal as price_refusal
 from . import paid_provider_trial as trial
 from . import paid_responses as responses_failure
@@ -245,7 +246,8 @@ def effective_rows(rows):
                     or attempt == MAX_PHYSICAL_ATTEMPTS
                 )
                 and not (
-                    previous.get("route_tag") == change.ORIGINAL
+                    glm.link_shape(previous, row)
+                    or previous.get("route_tag") == change.ORIGINAL
                     and row.get("route_tag") in change.OPTIONS
                     and previous["status"] == "quarantined_429"
                 )
@@ -345,6 +347,33 @@ def study_offsets(con):
     return 12_554_951_885_064, 16_562_881_560
 
 
+def recent_unposted(con, confirmed, key_delta):
+    """Recognize only an exact recent settled suffix missing from the key counter.
+
+    Subtract the full suffix again from liquid funds until the counter catches
+    up. An unexplained discrepancy never qualifies for the wallet adjustment.
+    """
+    if abs(key_delta - confirmed) <= 10**6:
+        return 0
+    if key_delta > confirmed:
+        return None
+    pending = 0
+    for state, amount, ended in con.execute(
+        "SELECT status,cost_pico,ended_utc FROM paid_requests WHERE id>71142 ORDER BY id DESC"
+    ):
+        if (
+            state != "settled"
+            or amount is None
+            or not ended
+            or not 0 <= time.time() - ended <= 900
+        ):
+            break
+        pending += amount
+        if abs(key_delta + pending - confirmed) <= 10**6:
+            return pending
+    return None
+
+
 def historical_wallet_offset(con, key_delta):
     """Avoid double provisioning verified old refusals against today's cash.
 
@@ -358,7 +387,8 @@ def historical_wallet_offset(con, key_delta):
     confirmed = con.execute(
         "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
     ).fetchone()[0]
-    if abs(key_delta - confirmed) > 10**6:
+    lag = recent_unposted(con, confirmed, key_delta)
+    if lag is None:
         return 0
     total = 0
     for rid, gen, reserve in con.execute(
@@ -408,7 +438,7 @@ def historical_wallet_offset(con, key_delta):
             )
         ):
             total += reserve
-    return max(0, total - _money("0.15"))
+    return max(0, total - _money("0.15")) - lag
 
 
 def serial_wallet(con, key, baseline):
@@ -421,9 +451,10 @@ def serial_wallet(con, key, baseline):
             time.sleep(pause)
         status = read_key_status(key)
         delta = _money(status["usage"]) - baseline["key_usage"]
-        if abs(delta - confirmed) <= 10**6 or delta > confirmed:
+        lag = recent_unposted(con, confirmed, delta)
+        if lag is not None or delta > confirmed:
             break
-    if abs(delta - confirmed) > 10**6:
+    if lag is None:
         print(
             "Serial wallet hold: key counter and ledger not yet reconciled", flush=True
         )
@@ -439,6 +470,7 @@ def serial_wallet(con, key, baseline):
     remaining = _money(min(status["limit_remaining"], balance["remaining"]))
     offset = historical_wallet_offset(con, delta)
     return confirmed + remaining + offset, {
+        "recent_unposted_reserved_pico": lag,
         "cash_pico": remaining,
         "historical_wallet_offset_pico": offset,
         "key_delta_pico": delta,
@@ -644,6 +676,7 @@ def _rejection_message(error):
         source = meta.get("provider_name")
         for route in [
             *ROUTES.values(),
+            glm.target(),
             *(change.target(tag) for tag in change.OPTIONS),
         ]:
             if (
@@ -1076,7 +1109,8 @@ def _wire_evidence(headers, raw, body, status):
                 "reported_provider",
                 body.get("provider"),
                 {r.provider for r in ROUTES.values()}
-                | {v[0] for v in change.OPTIONS.values()},
+                | {v[0] for v in change.OPTIONS.values()}
+                | {"SiliconFlow"},
             ),
             ("reported_error_type", metadata.get("error_type"), {"timeout"}),
         ):
@@ -1406,7 +1440,7 @@ class PaidClient:
             if row:
                 if row["payload_sha256"] != digest or row["endpoint"] != api:
                     raise PaidError("Mutation of a previously reserved ordinal")
-                if self.actor_id == price_refusal.ACTOR:
+                if self.actor_id in (price_refusal.ACTOR, glm.ACTOR):
                     tariff.verify_row(con, row, payload)
                 if row["status"] == INCOMPLETE and not incomplete_proof(con, row):
                     raise PaidError("Missing terminal response evidence")
@@ -1462,7 +1496,8 @@ class PaidClient:
                 raise RoutePriceHold(
                     "Registered Baidu route exceeds its agreed price ceiling"
                 )
-            handoff = bool(row and change.crossing(con, chain))
+            transfer_policy = glm if self.actor_id == glm.ACTOR else change
+            handoff = bool(row and transfer_policy.crossing(con, chain))
             if (
                 row
                 and self.actor_id == change.ACTOR
@@ -1578,14 +1613,15 @@ class PaidClient:
             )
             wallet_evidence = {}
             if serial:
-                _pace_near()
+                if not glm.epoch(con):
+                    _pace_near()
                 live_limit, wallet_evidence = serial_wallet(con, self._key, b)
                 limits.append(live_limit)
             elif observed_allowance is not None:
                 limits.append(int(observed_allowance[0]))
             candidate = trial.selection(con, self.scope, ordinal=physical, api=api)
             wire_payload, route, basis = tariff.prepare(
-                con, self.actor_id, payload, candidate=candidate
+                con, self.actor_id, payload, candidate=candidate, episode=self.scope[0]
             )
             if basis:
                 if (
@@ -1734,7 +1770,14 @@ class PaidClient:
                     tariff._check_quote(quote, route, fresh=True)
                 account_evidence["available_account_headroom_pico"] = headroom
             transfer = (
-                change.recheck(con, self._key, chain, route, basis) if handoff else None
+                transfer_policy.recheck(con, self._key, chain, route, basis)
+                if handoff
+                else None
+            )
+            quote_proof = (
+                glm.preflight(con, self.scope[0], route, basis)
+                if self.actor_id == glm.ACTOR
+                else None
             )
             rid = con.execute(
                 """INSERT INTO paid_requests(episode_id,turn,harness_id,condition,actor_id,phase,ordinal,
@@ -1753,6 +1796,8 @@ class PaidClient:
                     time.time(),
                 ),
             ).lastrowid
+            if quote_proof:
+                _audit(con, rid, "glm_route_quote", quote_proof)
             if transfer:
                 _audit(con, rid, "provider_transfer", transfer)
             if basis:
@@ -2144,7 +2189,7 @@ class PaidClient:
             visible.update(usage=usage, provider=provider, generation_id=gen)
             rate_ok = True
             expected_route = self.route
-            if self.actor_id == price_refusal.ACTOR:
+            if self.actor_id in (price_refusal.ACTOR, glm.ACTOR):
                 with _conn(self.db_path) as con:
                     physical = con.execute(
                         "SELECT * FROM paid_requests WHERE id=?", (rid,)
@@ -2674,7 +2719,7 @@ def reconcile_429(db_path, request_id, *, api_key=None):
             offset = 0
             if (
                 row["actor_id"] == "z-ai/glm-5.3-flash"
-                and row["route_tag"] == "near-ai/fp8"
+                and row["route_tag"] in {"near-ai/fp8", "siliconflow/fp8"}
                 and row["episode_id"].endswith("/extend-calendar-book-07")
                 and min(funds) > 0
             ):
@@ -2797,11 +2842,12 @@ def _decision_rows(con, scope, ordinal):
         ):
             raise PaidError("Missing verified rate refusal after price recovery")
         if old["route_tag"] != new["route_tag"]:
-            change.verify_link(con, rows[: attempt_number(old["ordinal"])], new)
+            verifier = glm if old["actor_id"] == glm.ACTOR else change
+            verifier.verify_link(con, rows[: attempt_number(old["ordinal"])], new)
         elif old["status"] == price_refusal.STATUS:
             tariff.verify_price_link(con, old, new)
         elif (
-            old["actor_id"] == price_refusal.ACTOR
+            old["actor_id"] in (price_refusal.ACTOR, glm.ACTOR)
             and tariff.historical(con, old)[1] != tariff.historical(con, new)[1]
         ):
             raise PaidError("Physical retry changed the registered wire")
@@ -2917,6 +2963,12 @@ def _retryable(con, row, chain=None):
         and change.epoch(con)
     ):
         return change.crossing(con, chain)
+    if (
+        row["actor_id"] == glm.ACTOR
+        and row["route_tag"] == "near-ai/fp8"
+        and glm.epoch(con)
+    ):
+        return glm.crossing(con, chain)
     if len(chain) >= MAX_RATE_ATTEMPTS:
         return False
     if len(chain) == 1:
@@ -2942,9 +2994,18 @@ def _individual_deadline(con, row, earliest):
     attempt = attempt_number(row["ordinal"])
     if attempt >= MAX_RATE_ATTEMPTS and not (
         attempt == MAX_RATE_ATTEMPTS
-        and row["actor_id"] == change.ACTOR
-        and row["route_tag"] == change.ORIGINAL
-        and change.epoch(con)
+        and (
+            (
+                row["actor_id"] == change.ACTOR
+                and row["route_tag"] == change.ORIGINAL
+                and change.epoch(con)
+            )
+            or (
+                row["actor_id"] == glm.ACTOR
+                and row["route_tag"] == "near-ai/fp8"
+                and glm.epoch(con)
+            )
+        )
     ):
         return earliest
     record = con.execute(

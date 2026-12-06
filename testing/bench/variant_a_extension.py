@@ -317,6 +317,11 @@ def export(study):
     _, _, gold = corpus(DATA)
     with history.db(study / history.LEDGER) as db:
         billing = charges(db)
+        delivered = {}
+        for episode, route in db.execute(
+            "SELECT DISTINCT episode_id, route_tag FROM paid_requests WHERE phase='ordinary' AND status IN ('settled','quarantined_incomplete')"
+        ):
+            delivered.setdefault(episode, set()).add(route)
     with store._database(study, readonly=True) as db:
         rows = db.execute(
             "SELECT * FROM combined_panel ORDER BY block,case_id,actor,harness,condition"
@@ -325,7 +330,14 @@ def export(study):
         writer = csv.writer(buf)
         writer.writerow(
             [c[0] for c in rows.description]
-            + ["requests", "paid_usd", "held_usd", "routes", *METRICS]
+            + [
+                "requests",
+                "paid_usd",
+                "held_usd",
+                "routes",
+                "delivered_routes",
+                *METRICS,
+            ]
         )
         counts = {}
         for row in rows:
@@ -351,9 +363,10 @@ def export(study):
                     dollars(money["paid"]),
                     dollars(money["held"]),
                     "|".join(sorted(k[6:] for k in money if k.startswith("route_"))),
+                    "|".join(sorted(delivered.get(row["billing_id"], ()))),
                 ]
                 if money
-                else [None] * 4
+                else [None] * 5
             )
             writer.writerow(
                 [
@@ -420,19 +433,22 @@ def verify_ledger(path, d):
 
         required = set(scopes(d))
         optional = {row for n in range(92, 97) for row in diagnostic_scopes(d, n)}
+        final = glm.final_record(path.parent, db)
+        boundary_final = final["after_request"] if final else 9223372036854775807
         if glm.active(path.parent):
-            required = set(glm.adjusted(required))
+            required = set(glm.final_scope_rows(glm.adjusted(required), final))
             optional.update(row for n in range(97, 100) for row in glm.probes(d, n))
             boundary = journal.read_json(path.parent / "extension" / glm.MARKER)[
                 "after_request"
             ]
             require(
                 not db.execute(
-                    "SELECT 1 FROM paid_requests WHERE actor_id=? AND route_tag<>CASE WHEN id<=? OR (phase='ordinary' AND episode_id LIKE ?) THEN ? ELSE ? END",
+                    "SELECT 1 FROM paid_requests WHERE actor_id=? AND route_tag<>CASE WHEN id<=? OR (phase='ordinary' AND episode_id LIKE ? AND id<=?) THEN ? ELSE ? END",
                     (
                         glm.ACTOR,
                         boundary,
                         "%/extend-" + glm.FIRST,
+                        boundary_final,
                         glm.ORIGINAL,
                         glm.TARGET,
                     ),
@@ -444,12 +460,36 @@ def verify_ledger(path, d):
             not db.execute(
                 """SELECT 1 FROM paid_requests r LEFT JOIN extension_scopes s ON
           r.episode_id=s.episode AND r.actor_id=s.actor AND r.harness_id=s.harness
-          AND r.condition=s.arm AND r.route_tag=s.route AND r.phase=s.phase
+          AND r.condition=s.arm AND r.phase=s.phase
+          AND (r.route_tag=s.route OR
+               (r.id<=? AND r.route_tag=? AND s.route=? AND r.episode_id IN
+                (SELECT value FROM json_each(?))))
           WHERE r.id>? AND s.episode IS NULL""",
-                (cut["requests"],),
+                (
+                    boundary_final,
+                    glm.ORIGINAL,
+                    glm.TARGET,
+                    paid._json(final["episodes"] if final else []),
+                    cut["requests"],
+                ),
             ).fetchone(),
             "Unknown new purchase",
         )
+        if final:
+            require(
+                not db.execute(
+                    """SELECT 1 FROM paid_requests WHERE id>? AND
+                (actor_id<>? OR phase<>'ordinary' OR route_tag<>? OR
+                 episode_id NOT IN (SELECT value FROM json_each(?)))""",
+                    (
+                        boundary_final,
+                        glm.ACTOR,
+                        glm.TARGET,
+                        paid._json(final["episodes"]),
+                    ),
+                ).fetchone(),
+                "Purchase outside the final migration",
+            )
         offsets = tuple(
             db.execute(
                 """SELECT sum(exposure),sum(CASE WHEN phase='qualification' THEN exposure ELSE 0 END)

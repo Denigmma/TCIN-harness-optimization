@@ -105,6 +105,13 @@ def amounts(records):
         "paid_usd": dollars(paid),
         "held_usd": dollars(held),
         "routes": dict(Counter(r["route_tag"] for r in records)),
+        "delivered_routes": dict(
+            Counter(
+                r["route_tag"]
+                for r in records
+                if r["status"] in {"settled", x.paid.INCOMPLETE}
+            )
+        ),
         **tokens,
     }
 
@@ -496,6 +503,7 @@ def verify_csv(study, planned, rows, data):
         "paid_usd",
         "held_usd",
         "routes",
+        "delivered_routes",
         *METRICS,
     }
     with path.open() as f:
@@ -522,6 +530,7 @@ def verify_csv(study, planned, rows, data):
                 "paid_usd": money["paid_usd"],
                 "held_usd": money["held_usd"],
                 "routes": "|".join(sorted(money["routes"])),
+                "delivered_routes": "|".join(sorted(money["delivered_routes"])),
                 **{k: int(data[job]["metrics"][k]) for k in METRICS},
             }
             require(
@@ -534,6 +543,52 @@ def verify_csv(study, planned, rows, data):
             )
     require(not remaining, "Missing CSV observations")
     return x.history.sha(path)
+
+
+def verify_final_transfers(study):
+    """Recheck pinned quotes, replacement proofs and charged rates in the final suffix."""
+    from tcin_harness import paid_glm as route
+    from tcin_harness import paid_transport as paid
+
+    with x.history.db(study / x.history.LEDGER) as db:
+        grant = route.epoch(db)
+        require(grant is not None, "Missing final GLM authority")
+        episodes = set()
+        transfers = 0
+        count = 0
+        for row in db.execute(
+            "SELECT * FROM paid_requests WHERE id>? ORDER BY id", (route.CUT,)
+        ):
+            require(
+                row["status"] == "settled" and row["actor_id"] == route.ACTOR,
+                "Unexpected final purchase",
+            )
+            scope = tuple(row[k] for k in paid.SCOPE_FIELDS)
+            chain = paid._decision_rows(db, scope, paid.logical_ordinal(row["ordinal"]))
+            require(chain[-1]["id"] == row["id"], "Unexpected repeated final purchase")
+            require(
+                paid.tariff.verify_charge(
+                    db,
+                    row["id"],
+                    row["input_tokens"],
+                    row["output_tokens"],
+                    row["cost_pico"],
+                ),
+                "Final charge exceeded its quote",
+            )
+            require(
+                row["actual_provider"] == route.target().provider,
+                "Unexpected final provider",
+            )
+            transfers += int(len(chain) > 1)
+            episodes.add(row["episode_id"])
+            count += 1
+        require(episodes == set(grant["episodes"]), "Missing final GLM suffix")
+        return {
+            "episodes": len(episodes),
+            "verified_sends": count,
+            "replaced_refusals": transfers,
+        }
 
 
 def build(study=x.STUDY):
@@ -582,6 +637,26 @@ def build(study=x.STUDY):
     }
     report["original"] = original
     report["expanded_available_exploratory"] = comparisons(planned, data)
+    from scripts import variant_a_glm_transition as glm
+
+    if (study / "extension" / glm.FINAL_MARKER).exists():
+        if report["closed"]:
+            audit["final_transfers"] = verify_final_transfers(study)
+        affected = [j for j in planned if j[0] == glm.ACTOR and j[3] == glm.FIRST]
+        require(len(affected) == 16, "Unexpected GLM sensitivity block")
+        report["glm_route_sensitivity"] = {
+            "excluded_cells": len(affected),
+            "delivered_routes_by_episode": dict(
+                Counter(
+                    "|".join(sorted(data[j]["money"]["delivered_routes"]))
+                    for j in affected
+                    if j in data
+                )
+            ),
+            "without_block": comparisons(
+                [j for j in planned if j not in affected], data, stratify=False
+            )["pooled"],
+        }
     # Classify each pair by the treatment acquisition group. Older controls
     # remain available when a 4B observation extends an existing stratum.
     report["extension_by_treatment_group_exploratory"] = {
@@ -689,6 +764,21 @@ def render(report):
     table(
         "Expanded available pairs", report["expanded_available_exploratory"]["pooled"]
     )
+    if "glm_route_sensitivity" in report:
+        change = report["glm_route_sensitivity"]
+        lines.append(
+            "Near AI returned repeated rate refusals during serial recovery. For GLM on calendar-book-07 we retained every delivered decision and routed the remaining requests to SiliconFlow. Both routes served the pinned FP8 revision. The CSV records all attempted routes and the subset that delivered model decisions separately."
+        )
+        lines.extend(
+            ["", "| Delivered routes in this block | Episodes |", "|---|---:|"]
+        )
+        for routes, count in sorted(change["delivered_routes_by_episode"].items()):
+            lines.append(f"| {routes.replace('|', ' + ')} | {count} |")
+        lines.append("")
+        table(
+            "Sensitivity excluding all 16 GLM cells for calendar-book-07",
+            change["without_block"],
+        )
     table(
         "Consecutive blocks shared by the full panel",
         report["expanded_common_prefix_exploratory"].get("pooled", {}),

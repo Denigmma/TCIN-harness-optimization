@@ -187,7 +187,10 @@ def next_block(study, d, jobs):
     actors = {a["id"]: a for a in d["config"]["actors"]}
     from scripts import variant_a_glm_transition as glm
 
-    if glm.active(study) and any(j[0] == glm.ACTOR and j[3] != glm.FIRST for j in jobs):
+    if glm.active(study) and (
+        (study / "extension" / glm.FINAL_MARKER).exists()
+        or any(j[0] == glm.ACTOR and j[3] != glm.FIRST for j in jobs)
+    ):
         actors[glm.ACTOR] = glm.quote()
     with x.history.db(study / x.history.LEDGER) as db:
         billing = charges(db)

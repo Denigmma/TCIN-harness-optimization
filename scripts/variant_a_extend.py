@@ -689,7 +689,11 @@ def route_holds(study, fetch):
     quotes = fetch(
         defer_unavailable=True,
         replacement=glm.quote()
-        if glm.active(study) and paid.ROUTES[glm.ACTOR].tag == glm.TARGET
+        if glm.active(study)
+        and (
+            paid.ROUTES[glm.ACTOR].tag == glm.TARGET
+            or (study / "extension/glm-final-transition.json").exists()
+        )
         else None,
     )
     folder = study / "extension"
@@ -737,6 +741,13 @@ def live(args):
             x.history.child_of(STUDY) / x.history.LEDGER,
             moved=glm.active(STUDY) and not args.near_only,
         )
+        if (folder / "glm-final-transition.json").exists():
+            require(
+                args.near_only and args.workers == 1,
+                "Use the serial recovery dispatcher after the final transition",
+            )
+            with x.history.db(ledger) as db:
+                require(glm.final_record(STUDY, db), "Missing final route registration")
         held = route_holds(STUDY, check_live)
         runtime = protocol_fingerprint(d["config"])
         runtime.pop("inference_device", None)
@@ -748,6 +759,8 @@ def live(args):
             "scripts/variant_a_extend.py",
             "scripts/check_variant_a_extension_routes.py",
             "scripts/variant_a_glm_transition.py",
+            "scripts/variant_a_retry_once.py",
+            "scripts/variant_a_extension_budget.py",
             "scripts/variant_a_replay_clock.py",
             "scripts/variant_a_extension_undelivered.py",
             "scripts/variant_a_extension_rate_limits.py",

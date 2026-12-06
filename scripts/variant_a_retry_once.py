@@ -125,6 +125,21 @@ def prefix(con, cut=None, *, include_mutable=False):
             k: con.execute(f"SELECT coalesce(max(id),0) FROM paid_{k}").fetchone()[0]
             for k in ("requests", "audits")
         }
+    excluded = set(MUTABLE)
+    # This later amendment has its own immutable audit event. Reconstruct
+    # only prefixes that predate the event without projecting its metadata
+    # backwards into those historical digests.
+    if (
+        cut["requests"] in (22930, 71142)
+        and con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='extension_scope_guard'"
+        ).fetchone()
+        and con.execute(
+            "SELECT 1 FROM paid_audits WHERE id>? AND event='glm_final_transition'",
+            (cut["audits"],),
+        ).fetchone()
+    ):
+        excluded.add("glm_final_transition")
     h = hashlib.sha256()
     for table in sorted(tables):
         field = TABLES[table]
@@ -132,7 +147,10 @@ def prefix(con, cut=None, *, include_mutable=False):
             clause, params = (
                 ("", ())
                 if include_mutable
-                else (" WHERE key NOT IN (?,?)", tuple(sorted(MUTABLE)))
+                else (
+                    " WHERE key NOT IN (" + ",".join("?" for _ in excluded) + ")",
+                    tuple(sorted(excluded)),
+                )
             )
         else:
             clause, params = (
