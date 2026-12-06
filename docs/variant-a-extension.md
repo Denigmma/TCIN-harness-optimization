@@ -4,6 +4,8 @@ Prepared on 5 December 2026, after inspecting the first 3,600 outcomes. The exte
 
 [Original diagnostics](variant-a-diagnostics.md) · [4B weights and Metal checks](variant-a-4b.md) · [Claude Code configuration](claude-agent-sdk.md) · [Endpoint evidence](variant-a-extension-routes.md) · [Amendment](../configs/variant-a-extension.json)
 
+Collection is closed. The [summary](variant-a-expanded-summary.md), [paired results](variant-a-expanded-results.md) and [operational measurements](variant-a-expanded-operations.md) supersede the forecast below. The execution instructions document the historical collection. The final admission guard restricts dispatch to the registered suffixes, which are now complete.
+
 ## Design
 
 Every actor uses Native, LangGraph, Codex CLI and restricted Claude Code. Each pair uses silence, Harrier 0.6B, Qwen3 4B and Qwen3 8B. All 144 cells use the same 80 two-turn cases, eight original blocks, public tools, initial state and strict grader. The limits remain 12 actor decisions and 24 local tool calls per turn, 1,536 generated tokens per decision including reasoning. An actor stop is an observed failure. A technical hold stays unresolved. No selected repeat replaces an original outcome.

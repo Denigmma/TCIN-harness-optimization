@@ -167,7 +167,13 @@ def scoped_requests(db, scope, *, bodies=False):
             scope,
         )
     ]
-    effective = billing.effective_rows(physical)
+    # Cross-provider retry checks need the identities already fixed by the SQL
+    # predicate. Keep the historical projection unchanged for receipt comparisons.
+    identity = dict(zip(SCOPE_FIELDS, scope, strict=True))
+    effective = billing.effective_rows([{**row, **identity} for row in physical])
+    for row in effective.values():
+        for field in identity:
+            row.pop(field)
     # The actor received a terminal reply. Only its charge remains unresolved.
     # Project the delivered decision for local replay without changing the ledger.
     for item in effective.values():

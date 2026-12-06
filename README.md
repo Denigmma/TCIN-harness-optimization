@@ -8,7 +8,11 @@ The research question is whether a learned advisor can identify moments where se
 
 ## Current Workbench collection
 
-The original panel contains 3,600 observations across 45 conditions. A separate set of 653 selected repeats is retained for sensitivity analysis. The proposed extension adds Qwen3 4B, restricted Claude Code and four API actors on the same 80 cases. The combined design contains 11,520 observations. Paid collection for the additional cells awaits approval.
+Collection is closed. The expanded panel contains **11,520 primary episodes** on the same 80 scenarios, with nine actors, four harnesses and four feedback conditions. The original 3,600 observations remain intact. We added 7,920 observations and kept 653 selected repeats separate. All 21 new actor and harness combinations passed qualification.
+
+Qwen3 8B had the highest strict pass rate, 587/2,880 (20.38%) against 552/2,880 (19.17%) in the silent control. The paired difference was +1.22 percentage points, with a descriptive family bootstrap interval from -0.28 to +3.09. The two Qwen actors accounted for the entire net gain. The expanded comparisons are exploratory. The original registered comparison remains unchanged.
+
+[Findings and limitations](docs/variant-a-expanded-summary.md) · [Paired results](docs/variant-a-expanded-results.md) · [Costs, timing and tool use](docs/variant-a-expanded-operations.md)
 
 [Extension design, costs and runbook](docs/variant-a-extension.md) · [Original results and grading diagnostics](docs/variant-a-diagnostics.md) · [Claude Code adapter](docs/claude-agent-sdk.md) · [Local 4B checks](docs/variant-a-4b.md) · [Provider pins](docs/variant-a-extension-routes.md)
 
@@ -102,9 +106,9 @@ python scripts/collect_run.py harrier-270m 1 --variant without_strategy
 python scripts/fetch_backbones.py
 ```
 
-## Variant A
+## Original Variant A registration
 
-Collection is complete. All 3,600 primary episodes and 653 separate one-time repeats are archived. The [collection record](docs/variant-a-collection.md) documents technical coverage, spending and the private file index. The paired experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
+The original collection is complete. All 3,600 primary episodes and 653 separate one-time repeats are archived. The [collection record](docs/variant-a-collection.md) documents technical coverage, spending and the private file index. The paired experiment covers five OpenRouter actors, three harnesses, two trained TCIN models and their shared silent control. The frozen manifest identifies all 80 two-turn cases and the primary comparison. [Experiment protocol](docs/variant-a-protocol.md)
 
 TCIN runs locally on Apple Metal. Earlier CUDA results retain their original checkpoint and device records. The first block used Baidu for DeepSeek. CoreWeave passed all three harness checks before the switch at the start of block two. The analysis separates results by inference device and provider. [Local inference comparison](local_inference/measurement.md) · [Earlier GPU execution and recovery](docs/variant-a-gpu-waves.md)
 
