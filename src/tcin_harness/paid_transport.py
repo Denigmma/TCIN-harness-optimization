@@ -334,7 +334,7 @@ ROUTES = {
 def study_offsets(con):
     """Exclude the sealed first collection from the separately approved extension caps.
 
-    Wallet and key limits still cover all charges and unresolved historical holds.
+    The wallet check separately reconciles witnessed historical rate refusals.
     The dispatcher authenticates the complete prefix before opening any scope.
     """
     if not con.execute(
@@ -343,6 +343,89 @@ def study_offsets(con):
         return 0, 0
     # Fixed through physical request 22930. Never advance this boundary on restart.
     return 12_554_951_885_064, 16_562_881_560
+
+
+def historical_wallet_offset(con, key_delta):
+    """Avoid double provisioning verified old refusals against today's cash.
+
+    The full historical amounts remain in the ledger and all study exposure
+    checks. Only a reconciled, serial final block can use this wallet adjustment.
+    OpenRouter excludes failed model tokens from billing. Keep every ambiguous
+    receipt and an additional cash buffer for auxiliary charges or late changes.
+    """
+    if not study_offsets(con)[0]:
+        return 0
+    confirmed = con.execute(
+        "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
+    ).fetchone()[0]
+    if abs(key_delta - confirmed) > 10**6:
+        return 0
+    total = 0
+    for rid, gen, reserve in con.execute(
+        """
+        SELECT id,generation_id,reserved_pico FROM paid_requests
+        WHERE id<=22930 AND status='quarantined_429' AND error_code='unexpected_http_429'
+        AND cost_pico IS NULL AND response_json IS NULL AND usage_json IS NULL
+        AND generation_id IS NOT NULL AND created_utc<?""",
+        (time.time() - 86400,),
+    ):
+        events = list(
+            con.execute(
+                """SELECT event,details_json,created_utc FROM paid_audits
+            WHERE request_id=? AND event IN ('unknown','429_generation_get') ORDER BY id""",
+                (rid,),
+            )
+        )
+        wires = [
+            json.loads(raw).get("wire", {})
+            for kind, raw, _ in events
+            if kind == "unknown"
+        ]
+        gets = [
+            (json.loads(raw), at)
+            for kind, raw, at in events
+            if kind == "429_generation_get"
+        ]
+        if len(wires) != 1 or len(gets) < 2 or gets[-1][1] - gets[0][1] < 60:
+            continue
+        wire = wires[0]
+        if (
+            wire.get("http_status") == wire.get("error_code") == 429
+            and wire.get("has_output") is False
+            and wire.get("limit_source") == "upstream_provider_shared_pool"
+            and wire.get("generation_id") == gen
+            and all(
+                v.get("http_status") == 404 and v.get("generation_id") == gen
+                for v, _ in gets
+            )
+        ):
+            total += reserve
+    return max(0, total - _money("0.15"))
+
+
+def serial_wallet(con, key, baseline):
+    """Read live cash and the key counter again before every last-block send."""
+    status = read_key_status(key)
+    balance = read_credit_status(key)
+    if (
+        status.get("limit_remaining") is None
+        or not balance.get("available")
+        or balance.get("remaining") is None
+        or balance["remaining"] <= 0
+    ):
+        raise PaidError("Final serial dispatch requires a positive verified balance")
+    remaining = _money(min(status["limit_remaining"], balance["remaining"]))
+    delta = _money(status["usage"]) - baseline["key_usage"]
+    offset = historical_wallet_offset(con, delta)
+    confirmed = con.execute(
+        "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
+    ).fetchone()[0]
+    return confirmed + remaining + offset, {
+        "cash_pico": remaining,
+        "historical_wallet_offset_pico": offset,
+        "key_delta_pico": delta,
+        "confirmed_pico": confirmed,
+    }
 
 
 def _integer(value):
@@ -1467,7 +1550,20 @@ class PaidClient:
             observed_allowance = con.execute(
                 "SELECT value FROM paid_metadata WHERE key='429_dispatch_limit_pico'"
             ).fetchone()
-            if observed_allowance is not None:
+            serial = (
+                past
+                and self.actor_id == "z-ai/glm-5.3-flash"
+                and self.route.provider == "Near AI"
+                and self.phase == "ordinary"
+                and self.scope[0].endswith("/extend-calendar-book-07")
+                and not outstanding
+            )
+            wallet_evidence = {}
+            if serial:
+                _pace_near()
+                live_limit, wallet_evidence = serial_wallet(con, self._key, b)
+                limits.append(live_limit)
+            elif observed_allowance is not None:
                 limits.append(int(observed_allowance[0]))
             candidate = trial.selection(con, self.scope, ordinal=physical, api=api)
             wire_payload, route, basis = tariff.prepare(
@@ -1516,7 +1612,7 @@ class PaidClient:
                 if window is not None and window.active:
                     raise _WaitForSettlement
                 raise PaidError("Insufficient unreserved study allowance")
-            account_evidence = {}
+            account_evidence = dict(wallet_evidence)
             if window is not None:
                 account_evidence["parallel"] = {
                     "limit": window.limit,
@@ -1577,7 +1673,14 @@ class PaidClient:
                     ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
                     (str(ceiling),),
                 )
-                if held + full_reserve > headroom:
+                liquid_offset = (
+                    historical_wallet_offset(
+                        con, _money(key_status["usage"]) - b["key_usage"]
+                    )
+                    if serial
+                    else 0
+                )
+                if not headroom or held + full_reserve > headroom + liquid_offset:
                     _audit(
                         con,
                         row["id"],
@@ -1806,11 +1909,6 @@ class PaidClient:
                 self._ordinal = ordinal
                 return replay
             try:
-                if (
-                    self.actor_id == "z-ai/glm-5.3-flash"
-                    and self.route.provider == "Near AI"
-                ):
-                    _pace_near()
                 status, body, received = _http_post(self._key, api, wire_payload)
                 wire = dict(received) if isinstance(received, dict) else {}
                 private_error = wire.pop("_private_error", None)
@@ -2550,8 +2648,16 @@ def reconcile_429(db_path, request_id, *, api_key=None):
                 (request_id,),
             ).fetchone()
             past, past_qual = study_offsets(con)
+            offset = 0
+            if (
+                row["actor_id"] == "z-ai/glm-5.3-flash"
+                and row["route_tag"] == "near-ai/fp8"
+                and row["episode_id"].endswith("/extend-calendar-book-07")
+                and min(funds) > 0
+            ):
+                offset = historical_wallet_offset(con, delta_key)
             capacity_ok = observed + sums[0] + reserve <= min(
-                HARD + past, ORDINARY + past, current_limit
+                HARD + past, ORDINARY + past, current_limit + offset
             ) and (
                 row["phase"] != "qualification" or sums[1] + reserve <= QUAL + past_qual
             )

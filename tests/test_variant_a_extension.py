@@ -289,7 +289,7 @@ def test_checkpoint_before_bounded_recovery(tmp_path, monkeypatch, eligible):
         return {"request_id": 123}
 
     monkeypatch.setattr(run, "batch", fail_once)
-    monkeypatch.setattr(run, "capacity", lambda *a: None)
+    monkeypatch.setattr(run, "capacity", lambda *a, **kw: None)
     monkeypatch.setattr(run, "announce", lambda *a, **k: None)
     monkeypatch.setattr(run, "checkpoint", lambda *a: events.append("checkpoint"))
     monkeypatch.setattr(
@@ -300,7 +300,7 @@ def test_checkpoint_before_bounded_recovery(tmp_path, monkeypatch, eligible):
     monkeypatch.setattr(x, "verify_ledger", lambda *a: {"unresolved": []})
     monkeypatch.setattr(run, "pending", lambda *a: [(1, jobs[1])])
     monkeypatch.setattr(budget, "next_block", lambda *a: {"admit": True})
-    args = SimpleNamespace(workers=2, cli_workers=1, recover=True)
+    args = SimpleNamespace(workers=2, cli_workers=1, recover=True, near_only=False)
     if eligible:
         run.run_block(tmp_path, {}, "one", jobs, None, args)
         assert events == [

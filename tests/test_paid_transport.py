@@ -1201,3 +1201,47 @@ def test_partial_without_id_never_uses_legacy_aggregate_release(
     with pytest.raises(pt.PaidError, match="output"):
         pt.reconcile_429(db, 1, api_key=KEY)
     assert not pt.retryable_429(db, 1) and pt.totals(db)["blocking_uncertain"] == 1
+
+
+def test_old_rate_refusal_adjusts_cash_only_with_exact_evidence(monkeypatch):
+    """Keep stale, ambiguous or unmatched charges fully provisioned."""
+    db = sqlite3.connect(":memory:")
+    db.executescript("""
+        CREATE TABLE paid_requests(id, status, error_code, generation_id, reserved_pico,
+            created_utc, cost_pico, response_json, usage_json);
+        CREATE TABLE paid_audits(id INTEGER PRIMARY KEY, request_id, event, details_json, created_utc);
+    """)
+    monkeypatch.setattr(pt, "study_offsets", lambda _: (1, 0))
+    db.execute(
+        "INSERT INTO paid_requests VALUES(1,'quarantined_429','unexpected_http_429','gen-a',300000000000,0,NULL,NULL,NULL)"
+    )
+    wire = {
+        "http_status": 429,
+        "error_code": 429,
+        "has_output": False,
+        "limit_source": "upstream_provider_shared_pool",
+        "generation_id": "gen-a",
+    }
+    pt._audit(db, 1, "unknown", {"wire": wire})
+    for at in (1, 62):
+        db.execute(
+            "INSERT INTO paid_audits VALUES(NULL,1,'429_generation_get',?,?)",
+            (json.dumps({"http_status": 404, "generation_id": "gen-a"}), at),
+        )
+    assert pt.historical_wallet_offset(db, 0) == 150000000000
+    assert pt.historical_wallet_offset(db, 2000000) == 0
+    db.execute("UPDATE paid_requests SET id=22931")
+    db.execute("UPDATE paid_audits SET request_id=22931")
+    assert pt.historical_wallet_offset(db, 0) == 0
+    db.execute("UPDATE paid_requests SET id=1")
+    db.execute("UPDATE paid_audits SET request_id=1")
+    db.execute(
+        "UPDATE paid_audits SET details_json=? WHERE event='unknown'",
+        (json.dumps({"wire": {**wire, "has_output": True}}),),
+    )
+    assert pt.historical_wallet_offset(db, 0) == 0
+    assert (
+        db.execute("SELECT reserved_pico FROM paid_requests").fetchone()[0]
+        == 300000000000
+    )
+    db.close()

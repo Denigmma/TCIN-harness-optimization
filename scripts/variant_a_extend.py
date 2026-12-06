@@ -539,7 +539,7 @@ def run_block(study, d, label, jobs, run, args):
 
     ledger = study / x.history.LEDGER
     for cycle in range(5):
-        capacity(ledger)
+        capacity(ledger, serial_near=args.near_only)
         jobs.sort(key=lambda j: not (study / store._path(j)).exists())
         forecast = next_block(study, d, jobs)
         announce(study, "extension_block_budget", label=label, cycle=cycle, **forecast)
@@ -636,7 +636,7 @@ def checkpoint(study, label):
     )
 
 
-def capacity(ledger):
+def capacity(ledger, *, serial_near=False):
     """Refresh wallet headroom while retaining every original and current reserve."""
     key = paid._key()
     status = paid.read_key_status(key)
@@ -673,7 +673,11 @@ def capacity(ledger):
             "Key spend exceeds all recorded exposure. Reconcile before dispatch.",
         )
         remaining = paid._money(min(limits))
-        require(remaining > money["held_pico"], "Insufficient remaining funds")
+        offset = paid.historical_wallet_offset(db, delta) if serial_near else 0
+        require(
+            remaining > 0 and remaining + offset > money["held_pico"],
+            "Insufficient remaining funds",
+        )
         db.execute(
             "INSERT OR REPLACE INTO paid_metadata VALUES('429_dispatch_limit_pico',?)",
             (str(money["confirmed_pico"] + remaining),),
@@ -760,7 +764,7 @@ def live(args):
         if args.recover:
             paid.reconcile_pending_429(ledger)
         x.promote(STUDY, d)
-        capacity(ledger)
+        capacity(ledger, serial_near=args.near_only)
         try:
             failed = []
             unverified = held.copy()
