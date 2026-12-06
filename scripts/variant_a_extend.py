@@ -483,8 +483,17 @@ def isolated_rate_limit(study, d, jobs):
     return rid if row["episode_id"] in affected else None
 
 
-def review_timeouts(study, d, jobs):
-    """Handle only previously observed, output-free GLM failure classes in this block."""
+def known_delivery_error(actor, route, code):
+    """Only refer documented actor, route and error combinations for full review."""
+    return (actor, route, code) in {
+        (glm.ACTOR, glm.TARGET, "unexpected_http_200"),
+        (glm.ACTOR, glm.TARGET, "unexpected_http_503"),
+        ("mistralai/ministral-14b-2512", "mistral/zdr", "unexpected_http_520"),
+    }
+
+
+def review_delivery(study, d, jobs):
+    """Verify drained interruptions against wire evidence and remote records."""
     from scripts import variant_a_extension_undelivered as missing
 
     ledger = study / x.history.LEDGER
@@ -513,17 +522,14 @@ def review_timeouts(study, d, jobs):
     with x.history.db(ledger) as db:
         for rid in ids:
             r = db.execute("SELECT * FROM paid_requests WHERE id=?", (rid,)).fetchone()
-            if (
-                r["actor_id"] != glm.ACTOR
-                or r["route_tag"] != glm.TARGET
-                or r["episode_id"] not in interrupted
-                or r["error_code"] != "unexpected_http_200"
+            if r["episode_id"] not in interrupted or not known_delivery_error(
+                r["actor_id"], r["route_tag"], r["error_code"]
             ):
                 return False
-    announce(study, "extension_timeout_review", request_ids=ids)
+    announce(study, "extension_delivery_review", request_ids=ids)
     result = missing.reconcile_drained(study, ids=ids)
-    require(result["status"] == "quarantined", "Timeout review incomplete")
-    announce(study, "extension_timeout_verified", request_ids=ids)
+    require(result["status"] == "quarantined", "Delivery review incomplete")
+    announce(study, "extension_delivery_verified", request_ids=ids)
     return True
 
 
@@ -550,7 +556,7 @@ def run_block(study, d, label, jobs, run, args):
                 raise
             rid = isolated_rate_limit(study, d, jobs)
             if rid is None:
-                if not review_timeouts(study, d, jobs):
+                if not review_delivery(study, d, jobs):
                     raise
                 outstanding = {job for _, job in pending(study, d)}
                 jobs = [job for job in jobs if job in outstanding]

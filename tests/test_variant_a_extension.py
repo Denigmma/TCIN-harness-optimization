@@ -354,3 +354,15 @@ def test_near_spacing_uses_elapsed_time(monkeypatch):
     clock[0] += 36
     paid._pace_near()
     assert sleeps == [25.0]
+
+
+def test_delivery_review_is_bound_to_actor_route_and_error():
+    """Unknown combinations must still stop for manual inspection."""
+    glm = run.glm
+    check = run.known_delivery_error
+    mistral = "mistralai/ministral-14b-2512"
+    assert check(glm.ACTOR, glm.TARGET, "unexpected_http_503")
+    assert check(mistral, "mistral/zdr", "unexpected_http_520")
+    assert not check(glm.ACTOR, "near-ai/fp8", "unexpected_http_503")
+    assert not check(glm.ACTOR, glm.TARGET, "unexpected_http_520")
+    assert not check(mistral, "mistral/zdr", "unexpected_http_200")
