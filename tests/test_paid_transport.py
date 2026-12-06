@@ -1233,6 +1233,11 @@ def test_old_rate_refusal_adjusts_cash_only_with_exact_evidence(monkeypatch):
     db.execute("UPDATE paid_requests SET id=22931")
     db.execute("UPDATE paid_audits SET request_id=22931")
     assert pt.historical_wallet_offset(db, 0) == 0
+    db.execute(
+        "INSERT INTO paid_audits VALUES(NULL,22931,'serial_cash_generation_get',?,?)",
+        (json.dumps({"http_status": 404, "generation_id": "gen-a"}), 22000),
+    )
+    assert pt.historical_wallet_offset(db, 0) == 150000000000
     db.execute("UPDATE paid_requests SET id=1")
     db.execute("UPDATE paid_audits SET request_id=1")
     db.execute(

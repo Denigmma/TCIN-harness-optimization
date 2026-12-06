@@ -364,15 +364,15 @@ def historical_wallet_offset(con, key_delta):
     for rid, gen, reserve in con.execute(
         """
         SELECT id,generation_id,reserved_pico FROM paid_requests
-        WHERE id<=22930 AND status='quarantined_429' AND error_code='unexpected_http_429'
+        WHERE id<=71131 AND status='quarantined_429' AND error_code='unexpected_http_429'
         AND cost_pico IS NULL AND response_json IS NULL AND usage_json IS NULL
-        AND generation_id IS NOT NULL AND created_utc<?""",
-        (time.time() - 86400,),
+        AND generation_id IS NOT NULL AND created_utc < CASE WHEN id<=22930 THEN ? ELSE ? END""",
+        (time.time() - 86400, time.time() - 6 * 3600),
     ):
         events = list(
             con.execute(
                 """SELECT event,details_json,created_utc FROM paid_audits
-            WHERE request_id=? AND event IN ('unknown','429_generation_get') ORDER BY id""",
+            WHERE request_id=? AND event IN ('unknown','429_generation_get','serial_cash_generation_get') ORDER BY id""",
                 (rid,),
             )
         )
@@ -388,6 +388,14 @@ def historical_wallet_offset(con, key_delta):
         ]
         if len(wires) != 1 or len(gets) < 2 or gets[-1][1] - gets[0][1] < 60:
             continue
+        extra = [
+            (json.loads(raw), at)
+            for kind, raw, at in events
+            if kind == "serial_cash_generation_get"
+        ]
+        if rid > 22930 and (not extra or extra[-1][1] - gets[-1][1] < 5 * 3600):
+            continue
+        gets.extend(extra)
         wire = wires[0]
         if (
             wire.get("http_status") == wire.get("error_code") == 429
@@ -405,7 +413,21 @@ def historical_wallet_offset(con, key_delta):
 
 def serial_wallet(con, key, baseline):
     """Read live cash and the key counter again before every last-block send."""
-    status = read_key_status(key)
+    confirmed = con.execute(
+        "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
+    ).fetchone()[0]
+    for pause in (0, 10, 20, 30, 30):
+        if pause:
+            time.sleep(pause)
+        status = read_key_status(key)
+        delta = _money(status["usage"]) - baseline["key_usage"]
+        if abs(delta - confirmed) <= 10**6 or delta > confirmed:
+            break
+    if abs(delta - confirmed) > 10**6:
+        print(
+            "Serial wallet hold: key counter and ledger not yet reconciled", flush=True
+        )
+        raise PaidError("Serial key counter mismatch")
     balance = read_credit_status(key)
     if (
         status.get("limit_remaining") is None
@@ -415,11 +437,7 @@ def serial_wallet(con, key, baseline):
     ):
         raise PaidError("Final serial dispatch requires a positive verified balance")
     remaining = _money(min(status["limit_remaining"], balance["remaining"]))
-    delta = _money(status["usage"]) - baseline["key_usage"]
     offset = historical_wallet_offset(con, delta)
-    confirmed = con.execute(
-        "SELECT coalesce(sum(cost_pico),0) FROM paid_requests"
-    ).fetchone()[0]
     return confirmed + remaining + offset, {
         "cash_pico": remaining,
         "historical_wallet_offset_pico": offset,
@@ -1611,6 +1629,11 @@ class PaidClient:
             ):
                 if window is not None and window.active:
                     raise _WaitForSettlement
+                if serial:
+                    print(
+                        "Serial wallet hold: insufficient unreserved allowance",
+                        flush=True,
+                    )
                 raise PaidError("Insufficient unreserved study allowance")
             account_evidence = dict(wallet_evidence)
             if window is not None:
