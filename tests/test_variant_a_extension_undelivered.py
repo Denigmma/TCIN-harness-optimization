@@ -68,7 +68,19 @@ def group(tmp_path, monkeypatch, request):
         monkeypatch.setitem(
             p.ROUTES,
             actor,
-            p.Route("mistral/zdr", "Mistral", actor, ".2", ".2", ".2", ".2", 260000),
+            p.Route(
+                *(
+                    ("siliconflow/fp8", "SiliconFlow")
+                    if actor.startswith("z-ai/")
+                    else ("mistral/zdr", "Mistral")
+                ),
+                actor,
+                ".2",
+                ".2",
+                ".2",
+                ".2",
+                260000,
+            ),
         )
     route = p.ROUTES[actor]
     scopes = [
@@ -129,7 +141,11 @@ def group(tmp_path, monkeypatch, request):
             gen = f"gen-original-{rid}"
             api = "responses" if i == 1 else "chat/completions"
             payload, bound, *_ = p._prepared(_payload(i), actor, route, api, 600)
-            status = 520 if upstream and i == 0 else 200
+            status = (
+                (503 if actor.startswith("z-ai/") else 520)
+                if upstream and i == 0
+                else 200
+            )
             reason = f"unexpected_http_{status}"
             db.execute(
                 sql,
@@ -153,9 +169,9 @@ def group(tmp_path, monkeypatch, request):
                 if i == 1
                 else {"id": gen, "error": {"code": 504, "message": "timeout"}}
             )
-            if status == 520:
+            if status in (503, 520):
                 body["error"] = {
-                    "code": 520,
+                    "code": status,
                     "message": "Provider returned error",
                     "metadata": {"provider_name": route.provider},
                 }
@@ -336,10 +352,18 @@ def test_interrupted_read_requires_review(group, monkeypatch):
     assert not group.sends
 
 
-@pytest.mark.parametrize("group", ["mistralai/ministral-14b-2512"], indirect=True)
-def test_typed_mistral_520_preserves_hold_and_checks_again(group):
+@pytest.mark.parametrize(
+    ("group", "code", "provider"),
+    [
+        ("mistralai/ministral-14b-2512", 520, "mistral"),
+        ("z-ai/glm-5.3-flash", 503, "siliconflow"),
+    ],
+    indirect=["group"],
+)
+def test_typed_upstream_preserves_hold_and_checks_again(group, code, provider):
     assert (
-        repair.inspect(group.study)["requests"][0]["incident"] == "unexpected_http_520"
+        repair.inspect(group.study)["requests"][0]["incident"]
+        == f"unexpected_http_{code}"
     )
     repair.reconcile(group.study, ids=IDS[:1], api_key=t.KEY)
     assert send(group, 0) == send(group, 0)
@@ -350,7 +374,7 @@ def test_typed_mistral_520_preserves_hold_and_checks_again(group):
         assert old["cost_pico"] is None
         assert old["reserved_pico"] == p._record_ceiling(db, old)
         assert u.isolated(db, old)
-        assert u.incident(db, old)["incident"] == "mistral_upstream_http_520"
+        assert u.incident(db, old)["incident"] == f"{provider}_upstream_http_{code}"
         assert not u.can_retry(db, old)
 
 

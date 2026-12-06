@@ -64,7 +64,11 @@ def _cohort(db, design, ids):
         events = rates._events(db, rid, "unknown")
         wire = events[0][1]["wire"]
         require(
-            (wire.get("has_output") is False or info.get("historical_46170") is True)
+            (
+                wire.get("has_output") is False
+                or info.get("historical_46170") is True
+                or info.get("historical_54259") is True
+            )
             and (
                 not wire.get("explicit_wait_header_present")
                 or "retry_after_seconds" in wire

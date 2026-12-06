@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 
 # Keep the original ledger codes for replay compatibility. The evidence records
-# the actual HTTP status separately for Mistral upstream failures.
+# the actual HTTP status separately for upstream failures.
 STATUS = "quarantined_undelivered_504"
 SNAPSHOT = "undelivered_504_snapshot"
 RETRY = "retry_undelivered_504"
@@ -68,18 +68,22 @@ def extension_case(con, row):
     )
 
 
-def _mistral_520(con, row, wire):
+def _upstream_failure(con, row, wire):
     """Recognize a signed-off historical error or a fully typed new error.
 
-    A 520 is never delivered by PaidClient. The original receipt predates
+    A 503 or 520 is never delivered by PaidClient. The original receipt predates
     output and cooldown flags for this HTTP status. Bind that exception to
     the exact witnessed record. Missing flags are unknown, never false.
     """
+    status = wire["http_status"]
+    allowed = {
+        520: ("mistralai/ministral-14b-2512", "mistral/zdr", "Mistral"),
+        503: ("z-ai/glm-5.3-flash", "siliconflow/fp8", "SiliconFlow"),
+    }
+    provider = wire.get("provider_name")
     if (
-        row["actor_id"] != "mistralai/ministral-14b-2512"
-        or row["route_tag"] != "mistral/zdr"
+        (row["actor_id"], row["route_tag"], provider) != allowed.get(status)
         or row["input_tokens"] is not None
-        or wire.get("provider_name") != "Mistral"
         or wire.get("sanitized_message")
         != "The upstream provider rejected the request."
         or con.execute(
@@ -90,18 +94,34 @@ def _mistral_520(con, row, wire):
     ):
         return None
     historical = (
-        row["id"] == 46170
-        and row["episode_id"]
-        == "variant-a-v1/ordinary/mistralai/ministral-14b-2512/langgraph/qwen3-4b/extend-calendar-book-03"
-        and row["turn"] == 1
-        and row["ordinal"] == 3
-        and row["payload_sha256"]
-        == "937f7f5b28edfa2c4cfb1973a651c2ebe04cebdb12c65b71a3ac6fccf4bc98d8"
-        and _hash(row["generation_id"])
-        == "4635c68d7868f35b0befd32c1ccd912ddd8139943fbad4942e3f0fab692afd22"
-        and wire["body_sha256"]
-        == "d0f84c7f82ba11a01495aeb61f95b26a91f6d07a640200270e24d6d91422710e"
-        and wire.get("bytes") == 479
+        (
+            row["id"] == 46170
+            and row["episode_id"]
+            == "variant-a-v1/ordinary/mistralai/ministral-14b-2512/langgraph/qwen3-4b/extend-calendar-book-03"
+            and row["turn"] == 1
+            and row["ordinal"] == 3
+            and row["payload_sha256"]
+            == "937f7f5b28edfa2c4cfb1973a651c2ebe04cebdb12c65b71a3ac6fccf4bc98d8"
+            and _hash(row["generation_id"])
+            == "4635c68d7868f35b0befd32c1ccd912ddd8139943fbad4942e3f0fab692afd22"
+            and wire["body_sha256"]
+            == "d0f84c7f82ba11a01495aeb61f95b26a91f6d07a640200270e24d6d91422710e"
+            and wire.get("bytes") == 479
+        )
+        or (
+            row["id"] == 54259
+            and row["episode_id"]
+            == "variant-a-v1/ordinary/z-ai/glm-5.3-flash/native/qwen3-8b/extend-stock-reconcile-05"
+            and row["turn"] == 1
+            and row["ordinal"] == 3
+            and row["payload_sha256"]
+            == "8bf73f9d307ad3c9d416791b657a43fb57f63c7dfa8a8a714a9643ad680230bd"
+            and _hash(row["generation_id"])
+            == "7cc97d94dfc1177d882c23dcd127794ad9ee66a83a5e5d9d1c1ea2a061c0fdd5"
+            and wire["body_sha256"]
+            == "b69b2773d547bea34badacd150eacce27b8acfba62e3d351d6d7908c82e53775"
+            and wire.get("bytes") == 552
+        )
         and set(wire)
         == {
             "http_status",
@@ -116,13 +136,13 @@ def _mistral_520(con, row, wire):
         }
     )
     if not historical and not (
-        wire.get("upstream_520_receipt_version") == 1
+        wire.get(f"upstream_{status}_receipt_version") == 1
         and wire.get("has_output") is False
         and wire.get("usable_actor_output") is False
         and wire.get("usage_present") is False
         and wire.get("conflicting_generation_ids") is False
         and wire.get("reported_model") in {None, row["actor_id"]}
-        and wire.get("reported_provider") in {None, "Mistral"}
+        and wire.get("reported_provider") in {None, provider}
         and "reported_error_type" not in wire
         and (
             wire.get("explicit_wait_header_present") is False
@@ -132,8 +152,8 @@ def _mistral_520(con, row, wire):
     ):
         return None
     return {
-        "incident": "mistral_upstream_http_520",
-        "historical_46170": historical,
+        "incident": f"{provider.lower()}_upstream_http_{status}",
+        ("historical_46170" if status == 520 else "historical_54259"): historical,
         "wire_output_observed": None if historical else False,
         "wire_cooldown_recorded": not historical,
         "returned_to_harness": False,
@@ -147,9 +167,11 @@ def incident(con, row):
     if not row or row["error_code"] not in {
         "unexpected_http_200",
         "unexpected_http_520",
+        "unexpected_http_503",
     }:
         return None
-    upstream = row["error_code"] == "unexpected_http_520"
+    status = int(row["error_code"].rsplit("_", 1)[1])
+    upstream = status != 200
     extended = extension_case(con, row)
     if (
         row["status"] not in {"unknown", STATUS}
@@ -194,8 +216,8 @@ def incident(con, row):
     if not (
         detail.get("reason") == row["error_code"]
         and not detail.get("malformed_cost")
-        and wire.get("http_status") == (520 if upstream else 200)
-        and wire.get("error_code") == (520 if upstream else 504)
+        and wire.get("http_status") == status
+        and wire.get("error_code") == (status if upstream else 504)
         and wire.get("response_type") == "json_error"
         and wire.get("generation_id") == row["generation_id"]
         and wire.get("content_type") in {"application/json", "application/problem+json"}
@@ -204,7 +226,7 @@ def incident(con, row):
         and re.fullmatch(r"[0-9a-f]{64}", str(wire.get("body_sha256", "")))
     ):
         return None
-    evidence = _mistral_520(con, row, wire) if upstream else {}
+    evidence = _upstream_failure(con, row, wire) if upstream else {}
     if evidence is None:
         return None
     legacy = (

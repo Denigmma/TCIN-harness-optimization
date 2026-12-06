@@ -224,7 +224,11 @@ def effective_rows(rows):
                 and (
                     attempt != 2
                     or previous.get("error_code")
-                    not in {"unexpected_http_200", "unexpected_http_520"}
+                    not in {
+                        "unexpected_http_200",
+                        "unexpected_http_520",
+                        "unexpected_http_503",
+                    }
                 )
                 or previous["status"] == "rejected"
                 and previous.get("cost_pico") not in (0, None)
@@ -944,7 +948,9 @@ def _wire_evidence(headers, raw, body, status):
             )
         )
     )
-    upstream = status == 520 and isinstance(error, dict) and error.get("code") == 520
+    upstream = (
+        status in (503, 520) and isinstance(error, dict) and error.get("code") == status
+    )
     if timeout or price_error or upstream:
         ids = {
             x
@@ -979,7 +985,7 @@ def _wire_evidence(headers, raw, body, status):
                 )
         info.update(
             **(
-                {"upstream_520_receipt_version": 1}
+                {f"upstream_{status}_receipt_version": 1}
                 if upstream
                 else {"timeout_receipt_version": 1}
                 if timeout
@@ -1668,9 +1674,13 @@ class PaidClient:
             typed_timeout = (audit_details or {}).get("wire", {}).get(
                 "timeout_receipt_version"
             ) == 1
-            typed_upstream = (audit_details or {}).get("wire", {}).get(
-                "upstream_520_receipt_version"
-            ) == 1
+            typed_upstream = any(
+                (audit_details or {})
+                .get("wire", {})
+                .get(f"upstream_{code}_receipt_version")
+                == 1
+                for code in (503, 520)
+            )
             typed_responses = (audit_details or {}).get("wire", {}).get(
                 "responses_receipt_version"
             ) == 1
