@@ -1,0 +1,9 @@
+condition,population,n,passes,success
+harrier-0.6b,Qwen,299,52,0.17391304
+harrier-0.6b,other,1622,444,0.27373613
+qwen3-4b,Qwen,299,48,0.16053512
+qwen3-4b,other,1622,451,0.27805179
+qwen3-8b,Qwen,299,67,0.22408027
+qwen3-8b,other,1622,445,0.27435265
+silence,Qwen,299,54,0.18060201
+silence,other,1622,449,0.27681874

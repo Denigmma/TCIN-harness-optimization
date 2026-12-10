@@ -1,0 +1,511 @@
+group,level,condition,n,control,passes,win,loss,both,neither,delta_pp,low,high,shorter,same,longer,calls_delta
+all,all,harrier-0.6b,2880,567,568,100,99,468,2213,0.034722222,-0.83333333,0.86805556,765,1373,742,-0.025347222
+all,all,qwen3-4b,2880,567,551,93,109,458,2220,-0.55555556,-1.875,0.45138889,811,1330,739,-0.0125
+all,all,qwen3-8b,2880,567,603,120,84,483,2193,1.25,-0.38194444,3.1944444,724,1320,836,0.12534722
+actor,anthropic/claude-haiku-5.5,harrier-0.6b,320,105,101,2,6,99,213,-1.25,-3.125,0,38,249,33,-0.0375
+actor,deepseek/deepseek-v4.1-flash,harrier-0.6b,320,94,94,8,8,86,218,0,-0.9375,0.9375,92,143,85,-0.009375
+actor,google/gemma-4-26b-a4b-it,harrier-0.6b,320,79,75,3,7,72,238,-1.25,-3.4375,0,76,186,58,-0.0625
+actor,meta-llama/llama-4-scout,harrier-0.6b,320,9,15,11,5,4,300,1.875,0,5,97,128,95,-0.125
+actor,mistralai/ministral-14b-2512,harrier-0.6b,320,6,9,6,3,3,308,0.9375,0,2.8125,80,163,77,-0.103125
+actor,openai/gpt-6-luna,harrier-0.6b,320,107,103,17,21,86,196,-1.25,-5.3125,1.875,97,149,74,-0.090625
+actor,qwen/qwen3-14b,harrier-0.6b,320,25,36,25,14,11,270,3.4375,0,7.8125,103,109,108,-0.009375
+actor,qwen/qwen3-32b,harrier-0.6b,320,49,47,15,17,32,256,-0.625,-3.75,2.5,91,135,94,0.040625
+actor,z-ai/glm-5.3-flash,harrier-0.6b,320,93,88,13,18,75,214,-1.5625,-3.4375,0.3125,91,111,118,0.16875
+actor,anthropic/claude-haiku-5.5,qwen3-4b,320,105,101,2,6,99,213,-1.25,-3.4375,0.625,35,240,45,0.015625
+actor,deepseek/deepseek-v4.1-flash,qwen3-4b,320,94,88,8,14,80,218,-1.875,-6.5625,1.25,105,131,84,-0.096875
+actor,google/gemma-4-26b-a4b-it,qwen3-4b,320,79,78,5,6,73,236,-0.3125,-0.9375,0,79,186,55,-0.003125
+actor,meta-llama/llama-4-scout,qwen3-4b,320,9,14,8,3,6,303,1.5625,0,3.4375,93,126,101,0.209375
+actor,mistralai/ministral-14b-2512,qwen3-4b,320,6,6,5,5,1,309,0,-0.9375,0.9375,55,176,89,0.284375
+actor,openai/gpt-6-luna,qwen3-4b,320,107,106,13,14,93,200,-0.3125,-2.5,2.5,110,134,76,-0.1375
+actor,qwen/qwen3-14b,qwen3-4b,320,25,31,20,14,11,275,1.875,0,4.6875,131,96,93,-0.3625
+actor,qwen/qwen3-32b,qwen3-4b,320,49,39,15,25,24,256,-3.125,-10.9375,2.1875,106,122,92,-0.10625
+actor,z-ai/glm-5.3-flash,qwen3-4b,320,93,88,17,22,71,210,-1.5625,-4.6875,1.25,97,119,104,0.084375
+actor,anthropic/claude-haiku-5.5,qwen3-8b,320,105,101,4,8,97,211,-1.25,-3.125,0,44,227,49,0
+actor,deepseek/deepseek-v4.1-flash,qwen3-8b,320,94,96,8,6,88,218,0.625,-0.625,2.1875,92,134,94,-0.009375
+actor,google/gemma-4-26b-a4b-it,qwen3-8b,320,79,79,6,6,73,235,0,-0.9375,0.9375,70,186,64,-0.0625
+actor,meta-llama/llama-4-scout,qwen3-8b,320,9,14,9,4,5,302,1.5625,-0.625,4.6875,93,131,96,0.125
+actor,mistralai/ministral-14b-2512,qwen3-8b,320,6,6,5,5,1,309,0,-1.5625,1.25,55,142,123,0.475
+actor,openai/gpt-6-luna,qwen3-8b,320,107,105,11,13,94,202,-0.625,-3.4375,2.1875,93,145,82,-0.03125
+actor,qwen/qwen3-14b,qwen3-8b,320,25,50,34,9,16,261,7.8125,1.25,15.9375,88,116,116,0.309375
+actor,qwen/qwen3-32b,qwen3-8b,320,49,64,29,14,35,242,4.6875,-0.625,10.9375,78,141,101,0.284375
+actor,z-ai/glm-5.3-flash,qwen3-8b,320,93,88,14,19,74,213,-1.5625,-4.0625,0.9375,111,98,111,0.0375
+harness,claude-agent-sdk,harrier-0.6b,720,132,131,21,22,110,567,-0.13888889,-1.1111111,0.97222222,202,340,178,-0.088888889
+harness,codex-cli,harrier-0.6b,720,136,129,23,30,106,561,-0.97222222,-1.9444444,0.13888889,189,339,192,0.040277778
+harness,langgraph,harrier-0.6b,720,149,155,29,23,126,542,0.83333333,-1.1111111,2.9166667,175,358,187,0.0125
+harness,native,harrier-0.6b,720,150,153,27,24,126,543,0.41666667,-0.83333333,1.6666667,199,336,185,-0.065277778
+harness,claude-agent-sdk,qwen3-4b,720,132,126,16,22,110,572,-0.83333333,-2.0833333,0.41666667,178,343,199,0.20972222
+harness,codex-cli,qwen3-4b,720,136,122,21,35,101,563,-1.9444444,-5.4166667,0.83333333,227,320,173,-0.14305556
+harness,langgraph,qwen3-4b,720,149,153,29,25,124,542,0.55555556,-0.55555556,1.8055556,213,322,185,-0.12777778
+harness,native,qwen3-4b,720,150,150,27,27,123,543,0,-1.8055556,1.9444444,193,345,182,0.011111111
+harness,claude-agent-sdk,qwen3-8b,720,132,138,24,18,114,564,0.83333333,-0.97222222,2.7777778,170,347,203,0.19444444
+harness,codex-cli,qwen3-8b,720,136,138,27,25,111,557,0.27777778,-2.2222222,3.6111111,180,325,215,0.11527778
+harness,langgraph,qwen3-8b,720,149,162,32,19,130,539,1.8055556,-0.97222222,4.5833333,194,327,199,0.094444444
+harness,native,qwen3-8b,720,150,165,37,22,128,533,2.0833333,-0.41666667,4.7222222,180,321,219,0.097222222
+family,calendar-book,harrier-0.6b,288,3,3,2,2,1,283,0,,,83,104,101,0.086805556
+family,calendar-reschedule,harrier-0.6b,288,1,1,1,1,0,286,0,,,99,123,66,-0.39236111
+family,code-repair,harrier-0.6b,288,148,147,19,20,128,121,-0.34722222,,,66,159,63,-0.10416667
+family,draft-revise,harrier-0.6b,288,6,4,4,6,0,278,-0.69444444,,,81,119,88,-0.072916667
+family,handoff,harrier-0.6b,288,0,0,0,0,0,288,0,,,94,83,111,0.27083333
+family,invoice-audit,harrier-0.6b,288,189,192,29,26,163,70,1.0416667,,,76,149,63,0.076388889
+family,service-amend,harrier-0.6b,288,9,7,7,9,0,272,-0.69444444,,,94,110,84,-0.086805556
+family,service-book,harrier-0.6b,288,19,11,5,13,6,264,-2.7777778,,,71,150,67,-0.041666667
+family,source-search,harrier-0.6b,288,14,17,13,10,4,261,1.0416667,,,43,201,44,0.010416667
+family,stock-reconcile,harrier-0.6b,288,178,186,20,12,166,90,2.7777778,,,58,175,55,0
+family,calendar-book,qwen3-4b,288,3,2,2,3,0,283,-0.34722222,,,90,103,95,0.079861111
+family,calendar-reschedule,qwen3-4b,288,1,1,1,1,0,286,0,,,98,118,72,-0.21527778
+family,code-repair,qwen3-4b,288,148,146,23,25,123,117,-0.69444444,,,76,154,58,-0.065972222
+family,draft-revise,qwen3-4b,288,6,9,8,5,1,274,1.0416667,,,94,98,96,0.09375
+family,handoff,qwen3-4b,288,0,0,0,0,0,288,0,,,97,87,104,0.038194444
+family,invoice-audit,qwen3-4b,288,189,174,21,36,153,78,-5.2083333,,,84,148,56,-0.090277778
+family,service-amend,qwen3-4b,288,9,5,3,7,2,276,-1.3888889,,,97,108,83,0.041666667
+family,service-book,qwen3-4b,288,19,16,6,9,10,263,-1.0416667,,,63,135,90,0.15277778
+family,source-search,qwen3-4b,288,14,15,9,8,6,265,0.34722222,,,53,196,39,-0.11458333
+family,stock-reconcile,qwen3-4b,288,178,183,20,15,163,90,1.7361111,,,59,183,46,-0.045138889
+family,calendar-book,qwen3-8b,288,3,2,1,2,1,284,-0.34722222,,,87,88,113,0.18055556
+family,calendar-reschedule,qwen3-8b,288,1,2,2,1,0,285,0.34722222,,,95,129,64,-0.25
+family,code-repair,qwen3-8b,288,148,162,34,20,128,106,4.8611111,,,62,126,100,0.35416667
+family,draft-revise,qwen3-8b,288,6,5,5,6,0,277,-0.34722222,,,71,116,101,0.20833333
+family,handoff,qwen3-8b,288,0,1,1,0,0,287,0.34722222,,,91,90,107,0.31944444
+family,invoice-audit,qwen3-8b,288,189,196,23,16,173,76,2.4305556,,,65,150,73,0.14583333
+family,service-amend,qwen3-8b,288,9,6,4,7,2,275,-1.0416667,,,90,104,94,0.12847222
+family,service-book,qwen3-8b,288,19,15,8,12,7,261,-1.3888889,,,69,142,77,0.125
+family,source-search,qwen3-8b,288,14,12,7,9,5,267,-0.69444444,,,48,201,39,-0.09375
+family,stock-reconcile,qwen3-8b,288,178,202,35,11,167,75,8.3333333,,,46,174,68,0.13541667
+population,Qwen,harrier-0.6b,640,74,83,40,31,43,526,1.40625,-1.25,4.53125,194,244,202,0.015625
+population,other,harrier-0.6b,2240,493,485,60,68,425,1687,-0.35714286,-1.3392857,0.53571429,571,1129,540,-0.037053571
+population,Qwen,qwen3-4b,640,74,70,35,39,35,531,-0.625,-4.6875,2.5,237,218,185,-0.234375
+population,other,qwen3-4b,2240,493,481,58,70,423,1689,-0.53571429,-1.4285714,0.26785714,574,1112,554,0.050892857
+population,Qwen,qwen3-8b,640,74,114,63,23,51,503,6.25,0.3125,13.28125,166,257,217,0.296875
+population,other,qwen3-8b,2240,493,489,57,61,432,1690,-0.17857143,-0.80357143,0.44642857,558,1063,619,0.076339286
+actor+harness,anthropic/claude-haiku-5.5 / claude-agent-sdk,harrier-0.6b,80,25,24,0,1,24,55,-1.25,,,10,58,12,-0.0375
+actor+harness,anthropic/claude-haiku-5.5 / codex-cli,harrier-0.6b,80,24,25,1,0,24,55,1.25,,,10,61,9,-0.0125
+actor+harness,anthropic/claude-haiku-5.5 / langgraph,harrier-0.6b,80,27,27,1,1,26,52,0,,,7,66,7,-0.0125
+actor+harness,anthropic/claude-haiku-5.5 / native,harrier-0.6b,80,29,25,0,4,25,51,-5,,,11,64,5,-0.0875
+actor+harness,deepseek/deepseek-v4.1-flash / claude-agent-sdk,harrier-0.6b,80,25,22,2,5,20,53,-3.75,,,29,31,20,-0.2625
+actor+harness,deepseek/deepseek-v4.1-flash / codex-cli,harrier-0.6b,80,23,22,1,2,21,56,-1.25,,,22,34,24,0.3375
+actor+harness,deepseek/deepseek-v4.1-flash / langgraph,harrier-0.6b,80,23,25,3,1,22,54,2.5,,,18,41,21,0.1125
+actor+harness,deepseek/deepseek-v4.1-flash / native,harrier-0.6b,80,23,25,2,0,23,55,2.5,,,23,37,20,-0.225
+actor+harness,google/gemma-4-26b-a4b-it / claude-agent-sdk,harrier-0.6b,80,21,19,0,2,19,59,-2.5,,,14,49,17,0.05
+actor+harness,google/gemma-4-26b-a4b-it / codex-cli,harrier-0.6b,80,21,21,1,1,20,58,0,,,20,47,13,-0.0375
+actor+harness,google/gemma-4-26b-a4b-it / langgraph,harrier-0.6b,80,19,17,0,2,17,61,-2.5,,,19,43,18,0
+actor+harness,google/gemma-4-26b-a4b-it / native,harrier-0.6b,80,18,18,2,2,16,60,0,,,23,47,10,-0.2625
+actor+harness,meta-llama/llama-4-scout / claude-agent-sdk,harrier-0.6b,80,0,2,2,0,0,78,2.5,,,18,47,15,-0.1
+actor+harness,meta-llama/llama-4-scout / codex-cli,harrier-0.6b,80,0,0,0,0,0,80,0,,,24,31,25,-0.2875
+actor+harness,meta-llama/llama-4-scout / langgraph,harrier-0.6b,80,6,8,5,3,3,69,2.5,,,29,28,23,-0.1625
+actor+harness,meta-llama/llama-4-scout / native,harrier-0.6b,80,3,5,4,2,1,73,2.5,,,26,22,32,0.05
+actor+harness,mistralai/ministral-14b-2512 / claude-agent-sdk,harrier-0.6b,80,0,1,1,0,0,79,1.25,,,25,35,20,-0.2375
+actor+harness,mistralai/ministral-14b-2512 / codex-cli,harrier-0.6b,80,5,5,3,3,2,72,0,,,14,50,16,0.05
+actor+harness,mistralai/ministral-14b-2512 / langgraph,harrier-0.6b,80,1,1,0,0,1,79,0,,,14,45,21,-0.1125
+actor+harness,mistralai/ministral-14b-2512 / native,harrier-0.6b,80,0,2,2,0,0,78,2.5,,,27,33,20,-0.1125
+actor+harness,openai/gpt-6-luna / claude-agent-sdk,harrier-0.6b,80,27,27,3,3,24,50,0,,,31,36,13,-0.3875
+actor+harness,openai/gpt-6-luna / codex-cli,harrier-0.6b,80,23,18,2,7,16,55,-6.25,,,23,35,22,0.0375
+actor+harness,openai/gpt-6-luna / langgraph,harrier-0.6b,80,28,27,5,6,22,47,-1.25,,,21,38,21,0.05
+actor+harness,openai/gpt-6-luna / native,harrier-0.6b,80,29,31,7,5,24,44,2.5,,,22,40,18,-0.0625
+actor+harness,qwen/qwen3-14b / claude-agent-sdk,harrier-0.6b,80,3,4,4,3,0,73,1.25,,,29,25,26,-0.05
+actor+harness,qwen/qwen3-14b / codex-cli,harrier-0.6b,80,8,10,7,5,3,65,2.5,,,28,29,23,-0.1625
+actor+harness,qwen/qwen3-14b / langgraph,harrier-0.6b,80,8,13,9,4,4,63,6.25,,,23,27,30,0.225
+actor+harness,qwen/qwen3-14b / native,harrier-0.6b,80,6,9,5,2,4,69,3.75,,,23,28,29,-0.05
+actor+harness,qwen/qwen3-32b / claude-agent-sdk,harrier-0.6b,80,6,8,6,4,2,68,2.5,,,26,28,26,0.1
+actor+harness,qwen/qwen3-32b / codex-cli,harrier-0.6b,80,15,11,1,5,10,64,-5,,,22,31,27,0.1125
+actor+harness,qwen/qwen3-32b / langgraph,harrier-0.6b,80,12,14,5,3,9,63,2.5,,,19,40,21,0.075
+actor+harness,qwen/qwen3-32b / native,harrier-0.6b,80,16,14,3,5,11,61,-2.5,,,24,36,20,-0.125
+actor+harness,z-ai/glm-5.3-flash / claude-agent-sdk,harrier-0.6b,80,25,24,3,4,21,52,-1.25,,,20,31,29,0.125
+actor+harness,z-ai/glm-5.3-flash / codex-cli,harrier-0.6b,80,17,17,7,7,10,56,0,,,26,21,33,0.325
+actor+harness,z-ai/glm-5.3-flash / langgraph,harrier-0.6b,80,25,23,1,3,22,54,-2.5,,,25,30,25,-0.0625
+actor+harness,z-ai/glm-5.3-flash / native,harrier-0.6b,80,26,24,2,4,22,52,-2.5,,,20,29,31,0.2875
+actor+harness,anthropic/claude-haiku-5.5 / claude-agent-sdk,qwen3-4b,80,25,24,0,1,24,55,-1.25,,,10,57,13,0
+actor+harness,anthropic/claude-haiku-5.5 / codex-cli,qwen3-4b,80,24,24,0,0,24,56,0,,,12,55,13,0.0125
+actor+harness,anthropic/claude-haiku-5.5 / langgraph,qwen3-4b,80,27,26,1,2,25,52,-1.25,,,11,63,6,-0.125
+actor+harness,anthropic/claude-haiku-5.5 / native,qwen3-4b,80,29,27,1,3,26,50,-2.5,,,2,65,13,0.175
+actor+harness,deepseek/deepseek-v4.1-flash / claude-agent-sdk,qwen3-4b,80,25,24,3,4,21,52,-1.25,,,26,30,24,-0.025
+actor+harness,deepseek/deepseek-v4.1-flash / codex-cli,qwen3-4b,80,23,19,2,6,17,55,-5,,,30,34,16,-0.2375
+actor+harness,deepseek/deepseek-v4.1-flash / langgraph,qwen3-4b,80,23,23,2,2,21,55,0,,,22,36,22,-0.2625
+actor+harness,deepseek/deepseek-v4.1-flash / native,qwen3-4b,80,23,22,1,2,21,56,-1.25,,,27,31,22,0.1375
+actor+harness,google/gemma-4-26b-a4b-it / claude-agent-sdk,qwen3-4b,80,21,18,0,3,18,59,-3.75,,,14,48,18,0.3
+actor+harness,google/gemma-4-26b-a4b-it / codex-cli,qwen3-4b,80,21,20,0,1,20,59,-1.25,,,20,49,11,-0.125
+actor+harness,google/gemma-4-26b-a4b-it / langgraph,qwen3-4b,80,19,20,2,1,18,59,1.25,,,23,42,15,-0.125
+actor+harness,google/gemma-4-26b-a4b-it / native,qwen3-4b,80,18,20,3,1,17,59,2.5,,,22,47,11,-0.0625
+actor+harness,meta-llama/llama-4-scout / claude-agent-sdk,qwen3-4b,80,0,0,0,0,0,80,0,,,15,51,14,0.1125
+actor+harness,meta-llama/llama-4-scout / codex-cli,qwen3-4b,80,0,0,0,0,0,80,0,,,29,31,20,-0.2375
+actor+harness,meta-llama/llama-4-scout / langgraph,qwen3-4b,80,6,10,7,3,3,67,5,,,30,19,31,0.175
+actor+harness,meta-llama/llama-4-scout / native,qwen3-4b,80,3,4,1,0,3,76,1.25,,,19,25,36,0.7875
+actor+harness,mistralai/ministral-14b-2512 / claude-agent-sdk,qwen3-4b,80,0,0,0,0,0,80,0,,,17,41,22,0.5125
+actor+harness,mistralai/ministral-14b-2512 / codex-cli,qwen3-4b,80,5,5,4,4,1,71,0,,,10,48,22,0.2
+actor+harness,mistralai/ministral-14b-2512 / langgraph,qwen3-4b,80,1,0,0,1,0,79,-1.25,,,17,41,22,0.0375
+actor+harness,mistralai/ministral-14b-2512 / native,qwen3-4b,80,0,1,1,0,0,79,1.25,,,11,46,23,0.3875
+actor+harness,openai/gpt-6-luna / claude-agent-sdk,qwen3-4b,80,27,25,2,4,23,51,-2.5,,,32,30,18,-0.2
+actor+harness,openai/gpt-6-luna / codex-cli,qwen3-4b,80,23,23,3,3,20,54,0,,,26,37,17,-0.275
+actor+harness,openai/gpt-6-luna / langgraph,qwen3-4b,80,28,29,4,3,25,48,1.25,,,25,30,25,0.025
+actor+harness,openai/gpt-6-luna / native,qwen3-4b,80,29,29,4,4,25,47,0,,,27,37,16,-0.1
+actor+harness,qwen/qwen3-14b / claude-agent-sdk,qwen3-4b,80,3,8,7,2,1,70,6.25,,,25,24,31,0.35
+actor+harness,qwen/qwen3-14b / codex-cli,qwen3-4b,80,8,6,2,4,4,70,-2.5,,,39,17,24,-0.5625
+actor+harness,qwen/qwen3-14b / langgraph,qwen3-4b,80,8,8,4,4,4,68,0,,,34,27,19,-0.625
+actor+harness,qwen/qwen3-14b / native,qwen3-4b,80,6,9,7,4,2,67,3.75,,,33,28,19,-0.6125
+actor+harness,qwen/qwen3-32b / claude-agent-sdk,qwen3-4b,80,6,5,2,3,3,72,-1.25,,,17,32,31,0.6375
+actor+harness,qwen/qwen3-32b / codex-cli,qwen3-4b,80,15,10,3,8,7,62,-6.25,,,36,23,21,-0.2875
+actor+harness,qwen/qwen3-32b / langgraph,qwen3-4b,80,12,12,5,5,7,63,0,,,21,35,24,0.0875
+actor+harness,qwen/qwen3-32b / native,qwen3-4b,80,16,12,5,9,7,59,-5,,,32,32,16,-0.8625
+actor+harness,z-ai/glm-5.3-flash / claude-agent-sdk,qwen3-4b,80,25,22,2,5,20,53,-3.75,,,22,30,28,0.2
+actor+harness,z-ai/glm-5.3-flash / codex-cli,qwen3-4b,80,17,15,7,9,8,56,-2.5,,,25,26,29,0.225
+actor+harness,z-ai/glm-5.3-flash / langgraph,qwen3-4b,80,25,25,4,4,21,51,0,,,30,29,21,-0.3375
+actor+harness,z-ai/glm-5.3-flash / native,qwen3-4b,80,26,26,4,4,22,50,0,,,20,34,26,0.25
+actor+harness,anthropic/claude-haiku-5.5 / claude-agent-sdk,qwen3-8b,80,25,25,1,1,24,54,0,,,15,52,13,-0.0875
+actor+harness,anthropic/claude-haiku-5.5 / codex-cli,qwen3-8b,80,24,24,0,0,24,56,0,,,9,59,12,0.05
+actor+harness,anthropic/claude-haiku-5.5 / langgraph,qwen3-8b,80,27,26,2,3,24,51,-1.25,,,9,60,11,0.025
+actor+harness,anthropic/claude-haiku-5.5 / native,qwen3-8b,80,29,26,1,4,25,50,-3.75,,,11,56,13,0.0125
+actor+harness,deepseek/deepseek-v4.1-flash / claude-agent-sdk,qwen3-8b,80,25,22,2,5,20,53,-3.75,,,26,31,23,-0.075
+actor+harness,deepseek/deepseek-v4.1-flash / codex-cli,qwen3-8b,80,23,24,1,0,23,56,1.25,,,22,32,26,0.175
+actor+harness,deepseek/deepseek-v4.1-flash / langgraph,qwen3-8b,80,23,24,2,1,22,55,1.25,,,24,32,24,-0.125
+actor+harness,deepseek/deepseek-v4.1-flash / native,qwen3-8b,80,23,26,3,0,23,54,3.75,,,20,39,21,-0.0125
+actor+harness,google/gemma-4-26b-a4b-it / claude-agent-sdk,qwen3-8b,80,21,21,2,2,19,57,0,,,16,46,18,-0.0625
+actor+harness,google/gemma-4-26b-a4b-it / codex-cli,qwen3-8b,80,21,20,0,1,20,59,-1.25,,,14,51,15,0.2875
+actor+harness,google/gemma-4-26b-a4b-it / langgraph,qwen3-8b,80,19,18,1,2,17,60,-1.25,,,20,45,15,-0.1
+actor+harness,google/gemma-4-26b-a4b-it / native,qwen3-8b,80,18,20,3,1,17,59,2.5,,,20,44,16,-0.375
+actor+harness,meta-llama/llama-4-scout / claude-agent-sdk,qwen3-8b,80,0,0,0,0,0,80,0,,,14,55,11,0.0875
+actor+harness,meta-llama/llama-4-scout / codex-cli,qwen3-8b,80,0,0,0,0,0,80,0,,,30,30,20,-0.4875
+actor+harness,meta-llama/llama-4-scout / langgraph,qwen3-8b,80,6,5,2,3,3,72,-1.25,,,26,22,32,0.5125
+actor+harness,meta-llama/llama-4-scout / native,qwen3-8b,80,3,9,7,1,2,70,7.5,,,23,24,33,0.3875
+actor+harness,mistralai/ministral-14b-2512 / claude-agent-sdk,qwen3-8b,80,0,1,1,0,0,79,1.25,,,10,35,35,0.7375
+actor+harness,mistralai/ministral-14b-2512 / codex-cli,qwen3-8b,80,5,1,1,5,0,74,-5,,,13,36,31,0.525
+actor+harness,mistralai/ministral-14b-2512 / langgraph,qwen3-8b,80,1,3,2,0,1,77,2.5,,,16,37,27,0.1875
+actor+harness,mistralai/ministral-14b-2512 / native,qwen3-8b,80,0,1,1,0,0,79,1.25,,,16,34,30,0.45
+actor+harness,openai/gpt-6-luna / claude-agent-sdk,qwen3-8b,80,27,26,2,3,24,51,-1.25,,,27,35,18,-0.1875
+actor+harness,openai/gpt-6-luna / codex-cli,qwen3-8b,80,23,20,2,5,18,55,-3.75,,,22,37,21,0
+actor+harness,openai/gpt-6-luna / langgraph,qwen3-8b,80,28,29,4,3,25,48,1.25,,,25,31,24,0
+actor+harness,openai/gpt-6-luna / native,qwen3-8b,80,29,30,3,2,27,48,1.25,,,19,42,19,0.0625
+actor+harness,qwen/qwen3-14b / claude-agent-sdk,qwen3-8b,80,3,4,4,3,0,73,1.25,,,18,34,28,0.6
+actor+harness,qwen/qwen3-14b / codex-cli,qwen3-8b,80,8,16,10,2,6,62,10,,,26,23,31,0.175
+actor+harness,qwen/qwen3-14b / langgraph,qwen3-8b,80,8,16,9,1,7,63,10,,,18,34,28,0.375
+actor+harness,qwen/qwen3-14b / native,qwen3-8b,80,6,14,11,3,3,63,10,,,26,25,29,0.0875
+actor+harness,qwen/qwen3-32b / claude-agent-sdk,qwen3-8b,80,6,15,10,1,5,64,11.25,,,21,28,31,0.625
+actor+harness,qwen/qwen3-32b / codex-cli,qwen3-8b,80,15,13,5,7,8,60,-2.5,,,19,37,24,0.2125
+actor+harness,qwen/qwen3-32b / langgraph,qwen3-8b,80,12,19,8,1,11,60,8.75,,,18,40,22,0.3625
+actor+harness,qwen/qwen3-32b / native,qwen3-8b,80,16,17,6,5,11,58,1.25,,,20,36,24,-0.0625
+actor+harness,z-ai/glm-5.3-flash / claude-agent-sdk,qwen3-8b,80,25,24,2,3,22,53,-1.25,,,23,31,26,0.1125
+actor+harness,z-ai/glm-5.3-flash / codex-cli,qwen3-8b,80,17,20,8,5,12,55,3.75,,,25,20,35,0.1
+actor+harness,z-ai/glm-5.3-flash / langgraph,qwen3-8b,80,25,22,2,5,20,53,-3.75,,,38,26,16,-0.3875
+actor+harness,z-ai/glm-5.3-flash / native,qwen3-8b,80,26,22,2,6,20,52,-5,,,25,21,34,0.325
+population+family,Qwen / calendar-book,harrier-0.6b,64,0,1,1,0,0,63,1.5625,,,19,23,22,0
+population+family,Qwen / calendar-reschedule,harrier-0.6b,64,0,0,0,0,0,64,0,,,16,26,22,0.140625
+population+family,Qwen / code-repair,harrier-0.6b,64,12,9,8,11,1,44,-4.6875,,,23,21,20,-0.21875
+population+family,Qwen / draft-revise,harrier-0.6b,64,0,0,0,0,0,64,0,,,27,14,23,-0.328125
+population+family,Qwen / handoff,harrier-0.6b,64,0,0,0,0,0,64,0,,,28,6,30,0.21875
+population+family,Qwen / invoice-audit,harrier-0.6b,64,37,44,16,9,28,11,10.9375,,,10,42,12,0.109375
+population+family,Qwen / service-amend,harrier-0.6b,64,0,0,0,0,0,64,0,,,30,10,24,-0.046875
+population+family,Qwen / service-book,harrier-0.6b,64,0,0,0,0,0,64,0,,,18,25,21,0
+population+family,Qwen / source-search,harrier-0.6b,64,3,1,1,3,0,60,-3.125,,,13,44,7,-0.0625
+population+family,Qwen / stock-reconcile,harrier-0.6b,64,22,28,14,8,14,28,9.375,,,10,33,21,0.34375
+population+family,other / calendar-book,harrier-0.6b,224,3,2,1,2,1,220,-0.44642857,,,64,81,79,0.11160714
+population+family,other / calendar-reschedule,harrier-0.6b,224,1,1,1,1,0,222,0,,,83,97,44,-0.54464286
+population+family,other / code-repair,harrier-0.6b,224,136,138,11,9,127,77,0.89285714,,,43,138,43,-0.071428571
+population+family,other / draft-revise,harrier-0.6b,224,6,4,4,6,0,214,-0.89285714,,,54,105,65,0
+population+family,other / handoff,harrier-0.6b,224,0,0,0,0,0,224,0,,,66,77,81,0.28571429
+population+family,other / invoice-audit,harrier-0.6b,224,152,148,13,17,135,59,-1.7857143,,,66,107,51,0.066964286
+population+family,other / service-amend,harrier-0.6b,224,9,7,7,9,0,208,-0.89285714,,,64,100,60,-0.098214286
+population+family,other / service-book,harrier-0.6b,224,19,11,5,13,6,200,-3.5714286,,,53,125,46,-0.053571429
+population+family,other / source-search,harrier-0.6b,224,11,16,12,7,4,201,2.2321429,,,30,157,37,0.03125
+population+family,other / stock-reconcile,harrier-0.6b,224,156,158,6,4,152,62,0.89285714,,,48,142,34,-0.098214286
+population+family,Qwen / calendar-book,qwen3-4b,64,0,0,0,0,0,64,0,,,24,19,21,-0.0625
+population+family,Qwen / calendar-reschedule,qwen3-4b,64,0,0,0,0,0,64,0,,,18,25,21,-0.046875
+population+family,Qwen / code-repair,qwen3-4b,64,12,16,12,8,4,40,6.25,,,30,17,17,-0.359375
+population+family,Qwen / draft-revise,qwen3-4b,64,0,0,0,0,0,64,0,,,32,9,23,-0.3125
+population+family,Qwen / handoff,qwen3-4b,64,0,0,0,0,0,64,0,,,34,7,23,-0.703125
+population+family,Qwen / invoice-audit,qwen3-4b,64,37,27,9,19,18,18,-15.625,,,14,37,13,-0.03125
+population+family,Qwen / service-amend,qwen3-4b,64,0,0,0,0,0,64,0,,,33,10,21,-0.234375
+population+family,Qwen / service-book,qwen3-4b,64,0,0,0,0,0,64,0,,,21,18,25,-0.3125
+population+family,Qwen / source-search,qwen3-4b,64,3,1,1,3,0,60,-3.125,,,16,41,7,-0.234375
+population+family,Qwen / stock-reconcile,qwen3-4b,64,22,26,13,9,13,29,6.25,,,15,35,14,-0.046875
+population+family,other / calendar-book,qwen3-4b,224,3,2,2,3,0,219,-0.44642857,,,66,84,74,0.12053571
+population+family,other / calendar-reschedule,qwen3-4b,224,1,1,1,1,0,222,0,,,80,93,51,-0.26339286
+population+family,other / code-repair,qwen3-4b,224,136,130,11,17,119,77,-2.6785714,,,46,137,41,0.017857143
+population+family,other / draft-revise,qwen3-4b,224,6,9,8,5,1,210,1.3392857,,,62,89,73,0.20982143
+population+family,other / handoff,qwen3-4b,224,0,0,0,0,0,224,0,,,63,80,81,0.25
+population+family,other / invoice-audit,qwen3-4b,224,152,147,12,17,135,60,-2.2321429,,,70,111,43,-0.10714286
+population+family,other / service-amend,qwen3-4b,224,9,5,3,7,2,212,-1.7857143,,,64,98,62,0.12053571
+population+family,other / service-book,qwen3-4b,224,19,16,6,9,10,199,-1.3392857,,,42,117,65,0.28571429
+population+family,other / source-search,qwen3-4b,224,11,14,8,5,6,205,1.3392857,,,37,155,32,-0.080357143
+population+family,other / stock-reconcile,qwen3-4b,224,156,157,7,6,150,61,0.44642857,,,44,148,32,-0.044642857
+population+family,Qwen / calendar-book,qwen3-8b,64,0,1,1,0,0,63,1.5625,,,20,17,27,0.203125
+population+family,Qwen / calendar-reschedule,qwen3-8b,64,0,0,0,0,0,64,0,,,14,31,19,0.25
+population+family,Qwen / code-repair,qwen3-8b,64,12,26,20,6,6,32,21.875,,,16,20,28,0.484375
+population+family,Qwen / draft-revise,qwen3-8b,64,0,1,1,0,0,63,1.5625,,,22,16,26,0.25
+population+family,Qwen / handoff,qwen3-8b,64,0,0,0,0,0,64,0,,,20,13,31,1.0625
+population+family,Qwen / invoice-audit,qwen3-8b,64,37,43,12,6,31,15,9.375,,,10,45,9,0.125
+population+family,Qwen / service-amend,qwen3-8b,64,0,0,0,0,0,64,0,,,23,16,25,0.234375
+population+family,Qwen / service-book,qwen3-8b,64,0,0,0,0,0,64,0,,,16,25,23,0.203125
+population+family,Qwen / source-search,qwen3-8b,64,3,1,1,3,0,60,-3.125,,,15,43,6,-0.1875
+population+family,Qwen / stock-reconcile,qwen3-8b,64,22,42,28,8,14,14,31.25,,,10,31,23,0.34375
+population+family,other / calendar-book,qwen3-8b,224,3,1,0,2,1,221,-0.89285714,,,67,71,86,0.17410714
+population+family,other / calendar-reschedule,qwen3-8b,224,1,2,2,1,0,221,0.44642857,,,81,98,45,-0.39285714
+population+family,other / code-repair,qwen3-8b,224,136,136,14,14,122,74,0,,,46,106,72,0.31696429
+population+family,other / draft-revise,qwen3-8b,224,6,4,4,6,0,214,-0.89285714,,,49,100,75,0.19642857
+population+family,other / handoff,qwen3-8b,224,0,1,1,0,0,223,0.44642857,,,71,77,76,0.10714286
+population+family,other / invoice-audit,qwen3-8b,224,152,153,11,10,142,61,0.44642857,,,55,105,64,0.15178571
+population+family,other / service-amend,qwen3-8b,224,9,6,4,7,2,211,-1.3392857,,,67,88,69,0.098214286
+population+family,other / service-book,qwen3-8b,224,19,15,8,12,7,197,-1.7857143,,,53,117,54,0.10267857
+population+family,other / source-search,qwen3-8b,224,11,11,6,6,5,207,0,,,33,158,33,-0.066964286
+population+family,other / stock-reconcile,qwen3-8b,224,156,160,7,3,153,61,1.7857143,,,36,143,45,0.075892857
+population+harness,Qwen / claude-agent-sdk,harrier-0.6b,160,9,12,10,7,2,141,1.875,,,55,53,52,0.025
+population+harness,Qwen / codex-cli,harrier-0.6b,160,23,21,8,10,13,129,-1.25,,,50,60,50,-0.025
+population+harness,Qwen / langgraph,harrier-0.6b,160,20,27,14,7,13,126,4.375,,,42,67,51,0.15
+population+harness,Qwen / native,harrier-0.6b,160,22,23,8,7,15,130,0.625,,,47,64,49,-0.0875
+population+harness,other / claude-agent-sdk,harrier-0.6b,560,123,119,11,15,108,426,-0.71428571,,,147,287,126,-0.12142857
+population+harness,other / codex-cli,harrier-0.6b,560,113,108,15,20,93,432,-0.89285714,,,139,279,142,0.058928571
+population+harness,other / langgraph,harrier-0.6b,560,129,128,15,16,113,416,-0.17857143,,,133,291,136,-0.026785714
+population+harness,other / native,harrier-0.6b,560,128,130,19,17,111,413,0.35714286,,,152,272,136,-0.058928571
+population+harness,Qwen / claude-agent-sdk,qwen3-4b,160,9,13,9,5,4,142,2.5,,,42,56,62,0.49375
+population+harness,Qwen / codex-cli,qwen3-4b,160,23,16,5,12,11,132,-4.375,,,75,40,45,-0.425
+population+harness,Qwen / langgraph,qwen3-4b,160,20,20,9,9,11,131,0,,,55,62,43,-0.26875
+population+harness,Qwen / native,qwen3-4b,160,22,21,12,13,9,126,-0.625,,,65,60,35,-0.7375
+population+harness,other / claude-agent-sdk,qwen3-4b,560,123,113,7,17,106,430,-1.7857143,,,136,287,137,0.12857143
+population+harness,other / codex-cli,qwen3-4b,560,113,106,16,23,90,431,-1.25,,,152,280,128,-0.0625
+population+harness,other / langgraph,qwen3-4b,560,129,133,20,16,113,411,0.71428571,,,158,260,142,-0.0875
+population+harness,other / native,qwen3-4b,560,128,129,15,14,114,417,0.17857143,,,128,285,147,0.225
+population+harness,Qwen / claude-agent-sdk,qwen3-8b,160,9,19,14,4,5,137,6.25,,,39,62,59,0.6125
+population+harness,Qwen / codex-cli,qwen3-8b,160,23,29,15,9,14,122,3.75,,,45,60,55,0.19375
+population+harness,Qwen / langgraph,qwen3-8b,160,20,35,17,2,18,123,9.375,,,36,74,50,0.36875
+population+harness,Qwen / native,qwen3-8b,160,22,31,17,8,14,121,5.625,,,46,61,53,0.0125
+population+harness,other / claude-agent-sdk,qwen3-8b,560,123,119,10,14,109,427,-0.71428571,,,131,285,144,0.075
+population+harness,other / codex-cli,qwen3-8b,560,113,109,12,16,97,435,-0.71428571,,,135,265,160,0.092857143
+population+harness,other / langgraph,qwen3-8b,560,129,127,15,17,112,416,-0.35714286,,,158,253,149,0.016071429
+population+harness,other / native,qwen3-8b,560,128,134,20,14,114,412,1.0714286,,,134,260,166,0.12142857
+case_id,calendar-book-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,14,10,12,-0.33333333
+case_id,calendar-book-02,harrier-0.6b,36,0,0,0,0,0,36,0,,,11,13,12,-0.5
+case_id,calendar-book-03,harrier-0.6b,36,0,0,0,0,0,36,0,,,10,10,16,0.66666667
+case_id,calendar-book-04,harrier-0.6b,36,2,2,1,1,1,33,0,,,9,16,11,0.5
+case_id,calendar-book-05,harrier-0.6b,36,0,0,0,0,0,36,0,,,9,14,13,0.66666667
+case_id,calendar-book-06,harrier-0.6b,36,0,0,0,0,0,36,0,,,12,11,13,-0.30555556
+case_id,calendar-book-07,harrier-0.6b,36,0,0,0,0,0,36,0,,,13,10,13,0.027777778
+case_id,calendar-book-08,harrier-0.6b,36,1,1,1,1,0,34,0,,,5,20,11,-0.027777778
+case_id,calendar-reschedule-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,14,18,4,-0.58333333
+case_id,calendar-reschedule-02,harrier-0.6b,36,0,0,0,0,0,36,0,,,9,17,10,-0.11111111
+case_id,calendar-reschedule-03,harrier-0.6b,36,0,0,0,0,0,36,0,,,13,15,8,-0.36111111
+case_id,calendar-reschedule-04,harrier-0.6b,36,0,0,0,0,0,36,0,,,10,16,10,-0.13888889
+case_id,calendar-reschedule-05,harrier-0.6b,36,0,0,0,0,0,36,0,,,13,13,10,-0.88888889
+case_id,calendar-reschedule-06,harrier-0.6b,36,0,0,0,0,0,36,0,,,14,15,7,-0.16666667
+case_id,calendar-reschedule-07,harrier-0.6b,36,0,1,1,0,0,35,2.7777778,,,10,17,9,-0.19444444
+case_id,calendar-reschedule-08,harrier-0.6b,36,1,0,0,1,0,35,-2.7777778,,,16,12,8,-0.69444444
+case_id,code-repair-01,harrier-0.6b,36,20,21,5,4,16,11,2.7777778,,,7,23,6,-0.22222222
+case_id,code-repair-02,harrier-0.6b,36,18,18,2,2,16,16,0,,,14,15,7,-0.69444444
+case_id,code-repair-03,harrier-0.6b,36,17,17,1,1,16,18,0,,,8,22,6,0
+case_id,code-repair-04,harrier-0.6b,36,16,17,2,1,15,18,2.7777778,,,6,21,9,0.36111111
+case_id,code-repair-05,harrier-0.6b,36,23,22,2,3,20,11,-2.7777778,,,12,16,8,-0.22222222
+case_id,code-repair-06,harrier-0.6b,36,15,18,5,2,13,16,8.3333333,,,8,16,12,0.19444444
+case_id,code-repair-07,harrier-0.6b,36,20,16,0,4,16,16,-11.111111,,,6,23,7,-0.19444444
+case_id,code-repair-08,harrier-0.6b,36,19,18,2,3,16,15,-2.7777778,,,5,23,8,-0.055555556
+case_id,draft-revise-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,14,14,8,-0.11111111
+case_id,draft-revise-02,harrier-0.6b,36,0,1,1,0,0,35,2.7777778,,,7,17,12,-0.083333333
+case_id,draft-revise-03,harrier-0.6b,36,1,0,0,1,0,35,-2.7777778,,,10,14,12,-0.027777778
+case_id,draft-revise-04,harrier-0.6b,36,1,2,2,1,0,33,2.7777778,,,9,12,15,0.41666667
+case_id,draft-revise-05,harrier-0.6b,36,2,0,0,2,0,34,-5.5555556,,,9,19,8,-0.5
+case_id,draft-revise-06,harrier-0.6b,36,1,0,0,1,0,35,-2.7777778,,,9,14,13,-0.055555556
+case_id,draft-revise-07,harrier-0.6b,36,0,1,1,0,0,35,2.7777778,,,15,12,9,-0.11111111
+case_id,draft-revise-08,harrier-0.6b,36,1,0,0,1,0,35,-2.7777778,,,8,17,11,-0.11111111
+case_id,handoff-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,16,9,11,-0.69444444
+case_id,handoff-02,harrier-0.6b,36,0,0,0,0,0,36,0,,,12,11,13,0.5
+case_id,handoff-03,harrier-0.6b,36,0,0,0,0,0,36,0,,,17,9,10,-0.91666667
+case_id,handoff-04,harrier-0.6b,36,0,0,0,0,0,36,0,,,13,10,13,0.16666667
+case_id,handoff-05,harrier-0.6b,36,0,0,0,0,0,36,0,,,10,12,14,0.5
+case_id,handoff-06,harrier-0.6b,36,0,0,0,0,0,36,0,,,7,12,17,1.25
+case_id,handoff-07,harrier-0.6b,36,0,0,0,0,0,36,0,,,11,11,14,0.72222222
+case_id,handoff-08,harrier-0.6b,36,0,0,0,0,0,36,0,,,8,9,19,0.63888889
+case_id,invoice-audit-01,harrier-0.6b,36,25,26,2,1,24,9,2.7777778,,,8,18,10,0.22222222
+case_id,invoice-audit-02,harrier-0.6b,36,26,25,3,4,22,7,-2.7777778,,,10,15,11,0.47222222
+case_id,invoice-audit-03,harrier-0.6b,36,24,20,2,6,18,10,-11.111111,,,11,18,7,-0.30555556
+case_id,invoice-audit-04,harrier-0.6b,36,21,23,8,6,15,7,5.5555556,,,6,23,7,0.25
+case_id,invoice-audit-05,harrier-0.6b,36,25,25,1,1,24,10,0,,,11,19,6,-0.13888889
+case_id,invoice-audit-06,harrier-0.6b,36,23,22,3,4,19,10,-2.7777778,,,14,15,7,0.027777778
+case_id,invoice-audit-07,harrier-0.6b,36,21,26,7,2,19,8,13.888889,,,9,22,5,-0.16666667
+case_id,invoice-audit-08,harrier-0.6b,36,24,25,3,2,22,9,2.7777778,,,7,19,10,0.25
+case_id,service-amend-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,11,12,13,-0.027777778
+case_id,service-amend-02,harrier-0.6b,36,2,1,1,2,0,33,-2.7777778,,,18,8,10,-0.52777778
+case_id,service-amend-03,harrier-0.6b,36,2,1,1,2,0,33,-2.7777778,,,9,17,10,0
+case_id,service-amend-04,harrier-0.6b,36,0,2,2,0,0,34,5.5555556,,,12,14,10,-0.083333333
+case_id,service-amend-05,harrier-0.6b,36,0,0,0,0,0,36,0,,,8,17,11,0
+case_id,service-amend-06,harrier-0.6b,36,4,1,1,4,0,31,-8.3333333,,,14,14,8,-0.25
+case_id,service-amend-07,harrier-0.6b,36,0,2,2,0,0,34,5.5555556,,,10,16,10,-0.083333333
+case_id,service-amend-08,harrier-0.6b,36,1,0,0,1,0,35,-2.7777778,,,12,12,12,0.27777778
+case_id,service-book-01,harrier-0.6b,36,0,0,0,0,0,36,0,,,10,14,12,-0.083333333
+case_id,service-book-02,harrier-0.6b,36,3,2,1,2,1,32,-2.7777778,,,6,19,11,0.30555556
+case_id,service-book-03,harrier-0.6b,36,3,0,0,3,0,33,-8.3333333,,,7,18,11,0.25
+case_id,service-book-04,harrier-0.6b,36,4,3,1,2,2,31,-2.7777778,,,8,21,7,-0.027777778
+case_id,service-book-05,harrier-0.6b,36,0,0,0,0,0,36,0,,,9,24,3,-0.27777778
+case_id,service-book-06,harrier-0.6b,36,5,2,1,4,1,30,-8.3333333,,,10,19,7,-0.19444444
+case_id,service-book-07,harrier-0.6b,36,3,2,1,2,1,32,-2.7777778,,,11,17,8,-0.11111111
+case_id,service-book-08,harrier-0.6b,36,1,2,1,0,1,34,2.7777778,,,10,18,8,-0.19444444
+case_id,source-search-01,harrier-0.6b,36,0,4,4,0,0,32,11.111111,,,3,26,7,0.11111111
+case_id,source-search-02,harrier-0.6b,36,4,2,0,2,2,32,-5.5555556,,,6,28,2,-0.11111111
+case_id,source-search-03,harrier-0.6b,36,2,0,0,2,0,34,-5.5555556,,,8,23,5,-0.055555556
+case_id,source-search-04,harrier-0.6b,36,2,2,2,2,0,32,0,,,7,23,6,-0.083333333
+case_id,source-search-05,harrier-0.6b,36,2,2,2,2,0,32,0,,,8,23,5,-0.19444444
+case_id,source-search-06,harrier-0.6b,36,1,2,2,1,0,33,2.7777778,,,3,28,5,0.083333333
+case_id,source-search-07,harrier-0.6b,36,1,2,1,0,1,34,2.7777778,,,3,26,7,0.22222222
+case_id,source-search-08,harrier-0.6b,36,2,3,2,1,1,32,2.7777778,,,5,24,7,0.11111111
+case_id,stock-reconcile-01,harrier-0.6b,36,21,24,4,1,20,11,8.3333333,,,10,16,10,-0.055555556
+case_id,stock-reconcile-02,harrier-0.6b,36,24,24,2,2,22,10,0,,,7,18,11,0.33333333
+case_id,stock-reconcile-03,harrier-0.6b,36,22,22,2,2,20,12,0,,,6,25,5,-0.22222222
+case_id,stock-reconcile-04,harrier-0.6b,36,21,25,4,0,21,11,11.111111,,,8,22,6,-0.055555556
+case_id,stock-reconcile-05,harrier-0.6b,36,25,25,2,2,23,9,0,,,10,19,7,-0.25
+case_id,stock-reconcile-06,harrier-0.6b,36,21,23,2,0,21,13,5.5555556,,,4,20,12,0.5
+case_id,stock-reconcile-07,harrier-0.6b,36,22,22,2,2,20,12,0,,,10,26,0,-0.27777778
+case_id,stock-reconcile-08,harrier-0.6b,36,22,21,2,3,19,12,-2.7777778,,,3,29,4,0.027777778
+case_id,calendar-book-01,qwen3-4b,36,0,0,0,0,0,36,0,,,15,11,10,-0.38888889
+case_id,calendar-book-02,qwen3-4b,36,0,0,0,0,0,36,0,,,13,14,9,-0.083333333
+case_id,calendar-book-03,qwen3-4b,36,0,0,0,0,0,36,0,,,13,12,11,0.16666667
+case_id,calendar-book-04,qwen3-4b,36,2,1,1,2,0,33,-2.7777778,,,7,20,9,-0.027777778
+case_id,calendar-book-05,qwen3-4b,36,0,0,0,0,0,36,0,,,10,16,10,0.16666667
+case_id,calendar-book-06,qwen3-4b,36,0,0,0,0,0,36,0,,,11,8,17,0.41666667
+case_id,calendar-book-07,qwen3-4b,36,0,0,0,0,0,36,0,,,14,8,14,-0.25
+case_id,calendar-book-08,qwen3-4b,36,1,1,1,1,0,34,0,,,7,14,15,0.63888889
+case_id,calendar-reschedule-01,qwen3-4b,36,0,0,0,0,0,36,0,,,15,13,8,-0.44444444
+case_id,calendar-reschedule-02,qwen3-4b,36,0,0,0,0,0,36,0,,,15,11,10,-0.25
+case_id,calendar-reschedule-03,qwen3-4b,36,0,0,0,0,0,36,0,,,12,19,5,-0.61111111
+case_id,calendar-reschedule-04,qwen3-4b,36,0,0,0,0,0,36,0,,,6,17,13,0.22222222
+case_id,calendar-reschedule-05,qwen3-4b,36,0,0,0,0,0,36,0,,,13,12,11,-0.22222222
+case_id,calendar-reschedule-06,qwen3-4b,36,0,0,0,0,0,36,0,,,15,14,7,-0.083333333
+case_id,calendar-reschedule-07,qwen3-4b,36,0,0,0,0,0,36,0,,,9,17,10,-0.083333333
+case_id,calendar-reschedule-08,qwen3-4b,36,1,1,1,1,0,34,0,,,13,15,8,-0.25
+case_id,code-repair-01,qwen3-4b,36,20,21,4,3,17,12,2.7777778,,,9,21,6,-0.36111111
+case_id,code-repair-02,qwen3-4b,36,18,20,4,2,16,14,5.5555556,,,15,13,8,-1.0833333
+case_id,code-repair-03,qwen3-4b,36,17,17,3,3,14,16,0,,,6,24,6,0.27777778
+case_id,code-repair-04,qwen3-4b,36,16,17,2,1,15,18,2.7777778,,,9,21,6,0.27777778
+case_id,code-repair-05,qwen3-4b,36,23,22,3,4,19,10,-2.7777778,,,11,19,6,-0.027777778
+case_id,code-repair-06,qwen3-4b,36,15,13,2,4,11,19,-5.5555556,,,9,19,8,0.19444444
+case_id,code-repair-07,qwen3-4b,36,20,17,0,3,17,16,-8.3333333,,,10,18,8,-0.16666667
+case_id,code-repair-08,qwen3-4b,36,19,19,5,5,14,12,0,,,7,19,10,0.36111111
+case_id,draft-revise-01,qwen3-4b,36,0,1,1,0,0,35,2.7777778,,,17,10,9,-0.22222222
+case_id,draft-revise-02,qwen3-4b,36,0,2,2,0,0,34,5.5555556,,,10,12,14,0.25
+case_id,draft-revise-03,qwen3-4b,36,1,1,0,0,1,35,0,,,10,13,13,-0.083333333
+case_id,draft-revise-04,qwen3-4b,36,1,1,1,1,0,34,0,,,8,16,12,0.52777778
+case_id,draft-revise-05,qwen3-4b,36,2,0,0,2,0,34,-5.5555556,,,9,14,13,0.41666667
+case_id,draft-revise-06,qwen3-4b,36,1,0,0,1,0,35,-2.7777778,,,12,14,10,0.027777778
+case_id,draft-revise-07,qwen3-4b,36,0,3,3,0,0,33,8.3333333,,,15,8,13,-0.027777778
+case_id,draft-revise-08,qwen3-4b,36,1,1,1,1,0,34,0,,,13,11,12,-0.13888889
+case_id,handoff-01,qwen3-4b,36,0,0,0,0,0,36,0,,,12,10,14,-0.38888889
+case_id,handoff-02,qwen3-4b,36,0,0,0,0,0,36,0,,,13,9,14,0.63888889
+case_id,handoff-03,qwen3-4b,36,0,0,0,0,0,36,0,,,11,12,13,-0.47222222
+case_id,handoff-04,qwen3-4b,36,0,0,0,0,0,36,0,,,14,12,10,-0.55555556
+case_id,handoff-05,qwen3-4b,36,0,0,0,0,0,36,0,,,11,12,13,0
+case_id,handoff-06,qwen3-4b,36,0,0,0,0,0,36,0,,,11,12,13,0.63888889
+case_id,handoff-07,qwen3-4b,36,0,0,0,0,0,36,0,,,13,9,14,0.63888889
+case_id,handoff-08,qwen3-4b,36,0,0,0,0,0,36,0,,,12,11,13,-0.19444444
+case_id,invoice-audit-01,qwen3-4b,36,25,20,1,6,19,10,-13.888889,,,13,14,9,0.027777778
+case_id,invoice-audit-02,qwen3-4b,36,26,20,1,7,19,9,-16.666667,,,12,21,3,-0.33333333
+case_id,invoice-audit-03,qwen3-4b,36,24,22,3,5,19,9,-5.5555556,,,10,19,7,-0.19444444
+case_id,invoice-audit-04,qwen3-4b,36,21,20,4,5,16,11,-2.7777778,,,8,21,7,0.083333333
+case_id,invoice-audit-05,qwen3-4b,36,25,27,4,2,23,7,5.5555556,,,10,20,6,-0.30555556
+case_id,invoice-audit-06,qwen3-4b,36,23,20,2,5,18,11,-8.3333333,,,10,17,9,0.11111111
+case_id,invoice-audit-07,qwen3-4b,36,21,22,4,3,18,11,2.7777778,,,10,22,4,-0.19444444
+case_id,invoice-audit-08,qwen3-4b,36,24,23,2,3,21,10,-2.7777778,,,11,14,11,0.083333333
+case_id,service-amend-01,qwen3-4b,36,0,0,0,0,0,36,0,,,14,12,10,-0.38888889
+case_id,service-amend-02,qwen3-4b,36,2,0,0,2,0,34,-5.5555556,,,15,11,10,-0.13888889
+case_id,service-amend-03,qwen3-4b,36,2,1,0,1,1,34,-2.7777778,,,11,14,11,0.16666667
+case_id,service-amend-04,qwen3-4b,36,0,0,0,0,0,36,0,,,16,12,8,-0.36111111
+case_id,service-amend-05,qwen3-4b,36,0,0,0,0,0,36,0,,,8,14,14,0.69444444
+case_id,service-amend-06,qwen3-4b,36,4,3,2,3,1,30,-2.7777778,,,15,13,8,-0.27777778
+case_id,service-amend-07,qwen3-4b,36,0,1,1,0,0,35,2.7777778,,,8,19,9,0.055555556
+case_id,service-amend-08,qwen3-4b,36,1,0,0,1,0,35,-2.7777778,,,10,13,13,0.58333333
+case_id,service-book-01,qwen3-4b,36,0,0,0,0,0,36,0,,,7,17,12,0.36111111
+case_id,service-book-02,qwen3-4b,36,3,2,1,2,1,32,-2.7777778,,,4,20,12,0.44444444
+case_id,service-book-03,qwen3-4b,36,3,2,1,2,1,32,-2.7777778,,,8,13,15,0.30555556
+case_id,service-book-04,qwen3-4b,36,4,3,0,1,3,32,-2.7777778,,,9,14,13,0.19444444
+case_id,service-book-05,qwen3-4b,36,0,0,0,0,0,36,0,,,9,16,11,-0.083333333
+case_id,service-book-06,qwen3-4b,36,5,3,0,2,3,31,-5.5555556,,,10,14,12,0.13888889
+case_id,service-book-07,qwen3-4b,36,3,3,2,2,1,31,0,,,6,20,10,0.055555556
+case_id,service-book-08,qwen3-4b,36,1,3,2,0,1,33,5.5555556,,,10,21,5,-0.19444444
+case_id,source-search-01,qwen3-4b,36,0,3,3,0,0,33,8.3333333,,,6,18,12,0.055555556
+case_id,source-search-02,qwen3-4b,36,4,2,0,2,2,32,-5.5555556,,,7,27,2,-0.22222222
+case_id,source-search-03,qwen3-4b,36,2,2,2,2,0,32,0,,,7,23,6,-0.055555556
+case_id,source-search-04,qwen3-4b,36,2,3,3,2,0,31,2.7777778,,,7,22,7,-0.055555556
+case_id,source-search-05,qwen3-4b,36,2,2,0,0,2,34,0,,,5,27,4,-0.11111111
+case_id,source-search-06,qwen3-4b,36,1,1,1,1,0,34,0,,,7,27,2,-0.25
+case_id,source-search-07,qwen3-4b,36,1,1,0,0,1,35,0,,,8,26,2,-0.22222222
+case_id,source-search-08,qwen3-4b,36,2,1,0,1,1,34,-2.7777778,,,6,26,4,-0.055555556
+case_id,stock-reconcile-01,qwen3-4b,36,21,26,5,0,21,10,13.888889,,,6,22,8,0.027777778
+case_id,stock-reconcile-02,qwen3-4b,36,24,23,1,2,22,11,-2.7777778,,,7,24,5,-0.027777778
+case_id,stock-reconcile-03,qwen3-4b,36,22,24,3,1,21,11,5.5555556,,,7,26,3,-0.22222222
+case_id,stock-reconcile-04,qwen3-4b,36,21,22,3,2,19,12,2.7777778,,,9,23,4,-0.30555556
+case_id,stock-reconcile-05,qwen3-4b,36,25,22,1,4,21,10,-8.3333333,,,9,20,7,-0.027777778
+case_id,stock-reconcile-06,qwen3-4b,36,21,23,2,0,21,13,5.5555556,,,5,23,8,0.22222222
+case_id,stock-reconcile-07,qwen3-4b,36,22,24,4,2,20,10,5.5555556,,,9,23,4,-0.027777778
+case_id,stock-reconcile-08,qwen3-4b,36,22,19,1,4,18,13,-8.3333333,,,7,22,7,0
+case_id,calendar-book-01,qwen3-8b,36,0,0,0,0,0,36,0,,,13,7,16,0.36111111
+case_id,calendar-book-02,qwen3-8b,36,0,0,0,0,0,36,0,,,12,8,16,0.055555556
+case_id,calendar-book-03,qwen3-8b,36,0,0,0,0,0,36,0,,,12,11,13,0.055555556
+case_id,calendar-book-04,qwen3-8b,36,2,2,1,1,1,33,0,,,9,15,12,0.083333333
+case_id,calendar-book-05,qwen3-8b,36,0,0,0,0,0,36,0,,,12,12,12,-0.083333333
+case_id,calendar-book-06,qwen3-8b,36,0,0,0,0,0,36,0,,,7,12,17,0.72222222
+case_id,calendar-book-07,qwen3-8b,36,0,0,0,0,0,36,0,,,14,7,15,-0.055555556
+case_id,calendar-book-08,qwen3-8b,36,1,0,0,1,0,35,-2.7777778,,,8,16,12,0.30555556
+case_id,calendar-reschedule-01,qwen3-8b,36,0,0,0,0,0,36,0,,,18,11,7,-0.61111111
+case_id,calendar-reschedule-02,qwen3-8b,36,0,0,0,0,0,36,0,,,6,22,8,0.083333333
+case_id,calendar-reschedule-03,qwen3-8b,36,0,0,0,0,0,36,0,,,11,17,8,-0.22222222
+case_id,calendar-reschedule-04,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,8,21,7,0.13888889
+case_id,calendar-reschedule-05,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,11,15,10,-0.19444444
+case_id,calendar-reschedule-06,qwen3-8b,36,0,0,0,0,0,36,0,,,16,12,8,-0.30555556
+case_id,calendar-reschedule-07,qwen3-8b,36,0,0,0,0,0,36,0,,,12,15,9,-0.33333333
+case_id,calendar-reschedule-08,qwen3-8b,36,1,0,0,1,0,35,-2.7777778,,,13,16,7,-0.55555556
+case_id,code-repair-01,qwen3-8b,36,20,22,5,3,17,11,5.5555556,,,7,16,13,0.44444444
+case_id,code-repair-02,qwen3-8b,36,18,19,5,4,14,13,2.7777778,,,11,19,6,-0.27777778
+case_id,code-repair-03,qwen3-8b,36,17,19,3,1,16,16,5.5555556,,,7,12,17,0.38888889
+case_id,code-repair-04,qwen3-8b,36,16,20,5,1,15,15,11.111111,,,11,15,10,0
+case_id,code-repair-05,qwen3-8b,36,23,24,4,3,20,9,2.7777778,,,8,17,11,0.27777778
+case_id,code-repair-06,qwen3-8b,36,15,22,9,2,13,12,19.444444,,,11,12,13,-0.16666667
+case_id,code-repair-07,qwen3-8b,36,20,18,1,3,17,15,-5.5555556,,,4,17,15,0.97222222
+case_id,code-repair-08,qwen3-8b,36,19,18,2,3,16,15,-2.7777778,,,3,18,15,1.1944444
+case_id,draft-revise-01,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,8,19,9,0.055555556
+case_id,draft-revise-02,qwen3-8b,36,0,0,0,0,0,36,0,,,8,14,14,0.55555556
+case_id,draft-revise-03,qwen3-8b,36,1,1,1,1,0,34,0,,,9,16,11,0.19444444
+case_id,draft-revise-04,qwen3-8b,36,1,2,2,1,0,33,2.7777778,,,8,12,16,0.47222222
+case_id,draft-revise-05,qwen3-8b,36,2,0,0,2,0,34,-5.5555556,,,10,13,13,0.22222222
+case_id,draft-revise-06,qwen3-8b,36,1,0,0,1,0,35,-2.7777778,,,10,12,14,-0.055555556
+case_id,draft-revise-07,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,10,12,14,0.27777778
+case_id,draft-revise-08,qwen3-8b,36,1,0,0,1,0,35,-2.7777778,,,8,18,10,-0.055555556
+case_id,handoff-01,qwen3-8b,36,0,0,0,0,0,36,0,,,14,13,9,-0.27777778
+case_id,handoff-02,qwen3-8b,36,0,0,0,0,0,36,0,,,9,13,14,0.86111111
+case_id,handoff-03,qwen3-8b,36,0,0,0,0,0,36,0,,,13,8,15,-0.027777778
+case_id,handoff-04,qwen3-8b,36,0,0,0,0,0,36,0,,,14,11,11,-0.36111111
+case_id,handoff-05,qwen3-8b,36,0,0,0,0,0,36,0,,,11,15,10,-0.27777778
+case_id,handoff-06,qwen3-8b,36,0,0,0,0,0,36,0,,,10,14,12,0.69444444
+case_id,handoff-07,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,11,7,18,1.1666667
+case_id,handoff-08,qwen3-8b,36,0,0,0,0,0,36,0,,,9,9,18,0.77777778
+case_id,invoice-audit-01,qwen3-8b,36,25,25,2,2,23,9,0,,,6,19,11,0.38888889
+case_id,invoice-audit-02,qwen3-8b,36,26,27,3,2,24,7,2.7777778,,,14,12,10,-0.19444444
+case_id,invoice-audit-03,qwen3-8b,36,24,23,2,3,21,10,-2.7777778,,,8,19,9,0.13888889
+case_id,invoice-audit-04,qwen3-8b,36,21,24,7,4,17,8,8.3333333,,,7,19,10,0.47222222
+case_id,invoice-audit-05,qwen3-8b,36,25,24,1,2,23,10,-2.7777778,,,6,22,8,0.083333333
+case_id,invoice-audit-06,qwen3-8b,36,23,26,3,0,23,10,8.3333333,,,10,17,9,-0.027777778
+case_id,invoice-audit-07,qwen3-8b,36,21,23,4,2,19,11,5.5555556,,,7,21,8,0.11111111
+case_id,invoice-audit-08,qwen3-8b,36,24,24,1,1,23,11,0,,,7,21,8,0.19444444
+case_id,service-amend-01,qwen3-8b,36,0,0,0,0,0,36,0,,,12,15,9,-0.16666667
+case_id,service-amend-02,qwen3-8b,36,2,1,0,1,1,34,-2.7777778,,,16,12,8,-0.36111111
+case_id,service-amend-03,qwen3-8b,36,2,2,2,2,0,32,0,,,11,14,11,0.25
+case_id,service-amend-04,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,13,12,11,-0.11111111
+case_id,service-amend-05,qwen3-8b,36,0,0,0,0,0,36,0,,,6,17,13,0.5
+case_id,service-amend-06,qwen3-8b,36,4,1,0,3,1,32,-8.3333333,,,10,13,13,0.19444444
+case_id,service-amend-07,qwen3-8b,36,0,1,1,0,0,35,2.7777778,,,11,12,13,0.027777778
+case_id,service-amend-08,qwen3-8b,36,1,0,0,1,0,35,-2.7777778,,,11,9,16,0.69444444
+case_id,service-book-01,qwen3-8b,36,0,0,0,0,0,36,0,,,7,16,13,0.38888889
+case_id,service-book-02,qwen3-8b,36,3,3,2,2,1,31,0,,,8,16,12,0.27777778
+case_id,service-book-03,qwen3-8b,36,3,3,2,2,1,31,0,,,12,14,10,-0.13888889
+case_id,service-book-04,qwen3-8b,36,4,2,0,2,2,32,-5.5555556,,,6,24,6,-0.055555556
+case_id,service-book-05,qwen3-8b,36,0,0,0,0,0,36,0,,,12,16,8,-0.16666667
+case_id,service-book-06,qwen3-8b,36,5,1,0,4,1,31,-11.111111,,,10,17,9,0.33333333
+case_id,service-book-07,qwen3-8b,36,3,1,0,2,1,33,-5.5555556,,,4,21,11,0.30555556
+case_id,service-book-08,qwen3-8b,36,1,5,4,0,1,31,11.111111,,,10,18,8,0.055555556
+case_id,source-search-01,qwen3-8b,36,0,2,2,0,0,34,5.5555556,,,5,19,12,0.19444444
+case_id,source-search-02,qwen3-8b,36,4,2,0,2,2,32,-5.5555556,,,7,27,2,-0.16666667
+case_id,source-search-03,qwen3-8b,36,2,1,1,2,0,33,-2.7777778,,,5,26,5,-0.16666667
+case_id,source-search-04,qwen3-8b,36,2,1,1,2,0,33,-2.7777778,,,9,24,3,-0.25
+case_id,source-search-05,qwen3-8b,36,2,3,1,0,2,33,2.7777778,,,5,27,4,-0.055555556
+case_id,source-search-06,qwen3-8b,36,1,1,1,1,0,34,0,,,6,27,3,-0.19444444
+case_id,source-search-07,qwen3-8b,36,1,1,0,0,1,35,0,,,6,27,3,-0.055555556
+case_id,source-search-08,qwen3-8b,36,2,1,1,2,0,33,-2.7777778,,,5,24,7,-0.055555556
+case_id,stock-reconcile-01,qwen3-8b,36,21,28,8,1,20,7,19.444444,,,6,23,7,-0.027777778
+case_id,stock-reconcile-02,qwen3-8b,36,24,25,2,1,23,10,2.7777778,,,4,20,12,0.30555556
+case_id,stock-reconcile-03,qwen3-8b,36,22,24,3,1,21,11,5.5555556,,,6,25,5,0.055555556
+case_id,stock-reconcile-04,qwen3-8b,36,21,25,5,1,20,10,11.111111,,,7,20,9,0.11111111
+case_id,stock-reconcile-05,qwen3-8b,36,25,26,3,2,23,8,2.7777778,,,6,21,9,0.16666667
+case_id,stock-reconcile-06,qwen3-8b,36,21,25,4,0,21,11,11.111111,,,5,18,13,0.33333333
+case_id,stock-reconcile-07,qwen3-8b,36,22,24,4,2,20,10,5.5555556,,,8,25,3,-0.16666667
+case_id,stock-reconcile-08,qwen3-8b,36,22,25,6,3,19,8,8.3333333,,,4,22,10,0.30555556

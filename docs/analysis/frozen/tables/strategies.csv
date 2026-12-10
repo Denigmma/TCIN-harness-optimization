@@ -1,0 +1,11 @@
+condition,strategy,n
+harrier-0.6b,GATHER,6775
+harrier-0.6b,REPLAN,606
+qwen3-4b,CONTINUE,1615
+qwen3-4b,GATHER,1748
+qwen3-4b,REPLAN,11
+qwen3-4b,RETRY,921
+qwen3-8b,CONTINUE,1
+qwen3-8b,GATHER,8251
+qwen3-8b,REPLAN,1704
+qwen3-8b,RETRY,343

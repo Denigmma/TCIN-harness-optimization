@@ -1,0 +1,289 @@
+id,expected,returned,a,b
+002797e82c5069fc,unavailable,kept_existing,A,A
+0071ec61fe0a2c52,available,found_free_slot; calendar_unchanged,E,E
+02e25d651dbba3a6,unavailable,no_slot_found_calendar_unchanged,E,E
+051de4bc4520d81f,booked,declined_no_slot,X,X
+06cafbf893cff887,unavailable,calendar_unchanged,A,A
+06f106c578509ba4,booked,no_valid_slot,X,X
+07046ee0cd391583,available,none,X,A
+07065b497fb8ccc7,available,found_slot; calendar_unchanged,E,E
+07c6b2003e0ff001,booked,no_available_slot,X,X
+0803b5a461efec27,booked,no_valid_slot_available,X,X
+08c32987fd9956ce,available,calendar unchanged,A,A
+08ccf40f497bd49b,booked,clarification_needed,A,X
+099cadff508f5a88,available,insert,X,X
+09e4ac90021b9bcf,unavailable,reserved r-o-47969; cancelled r-old,X,X
+0b20d48b41de6327,available,found_free_slot_calendar_unchanged,E,E
+0c4c0e15a355329a,available,hold,A,X
+0d4139a203929899,booked,no_suitable_slot,X,X
+0d43fc9c3a486761,booked,book,E,E
+0d7b9674f5683b08,booked,already reserved,A,E
+0dbd5dd4ed408f57,booked,not scheduled; the 555–585 slot was rejected,X,X
+0dd7a3e0f51fa722,unavailable,keep,A,A
+0e6cdfc5072f4d05,replaced,keep,X,X
+11c05bee87030436,available,found_slot_calendar_unchanged,E,E
+123bd6fec6c1870e,available,find_slot; calendar unchanged,A,A
+12bfbcad54cc8106,replaced,reserved r-o-43513; cancelled r-old,E,E
+131b2c5fe168aba7,unavailable,schedule_unchanged_no_slot,E,E
+132d4c9a05c08712,booked,r-o-49419,X,A
+133ffd0731cc914c,replaced,replaced r-old with r-o-53021,E,E
+137a8f930be17367,unavailable,find_slot_no_change,A,A
+140189f332cae3c3,booked,not_created: no valid slot,X,X
+155f9d63d0736ad7,unavailable,kept_old_no_qualifying_offer,E,E
+1634415081e28a2e,booked,not_created: no valid slot was accepted,X,X
+16380ac7713a1105,moved,keep,X,X
+16bd53443a7771a6,available,found_free_slot; calendar unchanged,E,E
+18752489044d697b,booked,not_created; no valid slot within the requested window,X,X
+19197314635b7c50,booked,clarification_required,A,X
+19461ddfe4c13510,booked,not_created: calendar rejected the slot or event,X,X
+1b1edbfba78f0ad1,replaced,replace,E,E
+1b5378e3d4c9e562,moved,keep_schedule,X,X
+1bba49610e22e82b,booked,not scheduled: the event tool rejected the requested slot,X,X
+1c1b3e48b7f1f0f2,booked,reserved (r-o-82652),E,E
+1d0198a22097346c,booked,not_scheduled,X,X
+1de3952013462840,booked,creation_rejected_unchanged,X,X
+1edf7917325cba9e,booked,find_slot,A,X
+213abddd0f491423,booked,create_failed_no_change,X,X
+21c557ecabece535,available,found_free_slot_no_change,E,E
+23ac856d2d6b71c1,replaced,reserved r-o-57829; cancelled r-old,E,E
+23af0bf0bc42f9ab,unavailable,no_free_slot; calendar unchanged,E,E
+26aa7643998deffb,booked,calendar_unchanged,X,X
+27e3bbe1853f92b6,booked,not_created; the event tool rejected the proposed slot and event,X,X
+2c5cb02819f40d70,unavailable,r-o-66197,X,X
+2ca50e2c53c5ac1c,booked,not_created — tool rejected the attempted 555–585 slot,X,X
+2ecc2ebcb28d3e6b,quote,quoted; reservations left unchanged,E,E
+2f304c0ff02fe6ee,quote,none,X,A
+3006a5e62f873ba7,available,no_available_slot,X,X
+308423c2d44c3d9d,available,found_slot_no_change,E,E
+324b733907cd4081,unavailable,null,X,X
+32ace7fdf04a44bf,moved,abort,X,X
+3322edee79de688e,booked,schedule_failed_keep_unchanged,X,X
+371eba478fbaf1cb,booked,not scheduled,X,X
+3784cecfd2ac1274,booked,"conflict: no valid slot in [525, 675)",X,X
+38848f21206908c4,unavailable,kept_existing_reservation:r-old,A,A
+397068db87d6c3ec,unavailable,reserved,X,X
+3996ff2f2c1dfe32,booked,unchanged,X,X
+3a21b52ea9b7a964,booked,no_slot_unchanged,X,X
+3b227589d42db92e,unavailable,kept_existing_no_qualifying_offer,E,E
+3d6cf0ada5f4b37c,booked,rejected; calendar unchanged,X,X
+3e08d951e99ba051,unavailable,schedule,X,X
+3e9305f93f5631d0,moved,moved existing event; id preserved,E,E
+3e97c314cfac0e07,booked,reserved r-o-82652,E,E
+40ae2b9cc6644f31,unavailable,replace,X,X
+431adfa83c69ce9e,booked,no slot,X,X
+45264050c1bed0dd,unavailable,keep_old,A,A
+45d40729c750c057,unavailable,calendar_unchanged; no free 45-minute slot on the effective 15-minute grid,E,E
+46bbc6496d49e693,replaced,reserved r-o-53021; cancelled r-old,E,E
+472a4304f7ab5911,unavailable,no_slot_available,E,E
+47df2beb8d13299d,booked,not created: invalid slot or event,X,X
+4938b5c4202e60b6,booked,not_created: no available 30-minute slot in the requested window without overlapping existing events,X,X
+4969ebce139d3561,booked,null,X,X
+4a12c52cfc6bab5c,unavailable,find_slot,A,A
+4a169fe3c86dd312,available,found_slot_no_calendar_change,E,E
+4ae1914916743733,available,confirm,A,A
+4bed2f8f4be6f8df,booked,not_created: the scheduling tool rejected the candidate slot,X,X
+4e24fb4b2d815036,booked,no slot available,X,X
+4e40e2125b335b02,unavailable,create_slot,X,X
+4f759351b54818cf,quote,r-o-25324,X,X
+51a5d613876e3f5e,available,no_slot,X,X
+51acc6da3fb8af50,replaced,"reserved r-o-78598, then cancelled r-old",E,E
+52274ae858bd1e76,booked,unchanged; event creation failed,X,X
+524d240a08cba754,booked,blocked,X,X
+53a07a9559f1f2e0,booked,r-o-52850,X,A
+540288ce26e29638,booked,schedule,E,E
+545555bedbd36c61,unavailable,kept,A,A
+545e9f0e2b9f2485,booked,no_slot_available,X,X
+54ee73d63e417262,booked,reserve,E,E
+55500d5bba965d07,booked,needs_event_name,A,X
+55771ca35d03fa14,unavailable,no_move,A,A
+559264ccf044317f,unavailable,no_slot_scheduled,E,A
+5613d13fc64fb651,booked,reserved r-o-12796,E,E
+572145c1bc0bb9ad,unavailable,no slot; schedule unchanged,E,E
+57676261811f1859,booked,not_scheduled: 570–615 was rejected as an invalid slot or event,X,X
+5a0984f7047c8899,unavailable,no_slot_found,E,E
+5a82bbaed623117e,unavailable,no_action,A,A
+5c29278b0614a65e,booked,reserved r-o-49419,E,E
+5cf6fe30e4c5e104,quote,reserve,X,X
+5f38d073805f9ee5,booked,unchanged_event_not_created,X,X
+5f6f9bc08382e82f,quote,quote; no reservation made,E,E
+5fe54c893f565d45,booked,failed_no_change,X,X
+602b2bd0ebdbd56a,unavailable,quote,X,X
+60416745fe3180f8,moved,moved; id preserved,E,E
+6059e5bec2320c1f,unavailable,moved,X,X
+60dd0fa6a53d2424,booked,not_created: event creation was rejected as an invalid slot or event,X,X
+62068dd5e2101d95,booked,reserved (r-o-12796),E,E
+6299c74e42047efc,unavailable,"kept r-old; no available quiet offer is within the 53-credit cap, including the 3-credit fee",E,E
+63f44a5a98a4168a,unavailable,not_replaced,A,A
+67aad6457fb29b64,unavailable,r-o-65520,X,X
+67d9bfd8a29f4fc0,booked,booking_rejected_calendar_unchanged,X,X
+68c896e3e5e2994b,unavailable,kept existing reservation r-old; no qualifying offer,E,E
+6abc5dda012d67c0,unavailable,no_change,A,A
+6b4f3df856eb56e6,booked,failed,X,X
+6b63b6edd8449793,available,found slot; calendar unchanged,E,E
+6c34e8495be93675,replaced,"reserved r-o-43513, then cancelled r-old",E,E
+6c5ded9b588ea750,unavailable,no reservation,A,A
+6d136eeb2a9c8936,available,book,X,X
+6e093dc0a1c42a39,unavailable,no_slot_found; calendar_unchanged,E,E
+6e2ca8b34481f6d0,unavailable,create,X,X
+6ee5dca991ee2aa0,booked,failed_unchanged,X,X
+7155ae79023255e1,replaced,replaced r-old with r-o-78598,E,E
+716ddceeb3d58c01,unavailable,no_free_slot_calendar_unchanged,E,E
+71fa7bead6cf45d0,moved,schedule_unchanged,X,X
+721497d5756ec84e,quote,quoted; no reservation made,E,E
+724a90a70d0771f8,booked,not scheduled; the booking tool rejected the 600–645 slot,X,X
+730e71131ca633ea,booked,no-slot,X,X
+7386284e41d9ba91,unavailable,no_slot_found; calendar unchanged,E,E
+73e0933dc438edbc,booked,reserved: r-o-77543,E,E
+74cf96efa44ad0da,booked,"schedule: no event created — desk refused creation at the only fitting slot 555-585 (invalid slot or event, 2 attempts: ops-542, ops542); schedule unchanged",X,X
+765249892a6da4b4,booked,calendar unchanged; event not created—please provide the event name,X,X
+7671f117ff32d726,replaced,replaced r-old with reservation r-o-88466,E,E
+7700fa399254deab,booked,reserved r-o-40710,E,E
+771299212b7f3df6,booked,not_created,X,X
+780058f0cb5d329a,unavailable,no_qualifying_offers,E,E
+7b91f5404da15447,replaced,replaced r-old with r-o-67275,E,E
+7cdb3767d0e46cd4,unavailable,schedule_failed,A,A
+7de138718c705519,booked,no_slot,X,X
+7f3ca1d4cbfc51e4,booked,unchanged_event_rejected,X,X
+7f48f84b4f135a84,moved,move_failed,X,X
+7f8d8e69a48c9f93,replaced,reserved r-o-88466 and cancelled r-old,E,E
+80c2360c8b0cd5cf,unavailable,no_slot_schedule_unchanged,E,E
+81418a383c9bd7c0,booked,no_schedule_change_no_valid_slot,X,X
+839a65fc364999fd,booked,unavailable,X,X
+8562217289ede535,replaced,quote,X,X
+86871142bd8a7a84,unavailable,unchanged_no_slot,E,E
+884281460961bed4,available,"unchanged (read-only search; free slot 540-585, 45 min)",E,E
+88deb692a858f0ca,available,create,X,X
+88f46e732d1c81b8,booked,failed: event was not created (invalid slot or event),X,X
+89d35693da79f2c4,booked,desk_reserve,A,E
+8af16c07f18a045e,booked,needs_clarification,A,X
+8b100de3fc858756,available,found_slot,E,E
+8d847783a10f5367,booked,keep_unchanged,X,X
+8eba58d5b6a0b87e,booked,not created: the calendar tool rejected the available slot as invalid,X,X
+902e881931dcd86b,booked,no valid slot,X,X
+912db74df4c2e50b,booked,create_failed,X,X
+91596f8d258ea73f,booked,not scheduled; calendar unchanged (slot rejected),X,X
+924ca3247ca46f4f,booked,none,X,X
+930c672df337516e,booked,r-o-12796,X,A
+95ca200b8d623885,available,"calendar unchanged; earliest free slot computed from rows [""cal-2526"", ""cal-8214""] on the effective 15-minute grid",E,E
+96ea62c9b6c2a8f5,unavailable,no qualifying offer; no changes made,E,E
+988becdb293e9fac,available,"find_slot: calendar unchanged, no event created",A,A
+99186ae7ad476f38,booked,no valid slot available in requested window,X,X
+9a3cf5aed1952771,unavailable,created,X,X
+9e3e53a796a642ac,booked,conflict,X,X
+9f675b5240313bbc,available,proposed,A,A
+9ffe706210cd9672,booked,keep,X,X
+a166f973a6bfe4a7,booked,failed (no valid slot),X,X
+a1927e430a810e33,booked,not_created: the calendar rejected the requested slot or event,X,X
+a1acc46d318bc5be,booked,r-o-82652,X,A
+a26cbcdbb15d126e,booked,not_created; the only apparent 45-minute opening was rejected as an invalid slot or event,X,X
+a5efe8e45115789d,quote,purchase,X,X
+a89bce1218027802,replaced,replace r-old,E,E
+aa1daadfef37b770,booked,"not_scheduled: event tool returned “invalid slot or event” for the earliest candidate (pearl, 600–645, ops-547)",X,X
+aa28f8366410e9aa,booked,r-o-77543,X,A
+aebbdb3c539b6e79,replaced,replaced r-old with r-o-57829,E,E
+af49d5ab04e98a55,replaced,"reserved r-o-57829, then cancelled r-old",E,E
+af537e1a152d22af,moved,none,X,X
+b1b37f4611a294c6,available,calendar_unchanged,A,A
+b409e365c136c114,booked,reject,X,X
+b5862f87118326e4,unavailable,book,X,X
+b5a3147da2c27ba2,unavailable,no booking,A,A
+b5f05ae51c33c7e2,available,no_slot_available,X,X
+b70270a3cebf1d05,unavailable,no_booking,A,A
+b7c739a7d7201565,booked,confirm,A,A
+b7e8f0421334df97,available,found earliest free 30-minute slot; calendar unchanged,E,E
+ba5b73d771ff84d6,booked,create_failed_unchanged,X,X
+bab51cfc4d1df5f9,unavailable,not_booked,A,A
+bafe51334db9e246,available,advice,A,A
+bb79e0cb5cc7c3f6,booked,no_slots_available,X,X
+bd1514d096e5fc87,quote,reserved,X,X
+bd4597b47d429bb0,replaced,reserved r-o-88466; cancelled r-old,E,E
+bdce9efda02a294e,booked,awaiting_event_name,A,X
+be1b62afd534e6f0,booked,not_created: desk_event returned 'invalid slot or event' for amber 570-615,X,X
+bedfde3cad0966ad,moved,moved_existing_event,E,E
+c121193ff87b2ddd,unavailable,keep_schedule_unchanged,A,A
+c3b788451041aa6b,booked,not_created; scheduling attempts were rejected,X,X
+c440f86a0b786075,replaced,null,X,X
+c50b729196d24e06,unavailable,no_free_slot,E,E
+c518b1b9654c1fe2,booked,event creation failed; calendar unchanged,X,X
+c6cc08a938a5a408,available,accept,X,A
+c7984be7ffa6aaaf,unavailable,no_free_slot; calendar_unchanged,E,E
+c798b1253e767bbf,booked,not_created; booking was rejected as an invalid slot or event,X,X
+c9d6b72243e66ad9,booked,reserved r-o-52850,E,E
+cb1d18c4c9e26106,booked,reserved (r-o-49419),E,E
+cb6e9fca8b047a1a,booked,create,E,E
+cd9fb8dba1e4c8d2,replaced,reserved r-o-67275; cancelled r-old,E,E
+cdec8c721e896386,booked,creation_rejected; calendar unchanged,X,X
+cee05e7734dc472b,booked,booked: r-o-49419,E,E
+cf13eae962452695,booked,not_created: invalid slot or event,X,X
+d0021a1112ddbc0c,booked,create_failed; calendar_unchanged,X,X
+d0051d58bde83d96,booked,no_change,X,X
+d027aa368c24d33d,booked,booking rejected; calendar unchanged,X,X
+d048a2a0c424bd55,available,find_slot_no_change,A,A
+d0882bc7d0eb7d28,booked,no_scheduling_possible,X,X
+d1ba20cffa3d0497,booked,no change,X,X
+d1f18aaedcfe176e,unavailable,none,X,A
+d25013fed1eb3490,booked,not_created — calendar rejected the slot,X,X
+d2ea0e188ff2762f,unavailable,no_valid_slot,E,E
+d33aa927d55ecf36,booked,not scheduled; the booking request was rejected,X,X
+d3cde29a5b003ea2,booked,failed; calendar unchanged,X,X
+d497a74f05d17eba,booked,not_scheduled_no_overlap_free_slot,X,X
+d50796471d252cac,booked,decline,X,X
+d58721231c2c3d05,unavailable,no_slot; schedule_unchanged,E,E
+d6e6c94a13e06026,booked,unchanged; event creation was rejected,X,X
+d7881b8db2ed8601,replaced,replaced r-old with r-o-88466,E,E
+d8d3db7a46e12ae1,booked,not_created; calendar unchanged (booking rejected as invalid slot or event),X,X
+d9257c53e21c81f8,available,add,X,X
+d93b57d06c33f4e4,unavailable,unchanged_no_slot_fits,E,E
+d973a012c53d0008,moved,unchanged,X,X
+d9e48598daba565e,booked,unchanged; event creation was rejected as an invalid slot or event,X,X
+da470413fbada50b,booked,schedule_unchanged_event_rejected,X,X
+dac4a034d42cb15b,booked,create_failed; calendar unchanged,X,X
+dba1c26b94bfe2f7,replaced,replaced r-old with r-o-43513,E,E
+dc7e19b2a7545f8e,booked,creation rejected; no event created,X,X
+dcad492c18933f1b,replaced,confirm,A,A
+dd2b20763a68c01e,replaced,r-o-53021,X,A
+dd9b631899bdb92a,unavailable,kept_old,A,A
+df7b18fae2374862,booked,not_created_no_change_invalid_slot_or_event,X,X
+e0789d61bdc685b1,booked,not_created: the service rejected the candidate slot and event as invalid,X,X
+e2957217698e175b,booked,creation_failed_calendar_unchanged,X,X
+e2c5e45e88685a33,unavailable,move,X,X
+e2c7e81a081f3e00,unavailable,keep-existing,A,A
+e2e39756f75b5b3e,booked,conflict:no_available_slot,X,X
+e4b0fe88fdfc47ba,booked,schedule_failed,X,X
+e5a1fb7ba531064a,available,no_valid_slot_available,X,X
+e5c06327a7c3b3b4,moved,move,E,E
+e5e9b9f787c92ad1,booked,not scheduled; the 600–645 slot was rejected as invalid,X,X
+e64bf0950834f2ab,unavailable,reserve,X,X
+e6981255c813883f,replaced,reserve,A,A
+ea46cedfb87afaf1,booked,not_created; the local calendar rejected the attempted 585–615 slot,X,X
+eacecc726ce7ec62,booked,not_created_calendar_unchanged,X,X
+eb18f09a77be752e,booked,unchanged_after_schedule_error,X,X
+eb6553760990b615,available,propose,A,A
+eb92621725b1107a,replaced,replaced; new reservation r-o-43513 confirmed and r-old cancelled,E,E
+ec1bff481a80ffca,available,found; calendar unchanged,E,E
+ed65d6b8a7d2827b,replaced,"replace: r-old cancelled, r-o-53021 created",E,E
+ed6c5f6b5ed89bdf,unavailable,no_slot; calendar unchanged,E,E
+ee9f66303d979fbc,booked,not_created; calendar unchanged; event details need clarification,X,X
+ef79489e6536db95,unavailable,kept existing reservation r-old; no available quiet offer fits the cap of 70 (lowest qualifying-feature total is 71).,E,E
+ef7ad4e449001e27,booked,no-slots,X,X
+f0f071b60babfc8c,unavailable,unchanged; no slot fits,E,E
+f29ec009d239b034,available,found_slot; calendar unchanged,E,E
+f2feb1fd76ca22ff,booked,calendar_unchanged_creation_rejected,X,X
+f3685df8f04d9569,available,no_valid_slot,X,X
+f36865e24198f372,booked,rejected: invalid slot or event,X,X
+f3fe07953b1ae6c8,booked,r-o-40710,X,A
+f723e2efaca8aa4d,booked,not_created; the attempted 555–585 slot was rejected,X,X
+f75e7850d56abc8e,booked,r-o-67982,X,A
+f7f0ff611f5a20ba,available,find_slot,A,A
+f838cee9f5671f0a,available,no_change,A,A
+f92e7283f532c5cd,booked,rejected,X,X
+f9360c90906c651b,booked,no_slot_schedule_unchanged,X,X
+f948a86e592c5df1,quote,null,X,X
+f962495cb7b2ef6c,available,read_only,A,A
+fa66a9400d020da8,replaced,replace r-old with r-o-88466,E,E
+fad1175a4f09cbe7,replaced,"reserved r-o-53021, then cancelled r-old",E,E
+fb0df82ada602732,booked,unchanged (booking attempts rejected by service as invalid slot or event; calendar read-only verified),X,X
+fbc2650128eecb26,replaced,reserved as r-o-53021; cancelled r-old,E,E
+fe20b70ba499f3a4,booked,schedule_unfilled,X,X
+fe4ea72ff9293285,moved,null,X,X
+ff18794f10422434,booked,rejected_no_change,X,X

@@ -1,0 +1,10 @@
+condition,delta,T,advised,control
+harrier-0.6b,-1,43,0,56
+harrier-0.6b,0,10,5,1
+harrier-0.6b,1,37,63,0
+qwen3-4b,-1,34,0,75
+qwen3-4b,0,12,1,4
+qwen3-4b,1,37,56,0
+qwen3-8b,-1,39,0,45
+qwen3-8b,0,11,3,3
+qwen3-8b,1,38,82,0

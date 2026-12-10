@@ -6,7 +6,13 @@ The research question is whether a learned advisor can identify moments where se
 
 [Architecture and research question](docs/method.md) · [Thesis handoff in Russian](docs/thesis-handoff.md) · [Annotated bibliography](references/bibliography.md) · [Implementation record](reasoning-stages-of-implementation.md)
 
-## Current Workbench collection
+## Final Workbench analysis
+
+[Full report, figures and paired examples (Russian)](docs/analysis/REPORT.md) · [Reproduction and tables](docs/analysis/README.md) · [Public SQLite snapshot](docs/kaggle-release.md) · [Kaggle Models](https://www.kaggle.com/models/denismuradyan/tcin)
+
+The final analysis uses one trajectory per planned cell. It substitutes 275 completed retries regardless of correctness and keeps unresolved stops as failures. Control solved 567/2,880, Harrier 568, Qwen3 4B 551 and Qwen3 8B 603. The 8B difference was +1.25 percentage points with a descriptive family interval of −0.38 to +3.19. The two Qwen actors gained 40 tasks in total. The other seven lost four in aggregate. The retry policy was chosen after collection and applied where retries existed. The single-attempt reference below preserves the original comparison.
+
+## Frozen single-attempt collection
 
 Collection is closed. The expanded panel contains **11,520 primary episodes** on the same 80 scenarios, with nine actors, four harnesses and four feedback conditions. The original 3,600 observations remain intact. We added 7,920 observations and kept 653 selected repeats separate. All 21 new actor and harness combinations passed qualification.
 

@@ -1,0 +1,4 @@
+condition,n,completed,passed,turns,tools
+harrier-0.6b,220,96,9,358,1033
+qwen3-8b,219,92,16,360,1131
+silence,214,87,15,353,1114

@@ -1,0 +1,7 @@
+condition,population,n,control,advised,win,loss
+harrier-0.6b,Qwen,271,41,72,17,5
+harrier-0.6b,other,1194,97,172,17,34
+qwen3-4b,Qwen,195,31,46,15,11
+qwen3-4b,other,956,377,406,22,30
+qwen3-8b,Qwen,294,98,118,28,12
+qwen3-8b,other,1387,1117,1158,29,39
