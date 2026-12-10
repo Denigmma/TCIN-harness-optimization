@@ -12,6 +12,10 @@ The research question is whether a learned advisor can identify moments where se
 
 The final analysis uses one trajectory per planned cell. It substitutes 275 completed retries regardless of correctness and keeps unresolved stops as failures. Control solved 567/2,880, Harrier 568, Qwen3 4B 551 and Qwen3 8B 603. The 8B difference was +1.25 percentage points with a descriptive family interval of −0.38 to +3.19. The two Qwen actors gained 40 tasks in total. The other seven lost four in aggregate. The retry policy was chosen after collection and applied where retries existed. The single-attempt reference below preserves the original comparison.
 
+For the reported comparison, use [episode_metrics.csv](docs/analysis/tables/episode_metrics.csv). Its `replaced` field identifies each selected retry. The [run archive](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/10) keeps the first attempts and repeats separately. A direct query of its primary SQLite view reproduces the single-attempt counts below. [Version 11](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization/versions/11) includes both the archive and the final analysis.
+
+A [second rubric](docs/analysis/annotations/CONTENT.md) checks equivalent action descriptions, unambiguous identifiers and evidence from earlier reads of immutable sources. It accepts 953, 968, 915 and 967 episodes respectively. Under this rubric the smallest and largest advisors finish one episode apart. [Coursework and thesis materials](https://github.com/Denigmma/Works_LaTex/pull/1) include the study design, equations and defense slides.
+
 ## Frozen single-attempt collection
 
 Collection is closed. The expanded panel contains **11,520 primary episodes** on the same 80 scenarios, with nine actors, four harnesses and four feedback conditions. The original 3,600 observations remain intact. We added 7,920 observations and kept 653 selected repeats separate. All 21 new actor and harness combinations passed qualification.

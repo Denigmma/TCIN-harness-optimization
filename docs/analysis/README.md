@@ -2,7 +2,7 @@
 
 Read the [Russian research report](REPORT.md) for definitions, caveats, paired examples and figures. The source is the [existing Kaggle dataset](https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization), preferably version 10 or later. Extract the dataset itself into a separate directory. Keep `runs/traces.tcin` and `runs/advice.tcin` intact. They are standard ZIP files with a suffix that preserves the archives during Kaggle ingestion. The verifier opens `traces.tcin` directly and reads the SQLite index in read-only mode. It also accepts the earlier `traces.zip` filename and the expanded `runs/traces/` directory from version 9. It does not execute recorded commands, contact models, or require credentials.
 
-From the [source repository](https://github.com/Denigmma/TCIN-harness-optimization), use Python 3.12 with the project installed and NumPy, pandas and Matplotlib available. The analysis used NumPy 2.5, pandas 3.1 and Matplotlib 3.11. Run from the repository root. Set DATASET to the directory containing both workbench-v2 and runs.
+From the [source repository](https://github.com/Denigmma/TCIN-harness-optimization), use Python 3.12 with the project installed and NumPy, pandas and Matplotlib available. The analysis used NumPy 2.5, pandas 3.1 and Matplotlib 3.11. Use a separate working copy of the repository for reproduction. The scripts regenerate tables and figures in that copy. Keep the published files separately for comparison. Run from the repository root. Set DATASET to the directory containing both workbench-v2 and runs.
 
 ```sh
 python -m scripts.trace_audit.extract --dataset "$DATASET"
